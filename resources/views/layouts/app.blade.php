@@ -122,6 +122,7 @@
                         </div>
                     @endif
 
+                    @include('partials.header-notifications')
                     <div class="relative" id="user-menu-container">
                         <button type="button" onclick="document.getElementById('user-dropdown').classList.toggle('hidden')" class="flex items-center gap-3 hover:bg-slate-100 rounded-lg px-2 py-1.5 transition-colors">
                             <div class="text-right hidden sm:block">

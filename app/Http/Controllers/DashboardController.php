@@ -169,8 +169,6 @@ class DashboardController extends Controller
                 ->wherePivot('is_active', true)
                 ->exists();
 
-        $planReminders = app(\App\Support\MissingPlanReminders::class)->forApartment($apartment, $user);
-
         $dashboardSubscription = app(\App\Support\DashboardSubscription::class)->forApartment($apartment, $user);
 
         $report = app(\App\Services\LateCompensationBalances::class);
@@ -200,7 +198,6 @@ class DashboardController extends Controller
             'monthLabels', 'monthDueData', 'monthExpData',
             'accountTypes',
             'uncollectedDues',
-            'planReminders',
             'managesOtherApartments'
         ));
     }

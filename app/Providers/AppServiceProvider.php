@@ -48,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
             $needsPrivacyConsent = false;
             $portalOffer = null;
             $showSubscriberCommerce = false;
+            $headerNotifications = [];
 
             if (auth()->check()) {
                 $user = auth()->user();
@@ -82,6 +83,10 @@ class AppServiceProvider extends ServiceProvider
                     $homeUrl = route('dashboard');
                 }
                 $showSubscriberCommerce = app(SubscriberMenu::class)->showsCommerce($user);
+                if ($view->name() === 'layouts.app') {
+                    $headerNotifications = app(\App\Support\HeaderNotifications::class)
+                        ->forUser($user, $currentApartment, $navIsOwner);
+                }
 
                 $managementOffers = ManagementOffer::query()
                     ->with('apartment:id,name')
@@ -125,6 +130,7 @@ class AppServiceProvider extends ServiceProvider
                 'needsPrivacyConsent',
                 'portalOffer',
                 'showSubscriberCommerce',
+                'headerNotifications',
             ));
         });
     }

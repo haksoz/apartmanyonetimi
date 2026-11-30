@@ -286,7 +286,7 @@ class DashboardSubscriptionTest extends TestCase
             'account_id' => $accounts[0]->id, 'due_type' => 'aidat', 'category_id' => $apartment->default_aidat_category_id,
             'amount' => 50, 'remaining_amount' => 50, 'created_at_manual' => '2026-11-01', 'due_date' => '2026-11-20']);
         $response = $this->dashboard($user, $apartment);
-        $response->assertSee('Bu Ayın Planlı Aidatlarında Eksik Kayıt Var')->assertSee('İncele')
+        $response->assertSee('Bildirimler, 1 bildirim')->assertSee('İncele')
             ->assertSee('href="'.e(route('due-plans.period-detail', ['duePlan' => $plan->id, 'period' => '2026-11'])).'"', false)
             ->assertDontSee('Planlı Aidat Oluşturulma Hatası')->assertDontSee('Eksikleri Oluştur')
             ->assertDontSee('action="'.route('due-plans.generate-month', $plan).'"', false);
