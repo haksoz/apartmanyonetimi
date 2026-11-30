@@ -950,12 +950,18 @@ class DueController extends Controller
         $date = $request->validate(['payment_date' => ['nullable', 'date_format:Y-m-d']])['payment_date']
             ?? now('Europe/Istanbul')->toDateString();
         $tracked = app(DueCollectionGuard::class)->tracked($due);
-        $payable = LateCompensationCalculator::money(app(DueCollection::class)->quote($due, $date));
+        $quote = app(DueCollection::class)->quoteBreakdown($due, $date);
+        $payable = LateCompensationCalculator::money($quote['total']);
         if ($request->expectsJson()) {
-            return response()->json(['amount' => $payable, 'tracked' => $tracked]);
+            return response()->json([
+                'amount' => $payable,
+                'principal' => LateCompensationCalculator::money($quote['principal']),
+                'compensation' => LateCompensationCalculator::money($quote['compensation']),
+                'tracked' => $tracked,
+            ]);
         }
 
-        return view('dues.payment', compact('due', 'cashBoxes', 'payable', 'tracked'));
+        return view('dues.payment', compact('due', 'cashBoxes', 'payable', 'tracked', 'quote', 'date'));
     }
 
     public function storePayment(Request $request, CurrentApartment $currentApartment, Due $due)

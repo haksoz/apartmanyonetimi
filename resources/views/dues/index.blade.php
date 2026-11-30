@@ -304,17 +304,22 @@
                             <div class="text-xs text-slate-500 mt-1">{{ $due->due_type_label }}{{ $due->category ? ' · '.$due->category->name : '' }}</div>
                         </td>
                         <td class="px-5 py-4 text-right">
+                            @php $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null; @endphp
                             <div class="font-semibold text-slate-900 tabular-nums">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
+                            @if (($summary['remaining_compensation'] ?? 0) > 0)
+                                <div class="mt-0.5 text-xs text-slate-600">Gecikme {{ number_format($summary['remaining_compensation'] / 100, 2, ',', '.') }} TL</div>
+                            @endif
                         </td>
                         <td class="px-5 py-4 text-right tabular-nums">
-                            @if ($due->remaining_amount == 0)
+                            @if (($summary['remaining_compensation'] ?? 0) > 0)
+                                <span class="font-semibold text-slate-900">{{ number_format($summary['total'] / 100, 2, ',', '.') }} TL</span>
+                            @elseif ($due->remaining_amount == 0)
                                 <span class="text-emerald-600 font-semibold">—</span>
                             @elseif ($due->remaining_amount != $due->amount)
                                 <span class="text-amber-600 font-semibold">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
                             @else
                                 <span class="text-slate-700 font-semibold">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
                             @endif
-                            @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
                         </td>
                         <td class="px-5 py-4">
                             @if ($due->computed_status === 'overdue')
@@ -339,7 +344,7 @@
                             <div class="flex items-center justify-end gap-2">
                                 @if ($due->computed_status !== 'paid')
                                     <button type="button"
-                                            onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
+                                            @include('dues._payment_modal_trigger')
                                             class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                         Tahsil Et
                                     </button>
@@ -390,11 +395,14 @@
                 <div class="mt-2 flex items-end justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <a href="{{ route('dues.show', $due) }}" class="block">
+                            @php $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null; @endphp
                             <div class="font-bold text-slate-900">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
-                            @if($due->remaining_amount > 0 && $due->remaining_amount != $due->amount)
+                            @if (($summary['remaining_compensation'] ?? 0) > 0)
+                                <div class="text-xs text-slate-600">Gecikme {{ number_format($summary['remaining_compensation'] / 100, 2, ',', '.') }} TL</div>
+                                <div class="text-xs font-semibold text-slate-900">Kalan {{ number_format($summary['total'] / 100, 2, ',', '.') }} TL</div>
+                            @elseif ($due->remaining_amount > 0 && $due->remaining_amount != $due->amount)
                                 <div class="text-xs text-amber-600 font-semibold">Kalan: {{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
                             @endif
-                            @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
                         </a>
                         @if ($due->computed_status === 'overdue')
                             <span class="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">
@@ -420,7 +428,7 @@
                     </div>
                     @if ($due->computed_status !== 'paid')
                         <button type="button"
-                                onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
+                                @include('dues._payment_modal_trigger')
                                 class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                             Tahsil Et
                         </button>

@@ -23,11 +23,24 @@ class DueCollection
 
     public function quote(Due $due, string $date): int
     {
-        if (! $this->guard->tracked($due)) {
-            return LateCompensationCalculator::cents($due->remaining_amount ?? $due->amount);
+        return $this->quoteBreakdown($due, $date)['total'];
+    }
+
+    public function quoteBreakdown(Due $due, string $date): array
+    {
+        if ($this->guard->tracked($due)) {
+            $balance = $this->calculator->balance($due, $date);
+
+            return [
+                'principal' => $balance['remaining_principal'],
+                'compensation' => $balance['remaining_compensation'],
+                'total' => max(0, $balance['total']),
+            ];
         }
 
-        return max(0, $this->calculator->balance($due, $date)['total']);
+        $principal = LateCompensationCalculator::cents($due->remaining_amount ?? $due->amount);
+
+        return ['principal' => $principal, 'compensation' => 0, 'total' => $principal];
     }
 
     public function historicalQuote(Due $due, string $date, ?int $paymentId = null): int

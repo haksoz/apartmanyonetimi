@@ -5,11 +5,11 @@
 
 
 @section('content')
-    @include('late-compensation._balance', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
-    @include('late-compensation._waiver')
-
     @php
         $dueTitle = $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: 'Aidat');
+        $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : [];
+        $canWaive = ! $due->is_opening && ($summary['remaining_compensation'] ?? 0) > 0
+            && app(\App\Support\LateCompensationScope::class)->previewEnabled();
     @endphp
 
     {{-- Header --}}
@@ -23,7 +23,7 @@
         <div class="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
             <div class="flex items-center gap-1 sm:gap-2">
                 @if ($due->status !== 'paid')
-                    <button type="button" data-due-id="{{ $due->id }}" data-amount="{{ $due->remaining_amount }}" data-description="{{ $dueTitle }}" data-account="{{ $due->account?->name }}" data-unit="{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}" onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal(Number(this.dataset.dueId), Number(this.dataset.amount), this.dataset.description, this.dataset.account, this.dataset.unit)" class="inline-flex h-11 w-16 items-center justify-center text-center sm:h-auto sm:w-auto rounded-xl bg-emerald-600 px-1 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm font-semibold text-white hover:bg-emerald-700">Tahsil Et</button>
+                    <button type="button" @include('dues._payment_modal_trigger', ['paymentDescription' => $dueTitle]) class="inline-flex h-11 w-16 items-center justify-center text-center sm:h-auto sm:w-auto rounded-xl bg-emerald-600 px-1 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm font-semibold text-white hover:bg-emerald-700">Tahsil Et</button>
                 @endif
 
 
@@ -38,6 +38,12 @@
                     <a href="{{ route('accounts.edit', $due->account_id) }}#opening-balance" class="flex w-full items-center justify-start rounded-xl border border-slate-300 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Açılış Bakiyesini Yönet</a>
                 @else
                 <a href="{{ route('dues.edit', $due) }}" class="flex w-full items-center justify-start text-left rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Düzenle</a>
+                @if ($canWaive)
+                    <button type="button" onclick="this.closest('details').open = false; document.getElementById('late-compensation-waiver').showModal()"
+                        class="flex w-full rounded-xl border border-slate-300 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                        Gecikme Tazminatından Vazgeç
+                    </button>
+                @endif
 
                 @if (! in_array($due->status, ['paid', 'partial']) && $transferableAccounts->isNotEmpty())
                     <button type="button" onclick="this.closest('details').open = false; document.getElementById('transfer-due-modal').classList.remove('hidden')" class="flex w-full items-center justify-start rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-left text-sm font-semibold text-sky-700 hover:bg-sky-100">Borç Aktar</button>
@@ -70,7 +76,13 @@
 
 
     @php
-        $paidAmount = $due->amount - $due->remaining_amount;
+        $paidCompensation = ($summary['paid_compensation'] ?? 0) / 100;
+        $remainingCompensation = ($summary['remaining_compensation'] ?? 0) / 100;
+        $showCompensation = ($summary['accrued_compensation'] ?? 0) > 0 || $paidCompensation > 0 || $remainingCompensation > 0
+            || ($summary['waived_compensation'] ?? 0) > 0;
+        $paidPrincipal = $due->amount - $due->remaining_amount;
+        $paidAmount = $paidPrincipal + $paidCompensation;
+        $remainingAmount = $showCompensation ? $summary['total'] / 100 : $due->remaining_amount;
         $isOverdue = $due->status !== 'paid' && $due->due_date && $due->due_date->isPast();
         $statusInfo = match(true) {
             $due->status === 'paid' => ['label' => 'Ödendi', 'class' => 'bg-emerald-50 text-emerald-600 border border-emerald-200'],
@@ -92,16 +104,24 @@
 
             <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
                 <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Tutar</div>
+                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">{{ $showCompensation ? 'İlk Borç' : 'Tutar' }}</div>
                     <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-slate-900 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
                 </div>
                 <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
-                    <div class="text-xs font-medium text-emerald-700 sm:text-sm">Ödenen</div>
+                    <div class="text-xs font-medium text-emerald-700 sm:text-sm">{{ $showCompensation ? 'Tahsil Edilen' : 'Ödenen' }}</div>
                     <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($paidAmount, 2, ',', '.') }} TL</div>
+                    @if ($showCompensation)
+                        <div class="mt-1 text-xs text-emerald-700">Ana para <span class="whitespace-nowrap">{{ number_format($paidPrincipal, 2, ',', '.') }} TL</span></div>
+                        <div class="mt-0.5 text-xs text-emerald-700">Gecikme <span class="whitespace-nowrap">{{ number_format($paidCompensation, 2, ',', '.') }} TL</span></div>
+                    @endif
                 </div>
-                <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $due->remaining_amount > 0 ? 'bg-amber-50 sm:border-amber-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50' }}">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Kalan</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight {{ $due->remaining_amount > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
+                <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $remainingAmount > 0 ? 'bg-amber-50 sm:border-amber-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50' }}">
+                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">{{ $showCompensation ? 'Kalan Toplam' : 'Kalan' }}</div>
+                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight {{ $remainingAmount > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($remainingAmount, 2, ',', '.') }} TL</div>
+                    @if ($showCompensation)
+                        <div class="mt-1 text-xs text-slate-700">Kalan ana para <span class="whitespace-nowrap">{{ number_format($summary['remaining_principal'] / 100, 2, ',', '.') }} TL</span></div>
+                        <div class="mt-0.5 text-xs text-slate-700">Ödenmemiş gecikme <span class="whitespace-nowrap">{{ number_format($remainingCompensation, 2, ',', '.') }} TL</span></div>
+                    @endif
                 </div>
             </div>
 
@@ -173,6 +193,8 @@
     </div>
 
     {{-- Payment Allocations Section --}}
+
+    @include('late-compensation._waiver')
 
     <div class="rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
 
