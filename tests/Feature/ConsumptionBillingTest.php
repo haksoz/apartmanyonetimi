@@ -53,7 +53,9 @@ class ConsumptionBillingTest extends TestCase
 
     private function batchPage()
     {
-        DB::connection()->getPdo()->sqliteCreateFunction('DATE_FORMAT', fn ($date, $format) => $date ? substr($date, 0, 7) : null, 2);
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            DB::connection()->getPdo()->sqliteCreateFunction('DATE_FORMAT', fn ($date, $format) => $date ? substr($date, 0, 7) : null, 2);
+        }
 
         return $this->get(route('dues.batch.create', ['due_type' => 'aidat', 'source_type' => 'manual']));
     }
@@ -80,7 +82,7 @@ class ConsumptionBillingTest extends TestCase
         $this->post(route('dues.store'), $input)->assertSessionHasErrors('consumption_period_id');
     }
 
-    public function test_late_compensation_choice_is_confirmed_and_preserved_when_repairing_a_new_batch(): void
+    public function test_consumption_creation_and_repair_use_the_current_apartment_policy(): void
     {
         [$apartment, , $input] = $this->setupCase();
         config(['late-compensation.preview' => true]);
@@ -90,8 +92,8 @@ class ConsumptionBillingTest extends TestCase
             'effective_from' => '2026-11-01', 'is_active' => true, 'monthly_rate' => '2.5',
         ]);
 
-        $this->batchPage()->assertOk()->assertSee('Gecikme tazminatı uygulansın');
-        $preview = $this->post(route('dues.store'), $input + ['late_compensation_applies' => 1])->assertOk();
+        $this->batchPage()->assertOk()->assertDontSee('Gecikme tazminatı uygulansın');
+        $preview = $this->post(route('dues.store'), $input)->assertOk();
         $this->confirm($preview->viewData('token'))->assertRedirect()->assertSessionHasNoErrors();
         $batch = DueBatch::sole();
         $this->assertSame(2, $batch->dues()->where('production_source', 'consumption')->where('late_compensation_applies', true)->count());
@@ -103,7 +105,8 @@ class ConsumptionBillingTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2026-11-03 12:00:00'));
         $tracking = app(\App\Services\ConsumptionBatchTracking::class);
         $this->assertSame(1, $tracking->repair($batch, $tracking->summary($batch)));
-        $this->assertSame(2, $batch->dues()->where('production_source', 'consumption')->where('late_compensation_applies', true)->count());
+        $this->assertSame(1, $batch->dues()->where('production_source', 'consumption')->where('late_compensation_applies', true)->count());
+        $this->assertFalse($batch->dues()->latest('id')->firstOrFail()->late_compensation_applies);
     }
 
     public function test_missing_readings_and_all_zero_consumption_block_confirmation(): void

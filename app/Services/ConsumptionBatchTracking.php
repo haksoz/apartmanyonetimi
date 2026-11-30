@@ -43,7 +43,6 @@ class ConsumptionBatchTracking
             $deleted = $archived->get($original['unit_id'], collect())->first();
             $fields = $snapshot['debt_fields'] ?? ($deleted ? [
                 'category_id' => $deleted->category_id, 'due_date' => $deleted->due_date?->format('Y-m-d'),
-                'late_compensation_applies' => (bool) $deleted->late_compensation_applies,
                 'created_at_manual' => $deleted->created_at_manual?->format('Y-m-d'), 'description' => $deleted->description,
             ] : null);
             $error = null;
@@ -95,6 +94,7 @@ class ConsumptionBatchTracking
             throw ValidationException::withMessages(['batch' => 'Bu borçlandırma tamamlanabilir durumda değil.']);
         }
         $count = 0;
+        $apartment = $batch->apartment;
         foreach ($summary['rows'] as $row) {
             if (! $row['missing']) {
                 continue;
@@ -102,8 +102,7 @@ class ConsumptionBatchTracking
             $fields = $row['fields'];
             $due = Due::create([
                 ...app(LateCompensationScope::class)->dueAttributes(
-                    DueProductionSource::Consumption, $batch->due_type,
-                    (bool) ($fields['late_compensation_applies'] ?? false), $fields['category_id'],
+                    $apartment, DueProductionSource::Consumption, $batch->due_type, $fields['category_id'],
                 ),
                 'apartment_id' => $batch->apartment_id, 'due_batch_id' => $batch->id,
                 'unit_id' => $row['unit_id'], 'account_id' => $row['account_id'], 'due_type' => $batch->due_type,

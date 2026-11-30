@@ -1693,8 +1693,6 @@ class AccountController extends Controller
             'due_types.*' => ['nullable', 'string'],
             'due_categories' => ['sometimes', 'array'],
             'due_categories.*' => ['nullable'],
-            'late_compensation_rows' => ['sometimes', 'array'],
-            'late_compensation_rows.*' => ['boolean'],
         ]);
 
         // Kullanıcıdan gelen seçimler
@@ -1734,12 +1732,6 @@ class AccountController extends Controller
             $request->input('due_types', []), $request->input('due_categories', []),
         );
 
-        $lateCompensationRows = array_filter($request->input('late_compensation_rows', []));
-        if ($lateCompensationRows && array_diff_key($lateCompensationRows, $debtSelections)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'late_compensation_rows' => 'Gecikme Tazminatı yalnızca borç olarak aktarılacak satırlarda seçilebilir.',
-            ]);
-        }
 
         // Kategorileri önceden yükle (performans)
         $categories = Category::where('apartment_id', $apartment->id)
@@ -1748,10 +1740,8 @@ class AccountController extends Controller
             ->get();
         $defaultExpenseCategory = $categories->firstWhere('allow_expense', true);
 
-        DB::transaction(function () use ($apartment, $accounts, $transactions, $accountTypes, $accountMapping, $renameAccounts, $unitMapping, $accountDateRanges, $debtSelections, $lateCompensationRows, &$categories, $defaultExpenseCategory, &$importedCount, &$createdAccounts) {
-            if ($lateCompensationRows) {
-                $apartment = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
-            }
+        DB::transaction(function () use ($apartment, $accounts, $transactions, $accountTypes, $accountMapping, $renameAccounts, $unitMapping, $accountDateRanges, $debtSelections, &$categories, $defaultExpenseCategory, &$importedCount, &$createdAccounts) {
+            $apartment = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
             $scope = app(LateCompensationScope::class);
             $cashBox = CashBox::firstOrCreate(
                 ['apartment_id' => $apartment->id, 'name' => 'İçe Aktarma Kasası'],
@@ -1995,11 +1985,8 @@ class AccountController extends Controller
                             }
                         }
 
-                        $preference = isset($lateCompensationRows[$row]) && $scope->preference(
-                            $apartment, DueProductionSource::Import, $selection['type'], true, categoryId: $category?->id,
-                        );
                         $due = Due::create([
-                            ...$scope->dueAttributes(DueProductionSource::Import, $selection['type'], $preference, $category?->id),
+                            ...$scope->dueAttributes($apartment, DueProductionSource::Import, $selection['type'], $category?->id),
                             'apartment_id' => $apartment->id,
                             'account_id' => $accountId,
                             'unit_id' => $account->unit_id,

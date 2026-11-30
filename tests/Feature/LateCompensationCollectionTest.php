@@ -387,15 +387,15 @@ class LateCompensationCollectionTest extends TestCase
         [$apartment, $account, $cash] = $this->setUpCollection();
         $apartment->lateCompensationPolicies()->delete();
         $apartment->update(['late_compensation_starts_on' => null]);
-        $eligible = $this->debt($apartment, $account, false);
+        $eligible = $this->debt($apartment, $account, false, '2026-11-20');
         $eligible->update(['due_batch_id' => DueBatch::create([
             'apartment_id' => $apartment->id, 'source_type' => DueBatch::SOURCE_MANUAL,
             'due_type' => 'aidat', 'assessment_date' => '2026-11-01',
         ])->id]);
-        $unknown = $this->debt($apartment, $account, false);
-        $imported = $this->debt($apartment, $account, false);
+        $unknown = $this->debt($apartment, $account, false, '2026-11-20');
+        $imported = $this->debt($apartment, $account, false, '2026-11-20');
         $imported->update(['is_imported' => true, 'created_at_manual' => null]);
-        $closed = $this->debt($apartment, $account, false);
+        $closed = $this->debt($apartment, $account, false, '2026-11-20');
         $closed->update(['production_source' => 'individual']);
         $this->post(route('dues.payment.store', $eligible), $this->input($cash, '100.00', '2026-11-12'))->assertSessionHasNoErrors();
         $this->post(route('dues.payment.store', $closed), $this->input($cash, '500.00', '2026-11-12'))->assertSessionHasNoErrors();
@@ -419,17 +419,222 @@ class LateCompensationCollectionTest extends TestCase
         $preview = session('late_compensation_enrollment.preview.rows');
         $this->assertSame([[$eligible->id, '400.00'], [$unknown->id, '500.00']], collect($preview)->whereNull('reason')->map(fn ($row) => [$row['id'], $row['principal']])->values()->all());
         $this->assertSame('İçe aktarılan borcun ana para geçmişi doğrulanamıyor.', collect($preview)->keyBy('id')[$imported->id]['reason']);
-        $this->put($update, $input)->assertSessionHasNoErrors();
+        $this->put($update, $input + ['late_compensation_preview_confirmation' => session('late_compensation_enrollment.token')])
+            ->assertSessionHasNoErrors();
         $this->assertTrue($eligible->fresh()->late_compensation_applies);
         $this->assertTrue($unknown->fresh()->late_compensation_applies);
+        $enrollmentId = \Illuminate\Support\Facades\DB::table('late_compensation_enrollments')->value('id');
+        $this->assertDatabaseHas('late_compensation_enrollment_items', [
+            'enrollment_id' => $enrollmentId, 'due_id' => $eligible->id, 'opening_principal' => '400.00',
+        ]);
         $this->assertNull($eligible->fresh()->production_source);
         $this->assertNull($unknown->fresh()->production_source);
         $this->assertFalse($imported->fresh()->late_compensation_applies);
         $this->assertFalse($closed->fresh()->late_compensation_applies);
 
         $this->post(route('dues.payment.store', $eligible), $this->input($cash, '50.00', '2026-11-13'))->assertSessionHasNoErrors();
-        $this->assertSame(175, app(LateCompensationCalculator::class)->balance($eligible->fresh(), '2026-11-20')['accrued_compensation']);
+        $this->assertSame(175, app(LateCompensationCalculator::class)->balance($eligible->fresh(), '2026-11-21')['accrued_compensation']);
         $this->assertSame('2026-11-20', $eligible->fresh()->late_compensation_starts_on->toDateString());
+        $this->travelTo(Carbon::parse('2026-11-21 12:00:00'));
+        $this->post(route('dues.payment.store', $eligible), $this->input($cash, '5', '2026-11-21'))->assertSessionHasNoErrors();
+        $this->post(route('apartments.late-compensation.enrollments.cancel', [$apartment, $enrollmentId]))
+            ->assertSessionHasErrors('late_compensation_enrollment');
+        $this->assertTrue($eligible->fresh()->late_compensation_applies);
+        $this->assertDatabaseHas('late_compensation_enrollments', ['id' => $enrollmentId, 'cancelled_at' => null]);
+    }
+
+    public function test_initial_backdated_enrollment_protects_closed_partial_and_unallocated_payment_records(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $apartment->lateCompensationPolicies()->delete();
+        $apartment->update(['late_compensation_starts_on' => null]);
+        $open = $this->debt($apartment, $account, false, '2026-11-17');
+        $open->update(['created_at_manual' => '2026-11-01']);
+        $older = $this->debt($apartment, $account, false, '2026-11-10');
+        $older->update(['description' => 'Sınırdan önceki borç']);
+        $closed = $this->debt($apartment, $account, false);
+        $this->post(route('dues.payment.store', $open), $this->input($cash, '100', '2026-11-12'))->assertSessionHasNoErrors();
+        $this->post(route('dues.payment.store', $closed), $this->input($cash, '500', '2026-11-14'))->assertSessionHasNoErrors();
+        $settings = route('apartments.index');
+        $url = route('apartments.late-compensation.update', $apartment);
+        $input = ['late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'starts_on' => '2026-11-15', 'include_open' => 1]];
+        $this->get($settings)->assertOk()->assertSee('15.11.2026');
+        $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect($settings)->assertSessionHasNoErrors();
+
+        $unallocated = app(\App\Services\DueCollection::class)->record($apartment->id, $account->id, 1000,
+            ['cash_box_id' => $cash->id, 'payment_date' => '2026-11-16'], 'Dağıtılmamış tahsilat');
+        $this->assertSame('10.00', $unallocated->unallocated_amount);
+        $this->from($settings)->put($url, $input)->assertSessionHasErrors('late_compensation.starts_on');
+        $this->assertFalse($open->fresh()->late_compensation_applies);
+
+        $unrelated = $apartment->accounts()->create(['type' => 'owner', 'name' => 'Başka hesap', 'is_active' => true]);
+        app(\App\Services\DueCollection::class)->record($apartment->id, $unrelated->id, 1000,
+            ['cash_box_id' => $cash->id, 'payment_date' => '2026-11-19'], 'Başka hesap tahsilatı');
+        $input['late_compensation']['starts_on'] = '2026-11-17';
+        $this->get($settings)->assertOk()->assertSee('17.11.2026');
+        $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->get($settings)->assertOk()
+            ->assertSee('Vadesi seçilemeyen borçlar (1)')
+            ->assertSee('17.11.2026 tarihinden önceki vadeler başlangıç tarihi olarak seçilemez.')
+            ->assertSee('Sınırdan önceki borç')
+            ->assertDontSee('data-preview-select-date="2026-11-10"', false);
+        $tables = ['payments', 'payment_allocations', 'payment_allocation_instructions', 'account_transactions', 'cash_transactions'];
+        $snapshot = fn () => collect($tables)->mapWithKeys(fn ($table) => [
+            $table => \Illuminate\Support\Facades\DB::table($table)->orderBy('id')->get()->toArray(),
+        ])->all();
+        $before = $snapshot();
+        $this->put($url, $input + ['late_compensation_preview_confirmation' => session('late_compensation_enrollment.token')])
+            ->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->assertEquals($before, $snapshot());
+        $this->assertFalse($closed->fresh()->late_compensation_applies);
+        $this->assertSame('400.00', $open->fresh()->remaining_amount);
+        $this->assertSame('2026-11-17', $open->fresh()->late_compensation_starts_on->toDateString());
+        $this->assertSame(600, app(LateCompensationCalculator::class)->balance($open->fresh(), '2026-11-20')['accrued_compensation']);
+    }
+
+    public function test_initial_boundary_without_payments_respects_due_history_and_transfer_dates(): void
+    {
+        [$apartment, $account] = $this->setUpCollection();
+        $apartment->lateCompensationPolicies()->delete();
+        $apartment->update(['late_compensation_starts_on' => null]);
+        $account->update(['account_opening_date' => '2026-11-12']);
+        $verified = $this->debt($apartment, $account, false, '2026-11-12');
+        $verified->update(['created_at_manual' => '2026-11-01']);
+        $transferred = $this->debt($apartment, $account, false, '2026-11-12');
+        $transferred->update(['created_at_manual' => '2026-11-01', 'collection_account_since' => '2026-11-16']);
+        $unverified = $this->debt($apartment, $account, false, '2026-11-12');
+        $unverified->update(['created_at_manual' => '2026-11-01', 'description' => '[Devir: Eski hesap]']);
+        $missingLedger = $this->debt($apartment, $account, false, '2026-11-12');
+        $missingLedger->transactions()->delete();
+
+        $service = app(LateCompensationEnrollment::class);
+        $this->assertSame('2026-11-12', $service->initialBoundary($apartment)['earliest']);
+        $rows = collect($service->preview($apartment, ['is_active' => true, 'starts_on' => '2026-11-12'])['rows'])->keyBy('id');
+        $this->assertSame('2026-11-12', $rows[$verified->id]['starts_on']);
+        $this->assertSame('2026-11-16', $rows[$transferred->id]['starts_on']);
+        $this->assertSame('Borç devrinin tarihi doğrulanamıyor.', $rows[$unverified->id]['reason']);
+        $this->assertSame('Borcun kayıt tarihi ve cari ana para geçmişi doğrulanamıyor.', $rows[$missingLedger->id]['reason']);
+    }
+
+    public function test_open_debt_preview_can_change_the_date_but_only_the_matching_date_can_be_saved(): void
+    {
+        [$apartment, $account] = $this->setUpCollection();
+        $apartment->lateCompensationPolicies()->delete();
+        $apartment->update(['late_compensation_starts_on' => null]);
+        $due = $this->debt($apartment, $account, false, '2026-11-14');
+        $due->update(['created_at_manual' => '2026-11-01', 'description' => 'Bahçe çit taksiti']);
+        $older = $this->debt($apartment, $account, false, '2026-11-12');
+        $older->update(['created_at_manual' => '2026-11-01']);
+        $url = route('apartments.late-compensation.update', $apartment);
+        $settings = route('apartments.index');
+
+        $policy = ['is_active' => 1, 'monthly_rate' => 15, 'starts_on' => '2026-11-12'];
+        $this->from($settings)->put($url, ['late_compensation' => $policy])->assertSessionHasErrors('late_compensation.starts_on');
+        $this->assertDatabaseCount('late_compensation_policies', 0);
+
+        $policy['include_open'] = 1;
+        $this->put($url, ['late_compensation' => $policy, 'preview_late_compensation' => 1])->assertRedirect($settings);
+        $previousToken = session('late_compensation_enrollment.token');
+        $this->get($settings)->assertOk()->assertSee('Açık Borç Önizlemesi')->assertSee('Fiilî tazminat başlangıcı')
+            ->assertSee('Önce başlangıç tarihini onaylayın')
+            ->assertSee('Kısa açıklama')->assertSee('Bahçe çit taksiti')
+            ->assertDontSee('Borç referansı')
+            ->assertSee('data-preview-select-date="2026-11-14"', false);
+        $this->put($url, [
+            'late_compensation' => $policy, 'preview_late_compensation' => 'refresh', 'preview_date' => '2026-11-14',
+        ])->assertRedirect($settings)->assertSessionHas('show_late_compensation_preview');
+        $this->assertSame('2026-11-14', session('late_compensation_enrollment.preview.start'));
+        $rows = collect(session('late_compensation_enrollment.preview.rows'))->keyBy('id');
+        $this->assertSame('Seçili tarihten önce', $rows[$older->id]['reason']);
+        $this->assertNull($rows[$due->id]['reason']);
+        $this->assertSame('2026-11-15', $rows[$due->id]['accrual_starts_on']);
+        $this->assertSame('2026-11-12', session('_old_input.late_compensation.starts_on'));
+        $this->assertFalse($due->fresh()->late_compensation_applies);
+        $this->from($settings)->put($url, ['late_compensation' => $policy])->assertSessionHasErrors('late_compensation.include_open');
+
+        $policy['starts_on'] = '2026-11-14';
+        $this->from($settings)->put($url, ['late_compensation' => $policy])->assertSessionHasErrors('late_compensation.include_open');
+        $this->from($settings)->put($url, [
+            'late_compensation' => $policy, 'late_compensation_preview_confirmation' => $previousToken,
+        ])->assertSessionHasErrors('late_compensation.include_open');
+        $this->assertFalse($due->fresh()->late_compensation_applies);
+
+        $this->put($url, [
+            'late_compensation' => $policy, 'late_compensation_preview_confirmation' => session('late_compensation_enrollment.token'),
+        ])->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->assertSame('2026-11-14', $due->fresh()->late_compensation_starts_on->toDateString());
+        $this->assertFalse($older->fresh()->late_compensation_applies);
+    }
+
+    public function test_reactivation_enrollment_is_audited_and_unpaid_enrollment_can_be_cancelled(): void
+    {
+        [$apartment, $account] = $this->setUpCollection();
+        $apartment->lateCompensationPolicies()->create(['effective_from' => '2026-11-15', 'is_active' => false, 'monthly_rate' => 15]);
+        $existing = $this->debt($apartment, $account);
+        $candidate = $this->debt($apartment, $account, false, '2026-11-20');
+        $settings = route('apartments.index');
+        $url = route('apartments.late-compensation.update', $apartment);
+        $input = ['late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'effective_from' => '2026-11-20', 'include_open' => 1]];
+        $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect($settings);
+        $this->get($settings)->assertOk()->assertSee('Toplam başlangıç ana parası')->assertSee('500,00 TL');
+        $this->put($url, $input + ['late_compensation_preview_confirmation' => session('late_compensation_enrollment.token')])
+            ->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->assertSame('2026-11-20', $candidate->fresh()->late_compensation_starts_on->toDateString());
+        $this->assertSame(250, app(LateCompensationCalculator::class)->balance($candidate->fresh(), '2026-11-21')['accrued_compensation']);
+        $id = \Illuminate\Support\Facades\DB::table('late_compensation_enrollments')->value('id');
+        $cancel = route('apartments.late-compensation.enrollments.cancel', [$apartment, $id]);
+        $this->post($cancel)->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->assertFalse($candidate->fresh()->late_compensation_applies);
+        $this->assertTrue($existing->fresh()->late_compensation_applies);
+        $this->assertDatabaseHas('late_compensation_enrollments', ['id' => $id, 'cancelled_by' => auth()->id()]);
+        $this->assertDatabaseCount('account_transactions', 2);
+        $this->assertDatabaseCount('cash_transactions', 0);
+    }
+
+    public function test_enrollment_action_does_not_create_or_change_policy(): void
+    {
+        [$apartment, $account] = $this->setUpCollection();
+        $due = $this->debt($apartment, $account, false, '2026-11-25');
+        $apartment->lateCompensationPolicies()->create(['effective_from' => '2026-11-22', 'is_active' => true, 'monthly_rate' => 10]);
+        $url = route('apartments.late-compensation.update', $apartment);
+        $input = [
+            'late_compensation_action' => 'enroll',
+            'late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'effective_from' => '2026-11-25'],
+        ];
+        $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect(route('apartments.index'));
+        $this->put($url, $input + ['late_compensation_preview_confirmation' => session('late_compensation_enrollment.token')])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('2026-11-25', $due->fresh()->late_compensation_starts_on->toDateString());
+        $this->assertSame(['15.000000', '10.000000'], $apartment->lateCompensationPolicies()->orderBy('effective_from')->pluck('monthly_rate')->all());
+    }
+
+    public function test_waiver_applies_from_its_date_and_replay_rejects_any_unfunded_waiver(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $due = $this->debt($apartment, $account);
+        $url = route('dues.late-compensation.waive', $due);
+        $this->post($url, ['waiver_amount' => '25.01', 'waiver_reason' => 'Yönetim kararı'])
+            ->assertSessionHasErrors('waiver_amount');
+        $this->post($url, ['waiver_amount' => '10', 'waiver_reason' => 'Yönetim kararı'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1500, app(LateCompensationCalculator::class)->balance($due, '2026-11-20')['remaining_compensation']);
+        $this->post($url, ['waiver_amount' => '15', 'waiver_reason' => 'Yönetim kararı'])
+            ->assertRedirect(route('dues.show', $due))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('late_compensation_waivers', ['due_id' => $due->id, 'amount' => 15, 'created_by' => auth()->id()]);
+        $this->assertDatabaseCount('late_compensation_waivers', 2);
+        $this->assertDatabaseCount('account_transactions', 1);
+        $this->assertDatabaseCount('cash_transactions', 0);
+        $this->assertSame('500.00', $due->fresh()->remaining_amount);
+        $calculator = app(LateCompensationCalculator::class);
+        $this->assertSame(2250, $calculator->balance($due, '2026-11-19')['remaining_compensation']);
+        $this->assertSame(0, $calculator->balance($due, '2026-11-20')['remaining_compensation']);
+        $this->assertSame(250, $calculator->balance($due, '2026-11-21')['remaining_compensation']);
+        $this->get(route('dues.show', $due))->assertOk()->assertSee('Yönetim kararı');
+
+        $this->post(route('dues.payment.store', $due), $this->input($cash, '100', '2026-11-12'))
+            ->assertSessionHasErrors('allocations');
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_transactions', 0);
     }
 
     public function test_failed_replay_restores_brutto_cash_allocations_and_linked_debit(): void
@@ -557,7 +762,7 @@ class LateCompensationCollectionTest extends TestCase
             $balances = app(\App\Services\LateCompensationBalances::class)->forDues($apartment, $debts, '2026-11-20');
             $this->assertCount(40, $balances);
             $this->assertSame(50000, $balances->sum('remaining_compensation'));
-            $this->assertLessThanOrEqual(3, count($db->getQueryLog()));
+            $this->assertLessThanOrEqual(4, count($db->getQueryLog()));
         } finally {
             $db->disableQueryLog();
         }

@@ -7,6 +7,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
 
 class LateCompensationCalculator
 {
@@ -34,7 +35,13 @@ class LateCompensationCalculator
                 'compensation' => $allocations->sum(fn ($allocation) => self::cents($allocation->late_compensation_amount)),
             ])->all();
 
-        return $this->calculate($principal, $start, $day, $rates, $payments);
+        return $this->calculate($principal, $start, $day, $rates, $payments, $this->waivedThrough($due, $day->toDateString()));
+    }
+
+    public function waivedThrough(Due $due, string $date): int
+    {
+        return self::cents(DB::table('late_compensation_waivers')
+            ->where('due_id', $due->id)->where('effective_on', '<=', $date)->sum('amount'));
     }
 
     public function startFor(Due $due, \App\Models\Apartment $apartment, CarbonImmutable $day): CarbonImmutable
@@ -57,7 +64,7 @@ class LateCompensationCalculator
      * @param array<string, string|int> $rates Monthly percentages keyed by effective date. Use zero for passive periods.
      * @param array<string, array{principal: int, compensation: int}> $payments Daily allocation totals in kuruş.
      */
-    public function calculate(int $principal, CarbonImmutable $start, CarbonImmutable $date, array $rates, array $payments): array
+    public function calculate(int $principal, CarbonImmutable $start, CarbonImmutable $date, array $rates, array $payments, int $waived = 0): array
     {
         $events = array_unique([...array_keys($rates), ...array_keys($payments), $start->toDateString(), $date->addDay()->toDateString()]);
         sort($events, SORT_STRING);
@@ -93,18 +100,19 @@ class LateCompensationCalculator
         // Rates are percentages per 30 days. Divide only after summing all intervals.
         $earned = $accrued->dividedBy(3000, 0, RoundingMode::HalfUp)->toInt();
 
-        return $this->totals($principal, $remaining, $earned, $paid);
+        return $this->totals($principal, $remaining, $earned, $paid, $waived);
     }
 
-    private function totals(int $principal, int $remaining, int $earned, int $paid): array
+    private function totals(int $principal, int $remaining, int $earned, int $paid, int $waived = 0): array
     {
-        $unpaid = max(0, $earned - $paid);
+        $unpaid = max(0, $earned - $paid - $waived);
 
         return [
             'initial_principal' => $principal,
             'remaining_principal' => $remaining,
             'accrued_compensation' => $earned,
             'paid_compensation' => $paid,
+            'waived_compensation' => $waived,
             'remaining_compensation' => $unpaid,
             'total' => $remaining + $unpaid,
         ];

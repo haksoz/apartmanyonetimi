@@ -89,6 +89,10 @@ class DueCollectionReplay
                 }
             }
 
+            foreach ($dues->where('late_compensation_applies', true) as $due) {
+                app(LateCompensationWaivers::class)->validateHistory($due->refresh(), $start);
+            }
+
             return $result;
         });
     }

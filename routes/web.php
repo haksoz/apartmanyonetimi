@@ -199,6 +199,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
 
         Route::resource('apartments', ApartmentController::class)->except(['create', 'store']);
         Route::put('apartments/{apartment}/late-compensation', [ApartmentController::class, 'updateLateCompensation'])->name('apartments.late-compensation.update');
+        Route::post('apartments/{apartment}/late-compensation/enrollments/{enrollment}/cancel', [ApartmentController::class, 'cancelLateCompensationEnrollment'])->whereNumber('enrollment')->name('apartments.late-compensation.enrollments.cancel');
         Route::post('apartments/{apartment}/destroy-all', [ApartmentController::class, 'destroyAll'])->name('apartments.destroy-all');
         Route::get('apartments/{apartment}/renew-setup', [ApartmentController::class, 'renewForm'])->name('apartments.renew-setup.create');
         Route::post('apartments/{apartment}/renew-setup', [ApartmentController::class, 'renewSetup'])->name('apartments.renew-setup');
@@ -320,6 +321,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::delete('dues/bulk-destroy', [DueController::class, 'bulkDestroy'])->name('dues.bulk-destroy');
         Route::get('dues/{due}/edit', [DueController::class, 'edit'])->name('dues.edit');
         Route::patch('dues/{due}', [DueController::class, 'update'])->name('dues.update');
+        Route::post('dues/{due}/late-compensation/waive', [DueController::class, 'waiveLateCompensation'])->name('dues.late-compensation.waive');
         Route::delete('dues/{due}', [DueController::class, 'destroy'])->name('dues.destroy');
         Route::post('dues/{due}/transfer', [DueController::class, 'transfer'])->name('dues.transfer');
         Route::get('supplier-refunds/create', [PaymentController::class, 'createSupplierRefund'])->name('supplier-refunds.create');

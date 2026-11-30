@@ -6,6 +6,7 @@
 
 @section('content')
     @include('late-compensation._balance', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
+    @include('late-compensation._waiver')
 
     @php
         $dueTitle = $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: 'Aidat');

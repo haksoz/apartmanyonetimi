@@ -60,6 +60,11 @@ class ApartmentController extends Controller
         $pending = session('late_compensation_enrollment');
         $lateCompensationPreview = $lateCompensationPolicies !== null && ($pending['apartment'] ?? null) === $currentApartment->id
             && ($pending['user'] ?? null) === auth()->id() ? $pending['preview'] : null;
+        $lateCompensationEnrollments = $lateCompensationPolicies === null ? collect() : DB::table('late_compensation_enrollments')
+            ->where('apartment_id', $currentApartment->id)->latest('id')->get();
+        $enrollment = app(LateCompensationEnrollment::class);
+        $initialBoundary = $lateCompensationPolicies !== null && $enrollment->firstActivation($currentApartment)
+            ? $enrollment->initialBoundary($currentApartment)['earliest'] : null;
 
         return view('apartments.show', [
             'apartment' => $currentApartment,
@@ -67,6 +72,14 @@ class ApartmentController extends Controller
             'hasImported' => $hasImported,
             'lateCompensationPolicies' => $lateCompensationPolicies,
             'lateCompensationPreview' => $lateCompensationPreview,
+            'lateCompensationPreviewToken' => $lateCompensationPreview !== null ? ($pending['token'] ?? null) : null,
+            'lateCompensationInitialBoundary' => $initialBoundary,
+            'lateCompensationInitialPolicyFloor' => $initialBoundary === null ? null : $enrollment->initialPolicyFloor($currentApartment),
+            'lateCompensationEnrollments' => $lateCompensationEnrollments,
+            'lateCompensationPolicySwitches' => $lateCompensationPolicies === null ? collect() : DB::table('late_compensation_policy_switches')
+                ->where('apartment_id', $currentApartment->id)->latest('id')->get(),
+            'lateCompensationEnrollmentItems' => $lateCompensationEnrollments->isEmpty() ? collect() : DB::table('late_compensation_enrollment_items')
+                ->whereIn('enrollment_id', $lateCompensationEnrollments->pluck('id'))->orderBy('due_id')->get()->groupBy('enrollment_id'),
             'serviceHistory' => $serviceHistory,
             'importBlockReason' => $isOwner ? app(BulkImportGuard::class)->reason($currentApartment) : null,
             'importDeleteReason' => $isOwner ? app(BulkImportGuard::class)->deleteReason($currentApartment) : null,
@@ -263,10 +276,25 @@ class ApartmentController extends Controller
             'late_compensation.effective_from' => ['nullable', 'date_format:Y-m-d'],
             'late_compensation.include_open' => ['sometimes', 'boolean'],
         ])['late_compensation'];
+        $form = $request->validate([
+            'late_compensation_preview_confirmation' => ['nullable', 'string', 'size:64'],
+            'late_compensation_action' => ['nullable', 'in:activate,rate,deactivate,enroll'],
+        ]);
+        $confirmation = $form['late_compensation_preview_confirmation'] ?? null;
+        $action = $form['late_compensation_action'] ?? null;
+        if ($action !== null) {
+            $policyInput['is_active'] = $action !== 'deactivate';
+            $policyInput['include_open'] = $action === 'enroll' || ($action === 'activate' && ! empty($policyInput['include_open']));
+        }
 
         $include = ! empty($policyInput['include_open']);
         $enrollment = app(LateCompensationEnrollment::class);
-        if ($request->boolean('preview_late_compensation')) {
+        $refresh = $request->input('preview_late_compensation') === 'refresh';
+        if ($refresh) {
+            $field = $enrollment->firstActivation($apartment) || $apartment->late_compensation_starts_on === null ? 'starts_on' : 'effective_from';
+            $policyInput[$field] = $request->validate(['preview_date' => ['required', 'date_format:Y-m-d']])['preview_date'];
+        }
+        if ($request->boolean('preview_late_compensation') || $refresh) {
             if (! $include) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'late_compensation.include_open' => 'Önizleme için mevcut açık borçları kapsama alma seçeneğini işaretleyin.',
@@ -275,33 +303,87 @@ class ApartmentController extends Controller
             $preview = $enrollment->preview($apartment, $policyInput);
             $request->session()->put('late_compensation_enrollment', [
                 'apartment' => $apartment->id, 'user' => auth()->id(), 'preview' => $preview,
+                'token' => \Illuminate\Support\Str::random(64),
             ]);
 
-            return redirect()->route('apartments.index')->withInput();
+            return redirect()->route('apartments.index')->with('show_late_compensation_preview', true)->withInput();
         }
 
-        DB::transaction(function () use ($apartment, $policyInput, $include, $enrollment, $request) {
+        DB::transaction(function () use ($apartment, $policyInput, $include, $enrollment, $request, $confirmation, $action) {
             $locked = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
+            if ($include || ! empty($policyInput['is_active'])) {
+                $locked->accounts()->withTrashed()->orderBy('id')->lockForUpdate()->get(['id']);
+            }
+            $firstActivation = ! empty($policyInput['is_active']) && $enrollment->firstActivation($locked);
+            $initial = $firstActivation && $include ? $enrollment->initialBoundary($locked) : null;
+            $initialStart = $firstActivation
+                ? $enrollment->initialStart($policyInput, $initial['earliest'] ?? $enrollment->initialPolicyFloor($locked))
+                : null;
+            if (in_array($action, ['rate', 'deactivate', 'enroll'], true)) {
+                $current = $locked->lateCompensationPolicies()->whereDate('effective_from', '<=', now('Europe/Istanbul')->toDateString())
+                    ->latest('effective_from')->first();
+                if (! $current?->is_active) {
+                    $field = $action === 'enroll' ? 'include_open' : 'effective_from';
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'late_compensation.'.$field => 'Bu işlem için Gecikme Tazminatı aktif olmalıdır.',
+                    ]);
+                }
+                if ($action === 'deactivate') {
+                    $policyInput['monthly_rate'] = $current->monthly_rate;
+                }
+                if ($action === 'rate' && (empty($policyInput['effective_from']) ||
+                    ! $locked->lateCompensationPolicies()->whereDate('effective_from', '<=', $policyInput['effective_from'])
+                        ->latest('effective_from')->value('is_active'))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'late_compensation.effective_from' => 'Oran değişikliği için politikanın aktif olduğu bir geçerlilik tarihi seçin.',
+                    ]);
+                }
+            }
             $preview = null;
             if ($include) {
                 $pending = $request->session()->get('late_compensation_enrollment');
-                $locked->accounts()->withTrashed()->orderBy('id')->lockForUpdate()->get(['id']);
-                $preview = $enrollment->preview($locked, $policyInput);
+                $preview = $enrollment->preview($locked, $policyInput, $initial);
                 if (($pending['apartment'] ?? null) !== $locked->id || ($pending['user'] ?? null) !== auth()->id()
                     || ($pending['preview'] ?? null) !== $preview) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'late_compensation.include_open' => 'Kapsama alınacak açık borçları yeniden önizleyin.',
                     ]);
                 }
+                if ($confirmation === null || ! hash_equals($pending['token'] ?? '', $confirmation)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'late_compensation.include_open' => 'Açık borçları kapsama almak için önizlemede Bu tarihi kullan düğmesine basın.',
+                    ]);
+                }
+                if ($initial !== null) {
+                    $enrollment->protectInitialHistory($locked, $preview);
+                }
             }
-            app(LateCompensationSettings::class)->save($locked, $policyInput, auth()->id());
+            if ($action !== 'enroll') {
+                app(LateCompensationSettings::class)->save($locked, $policyInput, auth()->id(), $initialStart);
+            }
             if ($preview !== null) {
-                $enrollment->enroll($locked, $preview);
+                if (! $locked->lateCompensationPolicies()->whereDate('effective_from', '<=', $preview['start'])
+                    ->latest('effective_from')->value('is_active')) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'late_compensation.include_open' => 'Kapsama alma tarihinde gecikme tazminatı politikası aktif olmalıdır.',
+                    ]);
+                }
+                $enrollment->enroll($locked, $preview, auth()->id(), $initial !== null);
             }
         });
         $request->session()->forget('late_compensation_enrollment');
 
         return redirect()->route('apartments.index')->with('status', 'Gecikme Tazminatı ayarları güncellendi.');
+    }
+
+    public function cancelLateCompensationEnrollment(Request $request, Apartment $apartment, int $enrollment)
+    {
+        abort_unless((int) $request->session()->get(CurrentApartment::SESSION_KEY) === $apartment->id, 404);
+        abort_unless($this->canManageLateCompensation($apartment), 403);
+        app(LateCompensationEnrollment::class)->cancel($apartment, $enrollment, $request->user()->id);
+        $request->session()->forget('late_compensation_enrollment');
+
+        return redirect()->route('apartments.index')->with('status', 'Açık borçları kapsama alma işlemi iptal edildi.');
     }
 
     /**

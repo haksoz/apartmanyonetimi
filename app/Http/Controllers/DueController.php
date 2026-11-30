@@ -383,7 +383,6 @@ class DueController extends Controller
                     ->when($request->input('due_type') === DueType::MalikPayi->value,
                         fn ($query) => $query->where('type', Account::TYPE_OWNER))),
             ],
-            'late_compensation_applies' => ['sometimes', 'boolean'],
             'individual_amount' => ['required_if:source_type,'.DueBatch::SOURCE_INDIVIDUAL, 'nullable', 'numeric', 'min:0.01'],
             'round_to_integer' => ['nullable', 'boolean'],
             'consumption_type' => ['required_if:distribution_type,consumption', 'nullable', Rule::in(array_keys(\App\Models\ConsumptionSetting::TYPES))],
@@ -443,17 +442,13 @@ class DueController extends Controller
             $validated['category_id'] ?? null,
         );
 
-        $this->validateLateCompensationChoice($apartment, $validated);
 
         if ($validated['distribution_type'] === DueBatch::DISTRIBUTION_CONSUMPTION) {
             return $this->consumptionFlow($request, $apartment, $validated, $selectedExpenseIds, $sourceAmount);
         }
 
         DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $roundToInteger) {
-            if (! empty($validated['late_compensation_applies'])) {
-                $locked = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
-                $this->validateLateCompensationChoice($locked, $validated);
-            }
+            $apartment = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
             $batch = DueBatch::create([
                 'apartment_id' => $apartment->id,
                 'due_type' => $validated['due_type'],
@@ -613,8 +608,7 @@ class DueController extends Controller
     private function consumptionFlow(Request $request, Apartment $apartment, array $input, array $expenseIds, float $amount)
     {
         return DB::transaction(function () use ($request, $apartment, $input, $expenseIds, $amount) {
-            $locked = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
-            $this->validateLateCompensationChoice($locked, $input);
+            $apartment = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $summary = app(\App\Services\ConsumptionDistribution::class)->summary($apartment, $input, $amount);
             $pending = $request->session()->get('consumption_confirmation');
             $confirming = $request->routeIs('dues.consumption.confirm');
@@ -627,7 +621,6 @@ class DueController extends Controller
                 'source_period_end' => $input['source_type'] === DueBatch::SOURCE_EXPENSES ? ($input['source_period_end'] ?? $input['source_period']).'-01' : null,
                 'source_amount' => $summary['billed_cents'] / 100, 'category_filter_ids' => $expenseIds, 'distribution_snapshot' => [...$summary, 'debt_fields' => [
                     'category_id' => $input['category_id'], 'due_date' => $input['due_date'],
-                    'late_compensation_applies' => (bool) ($input['late_compensation_applies'] ?? false),
                     'created_at_manual' => $input['created_at_manual'], 'description' => $input['description'] ?? null,
                 ]],
                 'description' => $input['description'] ?? null, 'created_by' => auth()->id()]);
@@ -703,8 +696,25 @@ class DueController extends Controller
             ->get();
 
         app(\App\Services\LateCompensationBalances::class)->attach($due->apartment, [$due]);
+        $lateCompensationWaivers = $due->late_compensation_applies && app(LateCompensationScope::class)->previewEnabled()
+            ? DB::table('late_compensation_waivers')->where('due_id', $due->id)->latest('id')->get() : collect();
 
-        return view('dues.show', compact('due', 'transferableAccounts', 'cashBoxes'));
+        return view('dues.show', compact('due', 'transferableAccounts', 'cashBoxes', 'lateCompensationWaivers'));
+    }
+
+    public function waiveLateCompensation(Request $request, CurrentApartment $currentApartment, Due $due)
+    {
+        if ($response = $this->authorizeDue($currentApartment, $due)) {
+            return $response;
+        }
+        abort_unless(app(LateCompensationScope::class)->previewEnabled() && $due->late_compensation_applies, 403);
+        $input = $request->validate([
+            'waiver_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
+            'waiver_reason' => ['required', 'string', 'max:500'],
+        ]);
+        app(\App\Services\LateCompensationWaivers::class)->record($due, (string) $input['waiver_amount'], $input['waiver_reason'], $request->user()->id);
+
+        return redirect()->route('dues.show', $due)->with('status', 'Gecikme tazminatından vazgeçme işlemi kaydedildi.');
     }
 
     public function edit(CurrentApartment $currentApartment, Due $due)
@@ -1080,19 +1090,6 @@ class DueController extends Controller
         return (float) $expenses->sum('amount');
     }
 
-    private function validateLateCompensationChoice(Apartment $apartment, array $input): void
-    {
-        if (! empty($input['late_compensation_applies'])) {
-            app(LateCompensationScope::class)->preference(
-                $apartment,
-                DueProductionSource::billing($input['source_type'], $input['distribution_type']),
-                $input['due_type'],
-                true,
-                categoryId: $input['category_id'],
-            );
-        }
-    }
-
     private function createDue(DueBatch $batch, ?Unit $unit, Account $account, float $amount, array $validated): void
     {
         app(DueTargeting::class)->assertAccount($account, $batch->due_type, \Carbon\Carbon::parse($validated['period'].'-01'));
@@ -1110,9 +1107,8 @@ class DueController extends Controller
 
         $due = Due::create([
             ...app(LateCompensationScope::class)->dueAttributes(
-                DueProductionSource::billing($validated['source_type'], $validated['distribution_type']),
+                $apartment, DueProductionSource::billing($validated['source_type'], $validated['distribution_type']),
                 $validated['due_type'],
-                (bool) ($validated['late_compensation_applies'] ?? false),
                 $validated['category_id'],
             ),
             'apartment_id' => $batch->apartment_id,

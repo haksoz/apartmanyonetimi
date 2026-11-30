@@ -190,6 +190,7 @@ class AssessmentPlanGenerator
         $created = 0;
 
         DB::transaction(function () use ($plan, $installment, $periodDate, &$created) {
+            $apartment = \App\Models\Apartment::query()->lockForUpdate()->findOrFail($plan->apartment_id);
             $lockedPlan = AssessmentPlan::query()->whereKey($plan->id)->lockForUpdate()->first();
             $lockedInst = AssessmentInstallment::query()->whereKey($installment->id)->lockForUpdate()->first();
 
@@ -234,8 +235,7 @@ class AssessmentPlanGenerator
 
                 $due = Due::create([
                     ...app(LateCompensationScope::class)->dueAttributes(
-                        DueProductionSource::AssessmentPlan, $plan->due_type,
-                        (bool) $plan->late_compensation_applies, $plan->category_id,
+                        $apartment, DueProductionSource::AssessmentPlan, $plan->due_type, $plan->category_id,
                     ),
                     'apartment_id' => $plan->apartment_id,
                     'due_batch_id' => $batch->id,

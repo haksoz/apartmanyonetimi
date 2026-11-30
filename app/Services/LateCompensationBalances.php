@@ -38,6 +38,9 @@ class LateCompensationBalances
         $rates = $this->calculator->ratesFor($apartment, $cutoff);
 
         foreach ($dues->chunk(500) as $chunk) {
+            $waived = DB::table('late_compensation_waivers')->whereIn('due_id', $chunk->pluck('id'))
+                ->where('effective_on', '<=', $cutoff)->groupBy('due_id')
+                ->selectRaw('due_id, SUM(amount) as amount')->pluck('amount', 'due_id');
             $events = PaymentAllocation::join('payments', 'payments.id', '=', 'payment_allocations.payment_id')
                 ->whereIn('payment_allocations.due_id', $chunk->pluck('id'))->whereNull('payment_allocations.expense_id')
                 ->where('payments.apartment_id', $apartment->id)->whereDate('payments.payment_date', '<=', $cutoff)
@@ -52,7 +55,8 @@ class LateCompensationBalances
                         'compensation' => $rows->sum(fn ($row) => LateCompensationCalculator::cents($row->late_compensation_amount)),
                     ])->all();
                 $result[$due->id] = $this->calculator->calculate(
-                    LateCompensationCalculator::cents($due->amount), $start, $day, $rates, $payments
+                    LateCompensationCalculator::cents($due->amount), $start, $day, $rates, $payments,
+                    $due->late_compensation_applies ? LateCompensationCalculator::cents($waived[$due->id] ?? 0) : 0,
                 );
             }
         }

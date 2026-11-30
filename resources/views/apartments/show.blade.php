@@ -30,6 +30,9 @@
             @method('PUT')
             @include('late-compensation._settings')
         </form>
+        @if ($lateCompensationEnrollments->isNotEmpty())
+            @include('late-compensation._enrollment-history')
+        @endif
     @endisset
 
     @if ($isOwner)

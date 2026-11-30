@@ -134,7 +134,8 @@ class DueAllocationPreview
         if ($due->late_compensation_applies) {
             $day = LateCompensationCalculator::day($date);
             $balance = $this->calculator->calculate(LateCompensationCalculator::cents($due->amount),
-                $this->calculator->startFor($due, $apartment, $day), $day, $rates, $events[$due->id] ?? []);
+                $this->calculator->startFor($due, $apartment, $day), $day, $rates, $events[$due->id] ?? [],
+                $this->calculator->waivedThrough($due, $date));
             $compensation = $balance['remaining_compensation'];
         }
         $amount = min($requested, $budget, $remaining + $compensation);

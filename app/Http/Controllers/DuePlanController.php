@@ -198,7 +198,9 @@ class DuePlanController extends Controller
         abort_unless($pending && is_string($request->input('confirmation_token')) && hash_equals($pending['token'], $request->input('confirmation_token'))
             && $pending['user_id'] === auth()->id() && $pending['apartment_id'] === $apartment->id && $pending['expires_at'] >= now()->timestamp, 419);
         return DB::transaction(function () use ($request, $duePlan, $period, $key, $pending, $unitId) {
+            $apartment = \App\Models\Apartment::query()->lockForUpdate()->findOrFail($duePlan->apartment_id);
             $plan = DuePlan::whereKey($duePlan->id)->lockForUpdate()->firstOrFail();
+            $plan->setRelation('apartment', $apartment);
             $inspection = $this->inspectionSummary($plan, $period);
             if (! $inspection['can_complete'] || ! hash_equals($pending['fingerprint'], hash('sha256', json_encode($inspection)))) {
                 return $this->inspectionView($request, $plan, $period, $inspection, true);
@@ -301,7 +303,6 @@ class DuePlanController extends Controller
             'plan_year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'plan_id' => ['nullable', 'integer', Rule::exists('due_plans', 'id')->where('apartment_id', $apartment->id)->where('plan_year', $request->input('plan_year'))],
             'creating_new' => ['sometimes', 'boolean'],
-            'late_compensation_applies' => ['sometimes', 'boolean'],
             'monthly_amount' => ['required', 'numeric', 'min:0.01'],
             'distribution_type' => ['required', Rule::in(['equal', 'square_meters', 'share_coefficient'])],
             'round_to_integer' => ['nullable', 'boolean'],
@@ -354,14 +355,8 @@ class DuePlanController extends Controller
             throw ValidationException::withMessages(['is_active' => 'Bu yıl için başka bir aktif aidat planı var.']);
         }
 
-        $submittedPreference = array_key_exists('late_compensation_applies', $validated)
-            ? (bool) $validated['late_compensation_applies'] : null;
         $proposed = $plan ? clone $plan : new DuePlan();
         $proposed->fill($payload);
-        $proposed->late_compensation_applies = app(LateCompensationScope::class)->preference(
-            $apartment, DueProductionSource::AidatPlan, $payload['due_type'], $submittedPreference,
-            (bool) $plan?->late_compensation_applies, $payload['category_id'],
-        );
         $proposed->setRelation('apartment', $apartment);
         $summary = app(AidatPlanSummary::class)->build($proposed, $request->boolean('include_past_periods'), $request->input('current_month_action'));
         $fingerprint = hash('sha256', json_encode($summary));
@@ -371,7 +366,7 @@ class DuePlanController extends Controller
         }
 
         $savedPlan = null;
-        $created = DB::transaction(function () use ($payload, $request, $validated, $fingerprint, $submittedPreference, &$savedPlan) {
+        $created = DB::transaction(function () use ($payload, $request, $validated, $fingerprint, &$savedPlan) {
             $apartment = \App\Models\Apartment::query()->lockForUpdate()->findOrFail($payload['apartment_id']);
             $plan = DuePlan::query()->where('apartment_id', $apartment->id)
                 ->where('plan_year', $payload['plan_year'])
@@ -383,10 +378,6 @@ class DuePlanController extends Controller
                 }
                 $plan = null;
             }
-            $payload['late_compensation_applies'] = app(LateCompensationScope::class)->preference(
-                $apartment, DueProductionSource::AidatPlan, $payload['due_type'], $submittedPreference,
-                (bool) $plan?->late_compensation_applies, $payload['category_id'],
-            );
             $latest = $plan ? clone $plan : new DuePlan();
             $latest->fill($payload)->setRelation('apartment', $apartment);
             $summary = app(AidatPlanSummary::class)->build($latest, $request->boolean('include_past_periods'), $request->input('current_month_action'));
@@ -559,7 +550,9 @@ class DuePlanController extends Controller
     public function createDuesForPeriod(DuePlan $duePlan, string $period, ?string $customDescription = null, bool $allowPartial = true): int
     {
         return DB::transaction(function () use ($duePlan, $period, $customDescription, $allowPartial) {
+            $apartment = \App\Models\Apartment::query()->lockForUpdate()->findOrFail($duePlan->apartment_id);
             $lockedPlan = DuePlan::query()->lockForUpdate()->findOrFail($duePlan->id);
+            $lockedPlan->setRelation('apartment', $apartment);
             return $this->createLockedPeriod($lockedPlan, $period, $customDescription, $allowPartial);
         });
     }
@@ -627,8 +620,7 @@ class DuePlanController extends Controller
                 $amount = $snapshot[$item['unit']->id];
                 $due = Due::create([
                     ...app(LateCompensationScope::class)->dueAttributes(
-                        DueProductionSource::AidatPlan, $duePlan->due_type,
-                        (bool) $duePlan->late_compensation_applies, $category->id,
+                        $duePlan->apartment, DueProductionSource::AidatPlan, $duePlan->due_type, $category->id,
                     ),
                     'apartment_id' => $duePlan->apartment_id,
                     'due_batch_id' => $batch->id,

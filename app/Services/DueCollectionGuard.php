@@ -7,6 +7,7 @@ use App\Models\Due;
 use App\Models\Payment;
 use App\Models\PaymentAllocationInstruction;
 use App\Support\LateCompensationScope;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DueCollectionGuard
@@ -46,6 +47,12 @@ class DueCollectionGuard
     public function hasLater(Payment $payment, ?Due $due = null): bool
     {
         $date = $payment->payment_date->toDateString();
+        if (DB::table('late_compensation_waivers as waiver')->join('dues as due', 'due.id', '=', 'waiver.due_id')
+            ->where('due.apartment_id', $payment->apartment_id)->where('due.account_id', $payment->account_id)
+            ->whereNull('due.deleted_at')->where('waiver.effective_on', '>', $date)
+            ->when($due !== null, fn ($query) => $query->where('due.id', $due->id))->exists()) {
+            return true;
+        }
         $later = Payment::where('apartment_id', $payment->apartment_id)->where('account_id', $payment->account_id)
             ->where(fn ($query) => $query->whereDate('payment_date', '>', $date)
                 ->orWhere(fn ($sameDay) => $sameDay->whereDate('payment_date', $date)->where('id', '>', $payment->id)));
