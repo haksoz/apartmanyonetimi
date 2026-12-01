@@ -62,7 +62,9 @@
                             @include('ledger._allocation')
                         </td>
                         <td class="px-5 py-4 text-slate-700">
-                            @if ($relatedUrl)
+                            @if ($transaction->late_compensation_allocation_id)
+                                @include('ledger._late-compensation-link', ['linkLabel' => 'Detay'])
+                            @elseif ($relatedUrl)
                                 <a href="{{ $relatedUrl }}" class="underline hover:text-slate-700">{{ $relatedLabel }}</a>
                             @else
                                 {{ $relatedLabel }}
@@ -73,7 +75,9 @@
                             @endif
                         </td>
                         <td class="px-5 py-4 text-slate-700 text-xs">
-                            @if ($related && $related->reference_number)
+                            @if ($reference = $transaction->lateCompensationReference())
+                                {{ $reference }}
+                            @elseif ($related && $related->reference_number)
                                 {{ $related->reference_number }}
                             @else
                                 -

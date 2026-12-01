@@ -18,6 +18,7 @@ use App\Models\Payment;
 use App\Models\PaymentAllocation;
 use App\Services\DueCollectionGuard;
 use App\Services\DueCollectionReplay;
+use App\Services\LateCompensationBalances;
 use App\Support\AidatPeriodReconciliation;
 use App\Support\BulkImportGuard;
 use App\Support\CurrentApartment;
@@ -101,6 +102,19 @@ class AccountController extends Controller
             ->when(!in_array($sortBy, ['balance', 'unit_no']), fn ($q) => $q->orderBy($sortBy, $sortDir))
             ->paginate(25)->withQueryString();
 
+        $outstandingCompensation = collect();
+        if ($apartment && $accounts->isNotEmpty()) {
+            $openDues = Due::query()
+                ->where('apartment_id', $apartment->id)
+                ->whereIn('account_id', $accounts->getCollection()->modelKeys())
+                ->where('remaining_amount', '>', 0)
+                ->where('late_compensation_applies', true)
+                ->get();
+            $balances = app(LateCompensationBalances::class)->forDues($apartment, $openDues);
+            $outstandingCompensation = $openDues->groupBy('account_id')
+                ->map(fn ($dues) => $dues->sum(fn (Due $due) => $balances[$due->id]['remaining_compensation'] ?? 0) / 100);
+        }
+
         $filters = compact('filterSearch', 'filterType', 'filterStatus', 'sortBy', 'sortDir');
 
         // Hesapsız (account_id = null) ödemeleri hesapla
@@ -152,7 +166,7 @@ class AccountController extends Controller
         return view('accounts.index', compact(
             'accounts', 'apartment', 'filters',
             'orphanPaymentsCount', 'orphanPaymentsTotal', 'isOwner', 'hasImported',
-            'sortBy', 'sortDir', 'recentFilters'
+            'sortBy', 'sortDir', 'recentFilters', 'outstandingCompensation'
         ));
     }
 
@@ -373,6 +387,7 @@ class AccountController extends Controller
 
         // Hazır ordered transactions ile satır satır çalışan bakiye hesapla
         $transactions = $account->transactions->values();
+        $collectedCompensation = $transactions->whereNotNull('late_compensation_allocation_id')->sum('amount');
         $running = 0;
         foreach ($transactions as $t) {
             $debit = $t->type === 'debit' ? $t->amount : 0;
@@ -382,8 +397,22 @@ class AccountController extends Controller
             $t->running_balance = $running;
         }
 
-        // Görüntüleme: yeniden eskiye, son 8 kayıt
-        $transactions = $transactions->reverse()->values()->take(8);
+        $transactions->whereNotNull('late_compensation_allocation_id')->load('lateCompensationAllocation:id,payment_id');
+        $transactions = $transactions->reverse()->groupBy(function (AccountTransaction $movement) {
+            $paymentId = $movement->relationLoaded('lateCompensationAllocation')
+                ? $movement->lateCompensationAllocation?->payment_id
+                : null;
+
+            return $paymentId ? 'compensation-'.$paymentId : 'movement-'.$movement->id;
+        })->take(8)->map(function ($group) {
+            $movement = $group->first();
+            if ($group->count() > 1) {
+                $movement->compensation_group_amount = $group->sum('amount');
+                $movement->compensation_group_payment_id = $movement->lateCompensationAllocation->payment_id;
+            }
+
+            return $movement;
+        })->values();
 
         // Ödemelere ait tahsisleri yükle ve transactionlara ekle
         $paymentIds = $transactions
@@ -479,9 +508,12 @@ class AccountController extends Controller
             'transferable_accounts_count' => $transferableAccounts->count(),
         ]);
 
-        app(\App\Services\LateCompensationBalances::class)->attach($account->apartment, $account->dues->concat($importedDues));
+        $dueBalances = app(\App\Services\LateCompensationBalances::class)
+            ->attach($account->apartment, $account->dues->concat($importedDues));
+        $outstandingCompensation = $dueBalances->sum('remaining_compensation') / 100;
 
-        return view('accounts.show', compact('account', 'transactions', 'cashBoxes', 'importedDues', 'importedPayments', 'transferableAccounts', 'cashUrlMap'));
+        return view('accounts.show', compact('account', 'transactions', 'cashBoxes', 'importedDues', 'importedPayments',
+            'transferableAccounts', 'cashUrlMap', 'collectedCompensation', 'outstandingCompensation'));
     }
 
     /**
@@ -514,7 +546,7 @@ class AccountController extends Controller
 
         // Filtreli hareketler
         $query = $account->transactions()
-            ->with(['transactionable'])
+            ->with(['transactionable', 'lateCompensationAllocation.due' => fn ($query) => $query->withTrashed()])
             ->when($dateFrom, fn ($q) => $q->where('transaction_date', '>=', $dateFrom))
             ->when($dateTo,   fn ($q) => $q->where('transaction_date', '<=', $dateTo))
             ->orderBy('transaction_date')->orderBy('id');
@@ -631,7 +663,7 @@ class AccountController extends Controller
         }
 
         $transactions = $account->transactions()
-            ->with(['transactionable'])
+            ->with(['transactionable', 'lateCompensationAllocation.due' => fn ($query) => $query->withTrashed()])
             ->where('transaction_date', '>=', $dateFrom)
             ->where('transaction_date', '<=', $dateTo)
             ->orderBy('transaction_date')->orderBy('id')
@@ -686,62 +718,47 @@ class AccountController extends Controller
         // Sütun başlıkları
         $row = 6;
         $sheet->setCellValue('A' . $row, 'Tarih');
-        $sheet->setCellValue('B' . $row, 'Referans');
-        $sheet->setCellValue('C' . $row, 'Açıklama');
-        $sheet->setCellValue('D' . $row, 'Borç');
-        $sheet->setCellValue('E' . $row, 'Alacak');
-        $sheet->setCellValue('F' . $row, 'Bakiye');
-        $sheet->getStyle('A' . $row . ':F' . $row)->getFont()->setBold(true);
-        $sheet->getStyle('A' . $row . ':F' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+        $sheet->setCellValue('B' . $row, 'Açıklama');
+        $sheet->setCellValue('C' . $row, 'Borç');
+        $sheet->setCellValue('D' . $row, 'Alacak');
+        $sheet->setCellValue('E' . $row, 'Bakiye');
+        $sheet->getStyle('A' . $row . ':E' . $row)->getFont()->setBold(true);
+        $sheet->getStyle('A' . $row . ':E' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
 
         // Açılış bakiyesi
         $row = 7;
         $sheet->setCellValue('A' . $row, \Carbon\Carbon::parse($dateFrom)->format('d.m.Y'));
-        $sheet->setCellValue('B' . $row, '—');
-        $sheet->setCellValue('C' . $row, 'Devreden Bakiye');
-        $sheet->setCellValue('D' . $row, $openingBalance > 0 ? $openingBalance : 0);
-        $sheet->setCellValue('E' . $row, $openingBalance < 0 ? abs($openingBalance) : 0);
-        $sheet->setCellValue('F' . $row, $openingBalance);
-        $sheet->getStyle('A' . $row . ':F' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+        $sheet->setCellValue('B' . $row, 'Devreden Bakiye');
+        $sheet->setCellValue('C' . $row, $openingBalance > 0 ? $openingBalance : 0);
+        $sheet->setCellValue('D' . $row, $openingBalance < 0 ? abs($openingBalance) : 0);
+        $sheet->setCellValue('E' . $row, $openingBalance);
+        $sheet->getStyle('A' . $row . ':E' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
 
         // Hareketler
         $row = 8;
         foreach ($transactions as $t) {
-            $desc = $t->description ?? '';
-            if ($t->is_opening) {
-                $desc = 'Hesap Açılış Bakiyesi';
-            } elseif ($t->transactionable_type === Payment::class) {
-                $desc = 'Ödeme' . ($t->description ? ' - ' . $t->description : '');
-            } elseif ($t->transactionable_type === Due::class) {
-                $desc = 'Aidat' . ($t->description ? ' - ' . $t->description : '');
-            } elseif ($t->transactionable_type === Expense::class) {
-                $desc = 'Gider' . ($t->description ? ' - ' . $t->description : '');
-            }
-
             $sheet->setCellValue('A' . $row, $t->transaction_date->format('d.m.Y'));
-            $sheet->setCellValue('B' . $row, $t->transactionable?->reference_number ?? '—');
-            $sheet->setCellValue('C' . $row, $desc);
-            $sheet->setCellValue('D' . $row, $t->type === 'debit' ? $t->amount : 0);
-            $sheet->setCellValue('E' . $row, $t->type === 'credit' ? $t->amount : 0);
-            $sheet->setCellValue('F' . $row, $t->running_balance);
+            $sheet->setCellValueExplicit('B' . $row, $t->statementDescription(), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('C' . $row, $t->type === 'debit' ? $t->amount : 0);
+            $sheet->setCellValue('D' . $row, $t->type === 'credit' ? $t->amount : 0);
+            $sheet->setCellValue('E' . $row, $t->running_balance);
 
             // Para formatı
-            $sheet->getStyle('D' . $row . ':F' . $row)->getNumberFormat()->setFormatCode('#,##0.00 "TL"');
+            $sheet->getStyle('C' . $row . ':E' . $row)->getNumberFormat()->setFormatCode('#,##0.00 "TL"');
 
             $row++;
         }
 
         // Sütun genişlikleri
         $sheet->getColumnDimension('A')->setWidth(12);
-        $sheet->getColumnDimension('B')->setWidth(18);
-        $sheet->getColumnDimension('C')->setWidth(35);
+        $sheet->getColumnDimension('B')->setWidth(65);
+        $sheet->getColumnDimension('C')->setWidth(15);
         $sheet->getColumnDimension('D')->setWidth(15);
         $sheet->getColumnDimension('E')->setWidth(15);
-        $sheet->getColumnDimension('F')->setWidth(15);
 
         // Kenarlıklar
         $lastRow = $row - 1;
-        $sheet->getStyle('A6:F' . $lastRow)->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+        $sheet->getStyle('A6:E' . $lastRow)->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
 
         // Dosya oluştur
         $filename = 'ekstre_' . $account->id . '_' . now()->format('Y-m-d_H-i-s') . '.xlsx';

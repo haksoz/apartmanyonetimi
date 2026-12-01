@@ -8,8 +8,6 @@
     @php
         $dueTitle = $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: 'Aidat');
         $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : [];
-        $canWaive = ! $due->is_opening && ($summary['remaining_compensation'] ?? 0) > 0
-            && app(\App\Support\LateCompensationScope::class)->previewEnabled();
     @endphp
 
     {{-- Header --}}
@@ -38,12 +36,6 @@
                     <a href="{{ route('accounts.edit', $due->account_id) }}#opening-balance" class="flex w-full items-center justify-start rounded-xl border border-slate-300 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Açılış Bakiyesini Yönet</a>
                 @else
                 <a href="{{ route('dues.edit', $due) }}" class="flex w-full items-center justify-start text-left rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Düzenle</a>
-                @if ($canWaive)
-                    <button type="button" onclick="this.closest('details').open = false; document.getElementById('late-compensation-waiver').showModal()"
-                        class="flex w-full rounded-xl border border-slate-300 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                        Gecikme Tazminatından Vazgeç
-                    </button>
-                @endif
 
                 @if (! in_array($due->status, ['paid', 'partial']) && $transferableAccounts->isNotEmpty())
                     <button type="button" onclick="this.closest('details').open = false; document.getElementById('transfer-due-modal').classList.remove('hidden')" class="flex w-full items-center justify-start rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-left text-sm font-semibold text-sky-700 hover:bg-sky-100">Borç Aktar</button>

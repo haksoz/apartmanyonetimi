@@ -7,15 +7,19 @@
         <span class="shrink-0 pt-0.5 text-xs text-slate-500 tabular-nums" aria-label="İşlem tarihi">{{ $transaction->transaction_date?->format('d.m.Y') ?? '-' }}</span>
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        @if ($relatedUrl)
+        @if ($transaction->late_compensation_allocation_id)
+            @include('ledger._late-compensation-link', ['linkLabel' => 'Detay'])
+        @elseif ($relatedUrl)
             <a href="{{ $relatedUrl }}" class="py-1 font-medium text-slate-600 underline hover:text-slate-900">{{ $relatedLabel }}</a>
         @elseif ($relatedLabel !== '-')
             <span class="text-slate-600">{{ $relatedLabel }}</span>
         @endif
-        @if ($related && $related->reference_number)
+        @if ($reference = $transaction->lateCompensationReference())
+            <span class="break-all text-slate-500" aria-label="Referans ID">{{ $reference }}</span>
+        @elseif ($related && $related->reference_number)
             <span class="break-all text-slate-500" aria-label="Referans ID">{{ $related->reference_number }}</span>
         @endif
-        @if ($isPayment)
+        @if ($isPayment && $transaction->type === 'debit')
             @foreach ($related->cashTransactions as $cash)
                 <a href="{{ route('cash.show', $cash) }}" class="py-1 text-blue-700 hover:underline">Kasa #{{ $cash->id }}</a>
             @endforeach

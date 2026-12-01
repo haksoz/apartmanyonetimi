@@ -317,8 +317,7 @@
                     tr.className = 'divide-x-0';
                     const remainingFormatted = due.remaining_amount.toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' TL';
                     const breakdown = due.remaining_compensation > 0
-                        ? '<div class="mt-1 text-xs font-normal">Ana para ' + formatMoney(due.remaining_principal)
-                            + ' · Gecikme Tazminatı ' + formatMoney(due.remaining_compensation) + '</div>'
+                        ? '<div class="mt-0.5 text-xs font-normal text-slate-600">Gecikme ' + formatMoney(due.remaining_compensation) + '</div>'
                         : '';
                     tr.innerHTML = `
                         <td class="px-4 py-3 sm:hidden">

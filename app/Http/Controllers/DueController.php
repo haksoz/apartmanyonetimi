@@ -702,21 +702,6 @@ class DueController extends Controller
         return view('dues.show', compact('due', 'transferableAccounts', 'cashBoxes', 'lateCompensationWaivers'));
     }
 
-    public function waiveLateCompensation(Request $request, CurrentApartment $currentApartment, Due $due)
-    {
-        if ($response = $this->authorizeDue($currentApartment, $due)) {
-            return $response;
-        }
-        abort_unless(app(LateCompensationScope::class)->previewEnabled() && $due->late_compensation_applies, 403);
-        $input = $request->validate([
-            'waiver_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
-            'waiver_reason' => ['required', 'string', 'max:500'],
-        ]);
-        app(\App\Services\LateCompensationWaivers::class)->record($due, (string) $input['waiver_amount'], $input['waiver_reason'], $request->user()->id);
-
-        return redirect()->route('dues.show', $due)->with('status', 'Gecikme tazminatından vazgeçme işlemi kaydedildi.');
-    }
-
     public function edit(CurrentApartment $currentApartment, Due $due)
     {
         if ($response = $this->authorizeDue($currentApartment, $due)) {

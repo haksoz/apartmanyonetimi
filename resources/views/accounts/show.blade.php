@@ -49,22 +49,46 @@
         {{-- Üst: Bilgiler --}}
         <div class="p-4 md:p-6 border-b border-slate-100">
     {{-- Borç / Alacak / Bakiye özeti --}}
-        @php $balance = $account->ledger_balance; @endphp
+        @php
+            $debit = $account->ledger_debit;
+            $credit = $account->ledger_credit;
+            $bookedBalance = round($credit - $debit, 2);
+            $balance = round($bookedBalance - $outstandingCompensation, 2);
+            $debitCompensation = $collectedCompensation + $outstandingCompensation;
+        @endphp
         <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
             <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
                 <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Borç</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($account->ledger_debit, 2, ',', '.') }} TL</div>
+                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($debit + $outstandingCompensation, 2, ',', '.') }} TL</div>
+                @if ($debitCompensation > 0)
+                    <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
+                        <div>Ana borç <span class="whitespace-nowrap">{{ number_format($debit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Gecikme <span class="whitespace-nowrap">{{ number_format($debitCompensation, 2, ',', '.') }} TL</span></div>
+                    </div>
+                @endif
             </div>
             <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
                 <div class="text-xs font-medium text-emerald-700 sm:text-sm">Alacak</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($account->ledger_credit, 2, ',', '.') }} TL</div>
+                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($credit, 2, ',', '.') }} TL</div>
+                @if ($collectedCompensation > 0)
+                    <div class="mt-2 space-y-0.5 text-xs tabular-nums text-emerald-800">
+                        <div>Ana Tahsilat <span class="whitespace-nowrap">{{ number_format($credit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Gecikme Tahsilatı <span class="whitespace-nowrap">{{ number_format($collectedCompensation, 2, ',', '.') }} TL</span></div>
+                    </div>
+                @endif
             </div>
             <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $balance < 0 ? 'bg-red-50 sm:border-red-200' : ($balance > 0 ? 'bg-emerald-50 sm:border-emerald-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50') }}">
-                <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Bakiye</div>
+                <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">{{ $outstandingCompensation > 0 ? 'Güncel Bakiye' : 'Bakiye' }}</div>
                 <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight tabular-nums sm:mt-2 sm:text-2xl {{ $balance < 0 ? 'text-red-600' : ($balance > 0 ? 'text-emerald-700' : 'text-slate-900') }}">
                     {{ number_format(abs($balance), 2, ',', '.') }} TL
                     <span class="text-[0.65rem] font-normal sm:text-xs">{{ $balance < 0 ? '(B)' : ($balance > 0 ? '(A)' : '') }}</span>
                 </div>
+                @if ($outstandingCompensation > 0)
+                    <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
+                        <div>Ana bakiye <span class="whitespace-nowrap">{{ number_format(abs($bookedBalance), 2, ',', '.') }} TL{{ $bookedBalance < 0 ? ' (B)' : ($bookedBalance > 0 ? ' (A)' : '') }}</span></div>
+                        <div>Bekleyen gecikme <span class="whitespace-nowrap">{{ number_format($outstandingCompensation, 2, ',', '.') }} TL</span></div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -227,28 +251,17 @@
 
                                         <input type="checkbox" class="due-checkbox due-checkbox-desktop rounded"
 
-                                               data-late-compensation="{{ (bool) $due->late_compensation_applies ? '1' : '0' }}" data-due-id="{{ $due->id }}"
-
-                                               data-amount="{{ $due->remaining_amount }}"
-
-                                               data-description="{{ $due->description ?: 'Aidat' }}">
+                                               @include('accounts._open-due-selection-data')>
 
                                     </td>
 
-                                    <td class="px-5 py-4 text-slate-700">{{ $due->due_date->format('d.m.Y') }}</td>
+                                    <td class="px-5 py-4">@include('accounts._open-due-dates')</td>
 
                                     <td class="px-5 py-4 text-slate-700">{{ $due->description ?: 'Aidat' }}</td>
 
                                     <td class="px-5 py-4 text-right text-slate-900 font-semibold">
 
-                                        {{ number_format($due->remaining_amount, 2, ',', '.') }} TL
-                                        @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
-
-                                        @if ($due->status === 'partial')
-
-                                            <div class="text-xs text-slate-400 font-normal">Toplam: {{ number_format($due->amount, 2, ',', '.') }} TL</div>
-
-                                        @endif
+                                        @include('accounts._open-due-balance')
 
                                     </td>
 
@@ -298,15 +311,11 @@
 
                                         <input type="checkbox" class="due-checkbox due-checkbox-desktop rounded"
 
-                                               data-late-compensation="{{ (bool) $due->late_compensation_applies ? '1' : '0' }}" data-due-id="{{ $due->id }}"
-
-                                               data-amount="{{ $due->remaining_amount }}"
-
-                                               data-description="{{ $due->description ?: 'Aidat' }}">
+                                               @include('accounts._open-due-selection-data')>
 
                                     </td>
 
-                                    <td class="px-5 py-4 text-slate-700">{{ $due->due_date->format('d.m.Y') }}</td>
+                                    <td class="px-5 py-4">@include('accounts._open-due-dates')</td>
 
                                     <td class="px-5 py-4 text-slate-700">
 
@@ -318,8 +327,7 @@
 
                                     <td class="px-5 py-4 text-right text-slate-900 font-semibold">
 
-                                        {{ number_format($due->remaining_amount, 2, ',', '.') }} TL
-                                        @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
+                                        @include('accounts._open-due-balance')
 
                                     </td>
 
@@ -378,23 +386,17 @@
                                  onclick="window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
-                                           data-late-compensation="{{ (bool) $due->late_compensation_applies ? '1' : '0' }}" data-due-id="{{ $due->id }}"
-                                           data-amount="{{ $due->remaining_amount }}"
-                                           data-description="{{ $due->description ?: 'Aidat' }}"
+                                           @include('accounts._open-due-selection-data')
                                            onclick="event.stopPropagation()">
                                     <div class="min-w-0">
-                                        <div class="text-xs text-slate-500">{{ $due->due_date->format('d.m.Y') }}</div>
+                                        @include('accounts._open-due-dates')
                                         <div class="text-sm text-slate-700 truncate">
                                             {{ \Illuminate\Support\Str::limit($due->description ?: 'Aidat', 30) }}
-                                            @if ($due->status === 'partial')
-                                                <span class="text-xs text-slate-400 block">Toplam: {{ number_format($due->amount, 2, ',', '.') }} TL</span>
-                                            @endif
                                         </div>
                                     </div>
                                 </div>
                                 <div class="shrink-0 text-right text-sm">
-                                    <div class="font-semibold text-slate-900">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
-                                    @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
+                                    @include('accounts._open-due-balance')
                                     <div class="text-xs {{ $due->status === 'partial' ? 'text-amber-500' : 'text-amber-600' }}">{{ $statusLabel }}</div>
                                 </div>
                             </div>
@@ -413,12 +415,10 @@
                                  onclick="window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
-                                           data-late-compensation="{{ (bool) $due->late_compensation_applies ? '1' : '0' }}" data-due-id="{{ $due->id }}"
-                                           data-amount="{{ $due->remaining_amount }}"
-                                           data-description="{{ $due->description ?: 'Aidat' }}"
+                                           @include('accounts._open-due-selection-data')
                                            onclick="event.stopPropagation()">
                                     <div class="min-w-0">
-                                        <div class="text-xs text-slate-500">{{ $due->due_date->format('d.m.Y') }}</div>
+                                        @include('accounts._open-due-dates')
                                         <div class="text-sm text-slate-700 truncate">
                                             {{ \Illuminate\Support\Str::limit($due->description ?: 'Aidat', 30) }}
                                             <span class="ml-1 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700">İçe Aktarma</span>
@@ -426,8 +426,7 @@
                                     </div>
                                 </div>
                                 <div class="shrink-0 text-right text-sm">
-                                    <div class="font-semibold text-slate-900">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
-                                    @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
+                                    @include('accounts._open-due-balance')
                                     <div class="text-xs text-amber-600">{{ $statusLabel }}</div>
                                 </div>
                             </div>
@@ -446,7 +445,7 @@
 
         <div id="bulk-pay-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
 
-            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 shadow-xl">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto shadow-xl">
 
                 <h3 class="text-lg font-semibold text-slate-900 mb-1">Seçili Aidatları Tahsil Et</h3>
 
@@ -507,9 +506,13 @@
 
 
 
+                    @if (\App\Services\DiscountedDueSettlement::available())
+                        @include('payments._discounted-bulk-settlement')
+                    @endif
+
                     <div class="flex gap-3 mt-5">
 
-                        <button type="submit" class="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+                        <button id="bulk-normal-submit" type="submit" class="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
 
                             Tahsil Et
 
@@ -1099,9 +1102,10 @@
         let bulkQuoteVersion = 0;
         let bulkRequiresQuote = false;
         const refreshBulkDueQuote = async () => {
-            if (!bulkRequiresQuote) return;
-            const version = ++bulkQuoteVersion;
             const form = document.getElementById('bulk-pay-form');
+            if (!bulkRequiresQuote) return;
+            form.dispatchEvent(new CustomEvent('bulk-discount-availability', {detail: null}));
+            const version = ++bulkQuoteVersion;
             const submit = form.querySelector('[type="submit"]');
             const date = document.getElementById('bulk-payment-date').value;
             const expected = document.getElementById('bulk-expected-amount');
@@ -1119,13 +1123,18 @@
                 if (!response.ok) throw new Error();
                 const data = await response.json();
                 if (version !== bulkQuoteVersion) return;
-                const amounts = new Map(data.dues.map(due => [due.id, Math.round(due.remaining_amount * 100)]));
-                if (ids.some(id => !amounts.has(id))) throw new Error();
-                const total = ids.reduce((sum, id) => sum + amounts.get(id), 0) / 100;
+                const selected = data.dues.filter(due => ids.includes(due.id));
+                if (selected.length !== ids.length) throw new Error();
+                const totalCents = selected.reduce((sum, due) => sum + Math.round(due.remaining_amount * 100), 0);
+                const compensation = selected.reduce((sum, due) => sum + Math.round((due.remaining_compensation ?? 0) * 100), 0);
+                const total = totalCents / 100;
                 display.textContent = total.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
                 expected.value = total.toFixed(2);
                 expected.disabled = false;
                 submit.disabled = total <= 0;
+                form.dispatchEvent(new CustomEvent('bulk-discount-availability', {
+                    detail: {principal: totalCents - compensation, compensation},
+                }));
             } catch {
                 if (version === bulkQuoteVersion) display.textContent = 'Toplam tutar hesaplanamadı.';
             }
@@ -1186,6 +1195,7 @@
             document.getElementById('bulk-pay-modal').classList.remove('hidden');
             bulkRequiresQuote = Array.from(checked).some(input => input.dataset.lateCompensation === '1');
             const form = document.getElementById('bulk-pay-form');
+            form.dispatchEvent(new CustomEvent('bulk-discount-availability', {detail: false}));
             form.querySelector('[type="submit"]').disabled = false;
             document.getElementById('bulk-expected-amount').disabled = true;
             refreshBulkDueQuote();
@@ -1740,7 +1750,7 @@
 
                             @php
 
-                                $debit = $t->type === 'debit' ? $t->amount : 0;
+                                $debit = $t->type === 'debit' ? ($t->compensation_group_amount ?? $t->amount) : 0;
 
                                 $credit = $t->type === 'credit' ? $t->amount : 0;
 
@@ -1748,7 +1758,11 @@
 
                             @php
                                 $detailUrl = null;
-                                if(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
+                                if ($t->compensation_group_payment_id)
+                                    $detailUrl = route('ledger.late-compensation.group', $t->compensation_group_payment_id);
+                                elseif ($t->late_compensation_allocation_id)
+                                    $detailUrl = route('ledger.late-compensation.show', $t->id);
+                                elseif(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
                                     $detailUrl = route('payments.show', $t->transactionable_id);
                                 elseif(($t->transactionable_type ?? '') === \App\Models\Expense::class && $t->transactionable_id)
                                     $detailUrl = route('expenses.show', $t->transactionable_id);
@@ -1761,7 +1775,9 @@
 
                                 <td class="px-5 py-4 text-slate-700">{{ $t->transaction_date->format('d.m.Y') }}</td>
 
-                                <td class="px-5 py-4 text-slate-700">{{ $t->description ?: ucfirst($t->type) }}</td>
+                                <td class="px-5 py-4 text-slate-700">
+                                    @include('accounts._transaction-description', ['transaction' => $t])
+                                </td>
 
                                 <td class="px-5 py-4 text-right text-red-600 font-semibold">{{ $debit ? number_format($debit, 2, ',', '.') . ' TL' : '-' }}</td>
 
@@ -1848,10 +1864,14 @@
                 <div class="md:hidden divide-y divide-slate-100">
                     @foreach ($transactions as $t)
                         @php
-                            $debit = $t->type === 'debit' ? $t->amount : 0;
+                            $debit = $t->type === 'debit' ? ($t->compensation_group_amount ?? $t->amount) : 0;
                             $credit = $t->type === 'credit' ? $t->amount : 0;
                             $detailUrl = null;
-                            if(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
+                            if ($t->compensation_group_payment_id)
+                                $detailUrl = route('ledger.late-compensation.group', $t->compensation_group_payment_id);
+                            elseif ($t->late_compensation_allocation_id)
+                                $detailUrl = route('ledger.late-compensation.show', $t->id);
+                            elseif(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
                                 $detailUrl = route('payments.show', $t->transactionable_id);
                             elseif(($t->transactionable_type ?? '') === \App\Models\Expense::class && $t->transactionable_id)
                                 $detailUrl = route('expenses.show', $t->transactionable_id);
@@ -1863,8 +1883,8 @@
                              @if($detailUrl) onclick="window.location.href='{{ $detailUrl }}'" @endif>
                             <div class="min-w-0 flex-1">
                                 <div class="text-xs text-slate-500 mb-0.5">{{ $t->transaction_date->format('d.m.Y') }}</div>
-                                <div class="text-sm text-slate-700 truncate">
-                                    {{ \Illuminate\Support\Str::limit($t->description ?: ucfirst($t->type), 30) }}
+                                <div class="text-sm text-slate-700">
+                                    @include('accounts._transaction-description', ['transaction' => $t, 'compact' => true])
                                 </div>
                             </div>
                             <div class="shrink-0 text-sm">

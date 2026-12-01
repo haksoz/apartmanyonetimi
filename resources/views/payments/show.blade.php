@@ -214,9 +214,33 @@
 
 
 
+    @if ($discountDecision = $settlementWaivers->first())
+        <section class="mb-6 rounded-2xl bg-white p-4 shadow-sm md:p-6">
+            <h2 class="text-lg font-semibold text-slate-900">Gecikme Tazminatı İndirimi</h2>
+            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                <div>
+                    <dt class="text-slate-500">Vazgeçilen toplam tutar</dt>
+                    <dd class="font-semibold">{{ number_format($discountByDue->sum(), 2, ',', '.') }} TL</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">İşlem tarihi</dt>
+                    <dd>{{ \Illuminate\Support\Carbon::parse($discountDecision->created_at)->format('d.m.Y H:i') }}</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">İşlemi yapan</dt>
+                    <dd>{{ $discountDecision->creator_name ?? 'Kullanıcı #'.$discountDecision->created_by }}</dd>
+                </div>
+                <div class="sm:col-span-3">
+                    <dt class="text-slate-500">Gerekçe</dt>
+                    <dd class="whitespace-pre-wrap break-words">{{ $discountDecision->reason }}</dd>
+                </div>
+            </dl>
+        </section>
+    @endif
+
     {{-- Allocations Section --}}
 
-    <div class="rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
+    <div id="payment-allocations" class="scroll-mt-20 rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
 
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
             <h2 class="text-lg font-semibold text-slate-950">{{ $isTahsilat ? 'Tahsilatın Dağıtıldığı Aidatlar' : 'Bağlı Giderler' }}</h2>
@@ -284,7 +308,9 @@
     @if ($allocation->due_id && $allocation->late_compensation_amount > 0)
         <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
         <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
-    @endif</td>
+    @endif
+    @include('payments._allocation-discount')
+    </td>
 
                                     <td class="px-5 py-4">
 
@@ -374,6 +400,7 @@
         <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
         <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
     @endif
+                                        @include('payments._allocation-discount')
                                     </div>
                                 </a>
                             </div>

@@ -37,7 +37,9 @@
 
                 @forelse($transactions as $tx)
                     @php
-                        $detailUrl = match ($tx->transactionable_type ?? null) {
+                        $detailUrl = $tx->late_compensation_allocation_id
+                            ? route('ledger.late-compensation.show', $tx->id)
+                            : match ($tx->transactionable_type ?? null) {
                             \App\Models\Payment::class => $tx->transactionable_id ? route('payments.show', $tx->transactionable_id) : null,
                             \App\Models\Due::class => $tx->transactionable_id ? route('dues.show', $tx->transactionable_id) : null,
                             \App\Models\Expense::class => $tx->transactionable_id ? route('expenses.show', $tx->transactionable_id) : null,
@@ -48,9 +50,10 @@
                         @if($detailUrl) onclick="window.location.href='{{ $detailUrl }}'" @endif>
                         <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ $tx->transaction_date?->format('d.m.Y') ?? '-' }}</td>
                         <td class="px-4 py-3 text-slate-700">
-                            {{ $tx->is_opening ? 'Hesap Açılış Bakiyesi' : ($tx->description ?: '-') }}
-                            @if(! $tx->is_opening && $tx->transactionable instanceof \App\Models\Due && $tx->transactionable->due_type)
-                                <span class="ml-1 text-xs text-slate-400">· {{ $tx->transactionable->due_type->label() }}</span>
+                            @if ($tx->late_compensation_allocation_id)
+                                <a href="{{ $detailUrl }}" class="focus-visible:underline" onclick="event.stopPropagation()">@include('accounts._statement-description', ['metaClass' => 'text-xs text-slate-500'])</a>
+                            @else
+                                @include('accounts._statement-description', ['metaClass' => 'text-xs text-slate-500'])
                             @endif
                         </td>
                         <td class="whitespace-nowrap px-4 py-3 text-right text-red-500">{{ $tx->type === 'debit' ? number_format($tx->amount, 2, ',', '.') . ' ₺' : '' }}</td>

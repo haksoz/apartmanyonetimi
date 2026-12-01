@@ -249,9 +249,14 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
         Route::get('payments/preview-allocations', [PaymentController::class, 'previewAllocations'])->name('payments.preview-allocations');
+        Route::post('payments/discounted-settlement', [PaymentController::class, 'discountedSettlement'])->name('payments.discounted-settlement');
         Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
         Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
         Route::get('ledger', [LedgerController::class, 'index'])->name('ledger.index');
+        Route::get('ledger/late-compensation/{transaction}', [LedgerController::class, 'showLateCompensation'])
+            ->whereNumber('transaction')->name('ledger.late-compensation.show');
+        Route::get('ledger/late-compensation/receipts/{payment}', [LedgerController::class, 'showLateCompensationGroup'])
+            ->whereNumber('payment')->name('ledger.late-compensation.group');
         Route::get('dues/{due}/payment', [DueController::class, 'createPayment'])->name('dues.payment.create');
         Route::post('dues/{due}/payment', [DueController::class, 'storePayment'])->name('dues.payment.store');
         Route::post('accounts/{account}/dues/bulk-pay', [DueController::class, 'bulkPay'])->name('accounts.dues.bulk-pay');
@@ -321,7 +326,6 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::delete('dues/bulk-destroy', [DueController::class, 'bulkDestroy'])->name('dues.bulk-destroy');
         Route::get('dues/{due}/edit', [DueController::class, 'edit'])->name('dues.edit');
         Route::patch('dues/{due}', [DueController::class, 'update'])->name('dues.update');
-        Route::post('dues/{due}/late-compensation/waive', [DueController::class, 'waiveLateCompensation'])->name('dues.late-compensation.waive');
         Route::delete('dues/{due}', [DueController::class, 'destroy'])->name('dues.destroy');
         Route::post('dues/{due}/transfer', [DueController::class, 'transfer'])->name('dues.transfer');
         Route::get('supplier-refunds/create', [PaymentController::class, 'createSupplierRefund'])->name('supplier-refunds.create');

@@ -9,6 +9,7 @@ use App\Models\CashTransaction;
 use App\Models\Due;
 use App\Models\Expense;
 use App\Models\Payment;
+use App\Services\DiscountedDueSettlement;
 use App\Services\DueCollection;
 use App\Services\DueCollectionGuard;
 use App\Services\DueCollectionReplay;
@@ -21,6 +22,32 @@ use Illuminate\Validation\Rule;
 
 class PaymentController extends Controller
 {
+    public function discountedSettlement(Request $request, CurrentApartment $currentApartment, DiscountedDueSettlement $settlement)
+    {
+        $apartment = $currentApartment->getFor($request->user()) ?? abort(403);
+        $input = $request->validate([
+            'account_id' => ['required', 'integer'],
+            'due_ids' => ['required', 'array', 'min:1'],
+            'due_ids.*' => ['required', 'integer', 'distinct'],
+            'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Europe/Istanbul')->toDateString()],
+            'discount_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
+            'discount_reason' => ['required', 'string', 'max:500'],
+            'discount_preview_token' => ['nullable', 'string', 'size:64'],
+        ]);
+        $account = Account::where('apartment_id', $apartment->id)->findOrFail($input['account_id']);
+        if (empty($input['discount_preview_token'])) {
+            return response()->json($settlement->preview($account, $input, $request->user()->id));
+        }
+        $input += $request->validate([
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
+            'cash_box_id' => ['required', 'integer', Rule::exists('cash_boxes', 'id')->where('apartment_id', $apartment->id)->where('is_active', true)],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+        $payment = $settlement->settle($account, $input, $request->user()->id);
+
+        return response()->json(['url' => route('payments.show', $payment)]);
+    }
+
     public function create(Request $request, CurrentApartment $currentApartment)
     {
         $apartment = $currentApartment->getFor(auth()->user());
@@ -229,7 +256,19 @@ class PaymentController extends Controller
 
         $payment->load(['account', 'allocations.due', 'allocations.expense', 'transactions', 'cashTransactions']);
 
-        return view('payments.show', compact('payment'));
+        $settlementWaivers = DiscountedDueSettlement::hasStorage()
+            ? DB::table('late_compensation_waivers as waiver')
+                ->join('dues', 'dues.id', '=', 'waiver.due_id')
+                ->leftJoin('users', 'users.id', '=', 'waiver.created_by')
+                ->where('waiver.settlement_payment_id', $payment->id)
+                ->where('dues.apartment_id', $apartment->id)
+                ->orderBy('waiver.id')
+                ->get(['waiver.*', 'users.name as creator_name'])
+            : collect();
+        $discountByDue = $settlementWaivers->groupBy('due_id')
+            ->map(fn ($waivers) => $waivers->sum('amount'));
+
+        return view('payments.show', compact('payment', 'settlementWaivers', 'discountByDue'));
     }
 
     public function edit(CurrentApartment $currentApartment, Payment $payment)
@@ -391,7 +430,7 @@ class PaymentController extends Controller
                 $guard->lockAccount($payment->apartment_id, $payment->account_id);
                 $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
                 $replay = app(DueCollectionReplay::class);
-                if ($replay->applies($payment->apartment_id, $payment->account_id)) {
+                if ($replay->applies($payment->apartment_id, $payment->account_id) || DiscountedDueSettlement::linked($payment->id)) {
                     $replay->cancelPayment($payment);
 
                     return;

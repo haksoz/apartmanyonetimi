@@ -224,9 +224,9 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse ($accounts as $account)
                     @php
-                        $debit = (float) ($account->debit_total ?? 0);
+                        $debit = (float) ($account->debit_total ?? 0) + $outstandingCompensation->get($account->id, 0);
                         $credit = (float) ($account->credit_total ?? 0);
-                        $balance = $credit - $debit;
+                        $balance = round($credit - $debit, 2);
                     @endphp
                     <tr class="hover:bg-slate-50 transition-colors cursor-pointer {{ ! $account->is_active ? 'bg-slate-50/50 text-slate-400' : '' }}" onclick="window.location.href='{{ route('accounts.show', $account) }}'">
                         <td class="px-5 py-4 text-center tabular-nums">
@@ -251,8 +251,12 @@
                                 </span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right font-medium text-red-600 tabular-nums">{{ number_format($debit, 2, ',', '.') }} TL</td>
-                        <td class="px-5 py-4 text-right font-medium text-emerald-600 tabular-nums">{{ number_format($credit, 2, ',', '.') }} TL</td>
+                        <td class="px-5 py-4 text-right font-medium text-red-600 tabular-nums">
+                            {{ number_format($debit, 2, ',', '.') }} TL
+                        </td>
+                        <td class="px-5 py-4 text-right font-medium text-emerald-600 tabular-nums">
+                            {{ number_format($credit, 2, ',', '.') }} TL
+                        </td>
                         <td class="px-5 py-4 text-right font-semibold tabular-nums {{ $balance < 0 ? 'text-red-600' : 'text-emerald-600' }}">
                             <div class="flex items-center justify-end gap-2">
                                 <span>{{ number_format(abs($balance), 2, ',', '.') }} TL</span>
@@ -275,9 +279,9 @@
     <div class="md:hidden space-y-3">
         @forelse ($accounts as $account)
             @php
-                $debit = (float) ($account->debit_total ?? 0);
+                $debit = (float) ($account->debit_total ?? 0) + $outstandingCompensation->get($account->id, 0);
                 $credit = (float) ($account->credit_total ?? 0);
-                $balance = $credit - $debit;
+                $balance = round($credit - $debit, 2);
             @endphp
             <div class="rounded-xl bg-white p-3 shadow-sm border border-slate-200 hover:bg-slate-50 transition-colors">
                 <a href="{{ route('accounts.show', $account) }}" class="block">

@@ -127,7 +127,7 @@ class LedgerPageTest extends TestCase
         $this->assertSame([$charge->id], $rows->pluck('id')->all());
         $rows = $this->get(route('ledger.index', ['filter' => 'unallocated']))->assertOk()->viewData('transactions');
         $this->assertSame([$receipt->id], $rows->pluck('transactionable_id')->all());
-        $this->get(route('ledger.index', ['kind' => 'payments']))->assertSee('Tam Tahsis');
+        $this->get(route('ledger.index', ['kind' => 'payments']))->assertDontSeeText('Tam Tahsis');
     }
 
     public function test_orphan_filter_includes_null_and_hidden_accounts_with_or_without_entries(): void

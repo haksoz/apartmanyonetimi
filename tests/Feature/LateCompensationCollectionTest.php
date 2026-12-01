@@ -23,6 +23,63 @@ class LateCompensationCollectionTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_discounted_full_settlement_records_real_cash_once_and_cancels_the_linked_waivers(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $first = $this->debt($apartment, $account);
+        $second = $this->debt($apartment, $account);
+        $outside = $this->debt($apartment, $account);
+        $url = route('payments.discounted-settlement');
+        $input = [
+            'account_id' => $account->id, 'due_ids' => [$first->id, $second->id], 'payment_date' => '2026-11-20',
+            'discount_amount' => '30.00', 'discount_reason' => 'Yönetim kararı', 'cash_box_id' => $cash->id,
+        ];
+        $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSeeInOrder(['Seçili Aidatları Tahsil Et', 'Diğer tahsilat seçenekleri', 'İndirimli tam tahsilat']);
+        $this->get(route('payments.create', ['account_id' => $account->id]))->assertOk()->assertDontSee('İndirimli tam tahsilat');
+        $preview = $this->postJson($url, $input)->assertOk()->assertJsonPath('principal', 100000)
+            ->assertJsonPath('compensation', 5000)->assertJsonPath('discount', 3000)->assertJsonPath('net', 102000);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('late_compensation_waivers', 0);
+        $input['discount_preview_token'] = $preview->json('token');
+        $this->postJson($url, $input + ['amount' => '1000.00'])->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 0);
+        $this->postJson($url, $input + ['amount' => '1020.00'])->assertOk();
+        $payment = Payment::sole();
+        $this->assertSame('1020.00', $payment->amount);
+        $this->assertSame('0.00', $payment->unallocated_amount);
+        $this->assertSame('1020.00', CashTransaction::sole()->amount);
+        $this->assertEquals(20, $payment->allocations()->sum('late_compensation_amount'));
+        $this->assertDatabaseHas('late_compensation_waivers', ['settlement_payment_id' => $payment->id, 'due_id' => $first->id, 'amount' => 25]);
+        $this->assertDatabaseHas('late_compensation_waivers', ['settlement_payment_id' => $payment->id, 'due_id' => $second->id, 'amount' => 5]);
+        $this->get(route('payments.show', $payment))->assertOk()
+            ->assertSeeText('Gecikme Tazminatı İndirimi')
+            ->assertSeeText('30,00 TL')
+            ->assertSeeText('Yönetim kararı')
+            ->assertSeeText(auth()->user()->name)
+            ->assertSeeText('Tazminat indirimi 25,00 TL')
+            ->assertSeeText('Tazminat indirimi 5,00 TL');
+        $this->get(route('dues.show', $first))->assertOk()
+            ->assertSeeText('25,00 TL')
+            ->assertSee('href="'.route('payments.show', $payment).'"', false)
+            ->assertSeeText('İlgili tahsilat');
+        $this->assertSame('0.00', $first->fresh()->remaining_amount);
+        $this->assertSame('0.00', $second->fresh()->remaining_amount);
+        $this->assertSame('500.00', $outside->fresh()->remaining_amount);
+        $this->postJson($url, $input + ['amount' => '1020.00'])->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 1);
+        $this->delete(route('payments.allocations.destroy', [$payment, $payment->allocations()->firstOrFail()]))
+            ->assertSessionHasErrors('allocations');
+        $this->assertDatabaseCount('late_compensation_waivers', 2);
+
+        $this->delete(route('payments.destroy', $payment))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('late_compensation_waivers', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame(0, CashTransaction::count());
+        $this->assertSame(52500, app(\App\Services\DueCollection::class)->quote($first->fresh(), '2026-11-20'));
+        $this->assertSame(52500, app(\App\Services\DueCollection::class)->quote($second->fresh(), '2026-11-20'));
+    }
+
     public function test_partial_payment_resumes_accrual_on_only_the_remaining_principal(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
@@ -55,6 +112,8 @@ class LateCompensationCollectionTest extends TestCase
         $this->get(route('dues.show', $due))->assertOk()->assertSeeInOrder([
             'Kalan Toplam', '12,56 TL', 'Kalan ana para', '12,50 TL', 'Ödenmemiş gecikme', '0,06 TL',
         ]);
+        $this->get(route('dues.index', ['status' => 'partial']))->assertOk()
+            ->assertSeeTextInOrder(['500,00 TL', 'Gecikme 12,56 TL', '12,56 TL']);
     }
 
     public function test_payment_screen_without_compensation_only_shows_the_payable_total(): void
@@ -93,6 +152,14 @@ class LateCompensationCollectionTest extends TestCase
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
         $due = $this->debt($apartment, $account);
+        $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSeeTextInOrder(['Borç', '525,00 TL', 'Ana borç', '500,00 TL', 'Gecikme', '25,00 TL',
+                'Alacak', '0,00 TL', 'Güncel Bakiye', '525,00 TL', 'Ana bakiye', '500,00 TL (B)', 'Bekleyen gecikme', '25,00 TL'])
+            ->assertDontSeeText('Gecikme Tahsilatı');
+        $this->get(route('accounts.index'))->assertOk()
+            ->assertSeeTextInOrder(['525,00 TL', '0,00 TL', '525,00 TL', '(B)'])
+            ->assertDontSeeText('Bekleyen gecikme')
+            ->assertDontSeeText('Tahsil edilen gecikme');
         $this->post(route('dues.payment.store', $due), $this->input($cash, '512.50'))->assertSessionHasNoErrors();
         $payment = Payment::sole();
         $allocation = $payment->allocations()->sole();
@@ -100,10 +167,41 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame('12.50', $allocation->late_compensation_amount);
         $this->assertSame('12.50', $allocation->lateCompensationTransaction->amount);
         $this->assertSame('debit', $allocation->lateCompensationTransaction->type);
+        $reference = sprintf('GCT-%s-26-%05d', $apartment->code, $allocation->lateCompensationTransaction->id);
+        $movementUrl = route('ledger.late-compensation.show', $allocation->lateCompensationTransaction);
+        $this->get(route('ledger.index', ['kind' => 'charges']))->assertOk()
+            ->assertSeeText($reference)
+            ->assertSee('href="'.$movementUrl.'"', false);
+        $this->get($movementUrl)->assertOk()
+            ->assertSeeTextInOrder([$reference, 'Tahsil edilen gecikme tazminatı', '12,50 TL'])
+            ->assertSeeText($due->reference_number)
+            ->assertSee('href="'.route('dues.show', $due).'"', false)
+            ->assertSee('href="'.route('payments.show', $payment).'#payment-allocations"', false);
+        $this->get(route('ledger.late-compensation.show', $due->transactions()->sole()))->assertNotFound();
+        $this->get(route('ledger.index', ['kind' => 'receipts']))->assertOk()
+            ->assertSee('href="'.route('payments.show', $payment).'"', false)
+            ->assertDontSee('href="'.route('cash.show', $payment->cashTransactions()->sole()).'"', false)
+            ->assertDontSeeText('Tam Tahsis');
+        $this->get(route('payments.show', $payment))->assertOk()
+            ->assertSee('id="payment-allocations"', false)
+            ->assertSeeText('Gecikme Tazminatı 12,50 TL');
+        $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSeeTextInOrder(['Borç', '512,50 TL', 'Ana borç', '500,00 TL', 'Gecikme', '12,50 TL',
+                'Alacak', '512,50 TL', 'Ana Tahsilat', '500,00 TL', 'Gecikme Tahsilatı', '12,50 TL', 'Bakiye', '0,00 TL'])
+            ->assertDontSeeText('Bekleyen gecikme')
+            ->assertSee('href="'.$movementUrl.'"', false);
+        $this->get(route('accounts.statement', [$account, 'date_from' => '2026-11-01', 'date_to' => '2026-11-30']))
+            ->assertOk()->assertSee('href="'.$movementUrl.'"', false);
+        $this->get(route('accounts.index'))->assertOk()
+            ->assertSeeTextInOrder(['512,50 TL', '512,50 TL', '0,00 TL'])
+            ->assertDontSeeText('Tahsil edilen gecikme')
+            ->assertDontSeeText('Bekleyen gecikme');
         $this->assertSame('512.50', $payment->cashTransactions()->sole()->amount);
         $this->assertDatabaseCount('cash_transactions', 1);
         $this->assertDatabaseCount('dues', 1);
         $this->assertSame('paid', $due->fresh()->status);
+        $this->get(route('dues.index', ['status' => 'paid']))->assertOk()
+            ->assertSeeTextInOrder(['500,00 TL', 'Gecikme 12,50 TL', 'Ödendi']);
         $this->assertSame(0.0, $account->fresh()->ledger_balance);
         $this->assertSame(1250, app(LateCompensationCalculator::class)->balance($due, '2026-11-27')['accrued_compensation']);
     }
@@ -272,12 +370,76 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame('250.00', $due->fresh()->remaining_amount);
     }
 
+    public function test_recent_movements_group_by_payment_and_statements_keep_individual_references(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $first = $this->debt($apartment, $account);
+        $second = $this->debt($apartment, $account);
+        $third = $this->debt($apartment, $account);
+        $this->post(route('accounts.dues.bulk-pay', $account), [
+            'due_ids' => [$first->id, $second->id], 'cash_box_id' => $cash->id,
+            'payment_date' => '2026-11-15', 'expected_amount' => '1025.00',
+        ])->assertSessionHasNoErrors();
+        $firstPayment = Payment::sole();
+        $this->post(route('dues.payment.store', $third), $this->input($cash, '512.50'))->assertSessionHasNoErrors();
+        $thirdMovement = $third->allocations()->sole()->lateCompensationTransaction;
+        $groupUrl = route('ledger.late-compensation.group', $firstPayment);
+
+        $rows = $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSeeText('25,00 TL')
+            ->assertSee('href="'.$groupUrl.'"', false)
+            ->assertSee('href="'.route('ledger.late-compensation.show', $thirdMovement).'"', false)
+            ->viewData('transactions');
+        $this->assertCount(7, $rows);
+        $ledger = $this->get(route('ledger.index', ['kind' => 'charges']))->assertOk()
+            ->assertDontSee($groupUrl, false)->viewData('transactions');
+        $this->assertSame(6, $ledger->total());
+        $this->get($groupUrl)->assertOk()->assertSeeText('25,00 TL')
+            ->assertSeeText($first->reference_number)->assertSeeText($second->reference_number)
+            ->assertDontSeeText($third->reference_number);
+
+        $compensationDescription = 'Gecikme Tazminatı ('.$third->reference_number.')';
+        $dates = ['date_from' => '2026-11-01', 'date_to' => '2026-11-30'];
+        $statement = $this->get(route('accounts.statement', [$account, ...$dates]))->assertOk()
+            ->assertSeeTextInOrder(['Gecikme Tazminatı', '('.$third->reference_number.')'])
+            ->assertSeeTextInOrder(['('.$first->reference_number.')', '· Aidat'])
+            ->assertSeeText($firstPayment->reference_number)->viewData('transactions');
+        $this->assertSame(8, $statement->total());
+
+        $this->grantPaidFeatures($apartment);
+        $this->app->instance(\App\Support\PdfDownload::class, new class extends \App\Support\PdfDownload {
+            public function response(string $view, array $data, string $filename, bool $landscape = false): \Symfony\Component\HttpFoundation\Response
+            {
+                return response()->view($view, $data);
+            }
+        });
+        $this->get(route('accounts.statement.export', [$account, 'pdf', ...$dates]))->assertOk()
+            ->assertSeeTextInOrder(['Gecikme Tazminatı', '('.$third->reference_number.')'])
+            ->assertSeeText($firstPayment->reference_number);
+
+        $excel = $this->get(route('accounts.statement.export', [$account, 'excel', ...$dates]))->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'aidatcep-statement-');
+        try {
+            file_put_contents($path, $excel->getContent());
+            $rows = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load($path)->getActiveSheet()->toArray(null, false, false, true);
+            $this->assertSame(['Tarih', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'], array_values($rows[6]));
+            $this->assertTrue(collect($rows)->pluck('B')->contains($compensationDescription));
+            $this->assertTrue(collect($rows)->pluck('B')->contains(fn ($text) => str_contains((string) $text, '('.$firstPayment->reference_number.')')));
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function test_bulk_collection_uses_one_payment_and_quotes_each_debt_on_the_payment_date(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
         $first = $this->debt($apartment, $account);
         $second = $this->debt($apartment, $account, false);
-        $this->get(route('accounts.show', $account))->assertOk()->assertSee('data-late-compensation="1"', false);
+        $this->get(route('accounts.show', $account))->assertOk()->assertSee('data-late-compensation="1"', false)
+            ->assertSeeInOrder(['data-due-id="'.$first->id.'"', 'data-amount="525"'], false)
+            ->assertSeeInOrder(['data-due-id="'.$second->id.'"', 'data-amount="500.00"'], false)
+            ->assertSeeTextInOrder(['Tarih', $first->record_date->format('d.m.Y'), 'Vade 10.11.2026'])
+            ->assertSeeTextInOrder(['525,00 TL', 'Gecikme 25,00 TL', '500,00 TL']);
         $this->getJson(route('payments.preview-allocations', [
             'account_id' => $account->id, 'amount' => '1012.50', 'payment_date' => '2026-11-15',
         ]))->assertOk()->assertJsonPath('dues.0.remaining_amount', 512.5);
@@ -658,17 +820,12 @@ class LateCompensationCollectionTest extends TestCase
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
         $due = $this->debt($apartment, $account);
-        $url = route('dues.late-compensation.waive', $due);
-        $this->get(route('dues.show', $due))->assertOk()
-            ->assertSeeInOrder(['İşlemler', 'Gecikme Tazminatından Vazgeç', 'İlk Borç'])
-            ->assertSee('<dialog id="late-compensation-waiver"', false);
-        $this->post($url, ['waiver_amount' => '25.01', 'waiver_reason' => 'Yönetim kararı'])
-            ->assertSessionHasErrors('waiver_amount');
-        $this->post($url, ['waiver_amount' => '10', 'waiver_reason' => 'Yönetim kararı'])
-            ->assertSessionHasNoErrors();
-        $this->assertSame(1500, app(LateCompensationCalculator::class)->balance($due, '2026-11-20')['remaining_compensation']);
-        $this->post($url, ['waiver_amount' => '15', 'waiver_reason' => 'Yönetim kararı'])
-            ->assertRedirect(route('dues.show', $due))->assertSessionHasNoErrors();
+        foreach ([10, 15] as $amount) {
+            \Illuminate\Support\Facades\DB::table('late_compensation_waivers')->insert([
+                'due_id' => $due->id, 'amount' => $amount, 'effective_on' => '2026-11-20',
+                'created_at' => now(), 'created_by' => auth()->id(), 'reason' => 'Yönetim kararı',
+            ]);
+        }
         $this->assertDatabaseHas('late_compensation_waivers', ['due_id' => $due->id, 'amount' => 15, 'created_by' => auth()->id()]);
         $this->assertDatabaseCount('late_compensation_waivers', 2);
         $this->assertDatabaseCount('account_transactions', 1);
@@ -680,7 +837,7 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame(250, $calculator->balance($due, '2026-11-21')['remaining_compensation']);
         $this->get(route('dues.show', $due))->assertOk()
             ->assertSee('Gecikme tazminatından vazgeçme geçmişi (2)')->assertSee('Yönetim kararı')
-            ->assertDontSee('<dialog id="late-compensation-waiver"', false);
+            ->assertDontSee('Vazgeçme kararını kaydet');
 
         $this->post(route('dues.payment.store', $due), $this->input($cash, '100', '2026-11-12'))
             ->assertSessionHasErrors('allocations');

@@ -63,9 +63,59 @@ class AccountTransaction extends Model
         return $this->belongsTo(PaymentAllocation::class, 'late_compensation_allocation_id');
     }
 
+    public function lateCompensationReference(): ?string
+    {
+        if ($this->late_compensation_allocation_id === null || ! $this->exists) {
+            return null;
+        }
+
+        preg_match('/ · BRC-(.+)-\d{2}-\d+$/u', (string) $this->description, $matches);
+
+        return sprintf('GCT-%s-%s-%05d', $matches[1] ?? $this->apartment_id, $this->transaction_date->format('y'), $this->id);
+    }
+
     public function transactionable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    public function statementLabel(): string
+    {
+        if ($this->is_opening) {
+            return 'Hesap Açılış Bakiyesi';
+        }
+
+        if ($this->late_compensation_allocation_id) {
+            return 'Gecikme Tazminatı';
+        }
+
+        return $this->description ?: ($this->type === 'debit' ? 'Borç' : 'Alacak');
+    }
+
+    public function statementReference(): ?string
+    {
+        if ($this->is_opening) {
+            return null;
+        }
+
+        return $this->late_compensation_allocation_id
+            ? ($this->lateCompensationAllocation?->due?->reference_number ?? $this->lateCompensationReference())
+            : $this->transactionable?->reference_number;
+    }
+
+    public function statementDueType(): ?string
+    {
+        $document = $this->transactionable;
+
+        return ! $this->is_opening && $document instanceof Due ? $document->due_type?->label() : null;
+    }
+
+    public function statementDescription(): string
+    {
+        $reference = $this->statementReference();
+        $dueType = $this->statementDueType();
+
+        return $this->statementLabel().($reference ? ' ('.$reference.')' : '').($dueType ? ' · '.$dueType : '');
     }
 
     public function account(): BelongsTo

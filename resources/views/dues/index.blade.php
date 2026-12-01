@@ -304,10 +304,13 @@
                             <div class="text-xs text-slate-500 mt-1">{{ $due->due_type_label }}{{ $due->category ? ' · '.$due->category->name : '' }}</div>
                         </td>
                         <td class="px-5 py-4 text-right">
-                            @php $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null; @endphp
+                            @php
+                                $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
+                                $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
+                            @endphp
                             <div class="font-semibold text-slate-900 tabular-nums">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
-                            @if (($summary['remaining_compensation'] ?? 0) > 0)
-                                <div class="mt-0.5 text-xs text-slate-600">Gecikme {{ number_format($summary['remaining_compensation'] / 100, 2, ',', '.') }} TL</div>
+                            @if ($compensation > 0)
+                                <div class="mt-0.5 text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
                             @endif
                         </td>
                         <td class="px-5 py-4 text-right tabular-nums">
@@ -395,10 +398,15 @@
                 <div class="mt-2 flex items-end justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <a href="{{ route('dues.show', $due) }}" class="block">
-                            @php $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null; @endphp
+                            @php
+                                $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
+                                $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
+                            @endphp
                             <div class="font-bold text-slate-900">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
+                            @if ($compensation > 0)
+                                <div class="text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
+                            @endif
                             @if (($summary['remaining_compensation'] ?? 0) > 0)
-                                <div class="text-xs text-slate-600">Gecikme {{ number_format($summary['remaining_compensation'] / 100, 2, ',', '.') }} TL</div>
                                 <div class="text-xs font-semibold text-slate-900">Kalan {{ number_format($summary['total'] / 100, 2, ',', '.') }} TL</div>
                             @elseif ($due->remaining_amount > 0 && $due->remaining_amount != $due->amount)
                                 <div class="text-xs text-amber-600 font-semibold">Kalan: {{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>

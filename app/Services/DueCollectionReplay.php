@@ -29,10 +29,16 @@ class DueCollectionReplay
         return $this->run($payment->apartment_id, $payment->account_id, $start, $change);
     }
 
-    public function run(int $apartment, int $account, string $start, ?callable $change = null, array $discard = []): mixed
+    public function run(int $apartment, int $account, string $start, ?callable $change = null, array $discard = [], ?int $cancelledSettlement = null): mixed
     {
-        return DB::transaction(function () use ($apartment, $account, $start, $change, $discard) {
+        return DB::transaction(function () use ($apartment, $account, $start, $change, $discard, $cancelledSettlement) {
             $this->guard->lockAccount($apartment, $account);
+            if (DiscountedDueSettlement::hasStorage() && DB::table('late_compensation_waivers as waiver')->join('payments as payment', 'payment.id', '=', 'waiver.settlement_payment_id')
+                ->where('payment.apartment_id', $apartment)->where('payment.account_id', $account)
+                ->whereDate('payment.payment_date', '>=', $start)
+                ->when($cancelledSettlement !== null, fn ($query) => $query->where('payment.id', '!=', $cancelledSettlement))->exists()) {
+                throw ValidationException::withMessages(['allocations' => 'Bu değişiklik indirimli bir tam tahsilatı etkiliyor. Önce ilgili indirimli tahsilatı bütünüyle iptal edin.']);
+            }
             $payments = Payment::where('apartment_id', $apartment)->where('account_id', $account)
                 ->whereDate('payment_date', '>=', $start)
                 ->where(fn ($query) => $query->whereHas('allocationInstructions')
@@ -199,14 +205,17 @@ class DueCollectionReplay
 
     public function cancelPayment(Payment $payment): void
     {
-        $this->paymentChange($payment, $payment->payment_date->toDateString(), function () use ($payment) {
+        $this->run($payment->apartment_id, $payment->account_id, $payment->payment_date->toDateString(), function () use ($payment) {
             if ($payment->allocations()->exists()) {
                 $this->invalidHistory();
             }
             $this->cashEntry($payment)->delete();
             $payment->transactions()->delete();
+            if (DiscountedDueSettlement::hasStorage()) {
+                DB::table('late_compensation_waivers')->where('settlement_payment_id', $payment->id)->delete();
+            }
             $payment->delete();
-        });
+        }, cancelledSettlement: $payment->id);
     }
 
     private function cashEntry(Payment $payment): CashTransaction
