@@ -308,7 +308,7 @@
                                 $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
                                 $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
                             @endphp
-                            <div class="font-semibold text-slate-900 tabular-nums">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
+                            <div class="font-semibold text-slate-900 tabular-nums">{{ number_format($due->amount + $compensation / 100, 2, ',', '.') }} TL</div>
                             @if ($compensation > 0)
                                 <div class="mt-0.5 text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
                             @endif
@@ -402,7 +402,7 @@
                                 $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
                                 $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
                             @endphp
-                            <div class="font-bold text-slate-900">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
+                            <div class="font-bold text-slate-900">{{ number_format($due->amount + $compensation / 100, 2, ',', '.') }} TL</div>
                             @if ($compensation > 0)
                                 <div class="text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
                             @endif

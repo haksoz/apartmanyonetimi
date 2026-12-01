@@ -62,8 +62,8 @@
                 <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($debit + $outstandingCompensation, 2, ',', '.') }} TL</div>
                 @if ($debitCompensation > 0)
                     <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
-                        <div>Ana borç <span class="whitespace-nowrap">{{ number_format($debit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
-                        <div>Gecikme <span class="whitespace-nowrap">{{ number_format($debitCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Ana Para <span class="whitespace-nowrap">{{ number_format($debit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Gecikme Tazminatı <span class="whitespace-nowrap">{{ number_format($debitCompensation, 2, ',', '.') }} TL</span></div>
                     </div>
                 @endif
             </div>
@@ -78,15 +78,15 @@
                 @endif
             </div>
             <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $balance < 0 ? 'bg-red-50 sm:border-red-200' : ($balance > 0 ? 'bg-emerald-50 sm:border-emerald-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50') }}">
-                <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">{{ $outstandingCompensation > 0 ? 'Güncel Bakiye' : 'Bakiye' }}</div>
+                <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Bakiye</div>
                 <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight tabular-nums sm:mt-2 sm:text-2xl {{ $balance < 0 ? 'text-red-600' : ($balance > 0 ? 'text-emerald-700' : 'text-slate-900') }}">
                     {{ number_format(abs($balance), 2, ',', '.') }} TL
                     <span class="text-[0.65rem] font-normal sm:text-xs">{{ $balance < 0 ? '(B)' : ($balance > 0 ? '(A)' : '') }}</span>
                 </div>
                 @if ($outstandingCompensation > 0)
                     <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
-                        <div>Ana bakiye <span class="whitespace-nowrap">{{ number_format(abs($bookedBalance), 2, ',', '.') }} TL{{ $bookedBalance < 0 ? ' (B)' : ($bookedBalance > 0 ? ' (A)' : '') }}</span></div>
-                        <div>Bekleyen gecikme <span class="whitespace-nowrap">{{ number_format($outstandingCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Ana Para <span class="whitespace-nowrap">{{ number_format(abs($bookedBalance), 2, ',', '.') }} TL{{ $bookedBalance < 0 ? ' (B)' : ($bookedBalance > 0 ? ' (A)' : '') }}</span></div>
+                        <div>Gecikme Tazminatı <span class="whitespace-nowrap">{{ number_format($outstandingCompensation, 2, ',', '.') }} TL</span></div>
                     </div>
                 @endif
             </div>

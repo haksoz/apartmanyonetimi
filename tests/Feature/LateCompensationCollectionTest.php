@@ -105,15 +105,17 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame(6, $calculator->balance($due->fresh(), '2026-11-16')['remaining_compensation']);
         $this->travelTo(Carbon::parse('2026-11-15 12:00:00'));
         $this->get(route('dues.show', $due))->assertOk()->assertSeeInOrder([
-            'İlk Borç', '500,00 TL', 'Tahsil Edilen', '500,00 TL', 'Ana para', '487,50 TL', 'Gecikme', '12,50 TL',
-            'Kalan Toplam', '12,50 TL', 'Kalan ana para', '12,50 TL', 'Ödenmemiş gecikme', '0,00 TL',
+            'Tutar', '512,50 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '12,50 TL',
+            'Tahsil Edilen', '500,00 TL', 'Ana Tahsilat', '487,50 TL', 'Gecikme Tahsilatı', '12,50 TL',
+            'Kalan', '12,50 TL', 'Ana Para', '12,50 TL', 'Gecikme Tazminatı', '0,00 TL',
         ]);
         $this->travelTo(Carbon::parse('2026-11-16 12:00:00'));
         $this->get(route('dues.show', $due))->assertOk()->assertSeeInOrder([
-            'Kalan Toplam', '12,56 TL', 'Kalan ana para', '12,50 TL', 'Ödenmemiş gecikme', '0,06 TL',
+            'Tutar', '512,56 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '12,56 TL',
+            'Kalan', '12,56 TL', 'Ana Para', '12,50 TL', 'Gecikme Tazminatı', '0,06 TL',
         ]);
         $this->get(route('dues.index', ['status' => 'partial']))->assertOk()
-            ->assertSeeTextInOrder(['500,00 TL', 'Gecikme 12,56 TL', '12,56 TL']);
+            ->assertSeeTextInOrder(['512,56 TL', 'Gecikme 12,56 TL', '12,56 TL']);
     }
 
     public function test_payment_screen_without_compensation_only_shows_the_payable_total(): void
@@ -138,14 +140,15 @@ class LateCompensationCollectionTest extends TestCase
             ->assertSee('onclick="openDuePaymentModal(this)"', false)->assertDontSee('window.location.assign(', false);
         $this->get(route('dues.show', $tracked))->assertOk()
             ->assertSee($trackedUrl, false)->assertSee('onclick="openDuePaymentModal(this)"', false)
-            ->assertSeeInOrder(['İlk Borç', '500,00 TL', 'Tahsil Edilen', '0,00 TL', 'Kalan Toplam', '525,00 TL', 'Kalan ana para', '500,00 TL', 'Ödenmemiş gecikme', '25,00 TL'])
+            ->assertSeeInOrder(['Tutar', '525,00 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '25,00 TL',
+                'Tahsil Edilen', '0,00 TL', 'Kalan', '525,00 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '25,00 TL'])
             ->assertDontSee('Toplam ödenecek')
             ->assertSee('id="due-payment-breakdown"', false)
             ->assertSee('name="full_payment" value="1" disabled', false)
             ->assertDontSee('window.location.assign(', false);
         $this->get(route('dues.show', $ordinary))->assertOk()
-            ->assertSeeInOrder(['Tutar', '500,00 TL', 'Ödenen', '0,00 TL', 'Kalan', '500,00 TL'])
-            ->assertDontSee('İlk Borç')->assertDontSee('Ödenmemiş gecikme');
+            ->assertSeeInOrder(['Tutar', '500,00 TL', 'Tahsil Edilen', '0,00 TL', 'Kalan', '500,00 TL'])
+            ->assertDontSee('İlk Borç')->assertDontSeeText('Ana Para');
     }
 
     public function test_full_payment_closes_ledger_with_one_payment_and_one_cash_entry(): void
@@ -153,8 +156,8 @@ class LateCompensationCollectionTest extends TestCase
         [$apartment, $account, $cash] = $this->setUpCollection();
         $due = $this->debt($apartment, $account);
         $this->get(route('accounts.show', $account))->assertOk()
-            ->assertSeeTextInOrder(['Borç', '525,00 TL', 'Ana borç', '500,00 TL', 'Gecikme', '25,00 TL',
-                'Alacak', '0,00 TL', 'Güncel Bakiye', '525,00 TL', 'Ana bakiye', '500,00 TL (B)', 'Bekleyen gecikme', '25,00 TL'])
+            ->assertSeeTextInOrder(['Borç', '525,00 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '25,00 TL',
+                'Alacak', '0,00 TL', 'Bakiye', '525,00 TL', 'Ana Para', '500,00 TL (B)', 'Gecikme Tazminatı', '25,00 TL'])
             ->assertDontSeeText('Gecikme Tahsilatı');
         $this->get(route('accounts.index'))->assertOk()
             ->assertSeeTextInOrder(['525,00 TL', '0,00 TL', '525,00 TL', '(B)'])
@@ -186,7 +189,7 @@ class LateCompensationCollectionTest extends TestCase
             ->assertSee('id="payment-allocations"', false)
             ->assertSeeText('Gecikme Tazminatı 12,50 TL');
         $this->get(route('accounts.show', $account))->assertOk()
-            ->assertSeeTextInOrder(['Borç', '512,50 TL', 'Ana borç', '500,00 TL', 'Gecikme', '12,50 TL',
+            ->assertSeeTextInOrder(['Borç', '512,50 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '12,50 TL',
                 'Alacak', '512,50 TL', 'Ana Tahsilat', '500,00 TL', 'Gecikme Tahsilatı', '12,50 TL', 'Bakiye', '0,00 TL'])
             ->assertDontSeeText('Bekleyen gecikme')
             ->assertSee('href="'.$movementUrl.'"', false);
@@ -201,7 +204,7 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertDatabaseCount('dues', 1);
         $this->assertSame('paid', $due->fresh()->status);
         $this->get(route('dues.index', ['status' => 'paid']))->assertOk()
-            ->assertSeeTextInOrder(['500,00 TL', 'Gecikme 12,50 TL', 'Ödendi']);
+            ->assertSeeTextInOrder(['512,50 TL', 'Gecikme 12,50 TL', 'Ödendi']);
         $this->assertSame(0.0, $account->fresh()->ledger_balance);
         $this->assertSame(1250, app(LateCompensationCalculator::class)->balance($due, '2026-11-27')['accrued_compensation']);
     }

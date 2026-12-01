@@ -1,12 +1,6 @@
 @extends('layouts.app')
 
 @section('content')
-    @if ($compensationOverview)
-        <div class="mb-4 rounded-xl border border-slate-200 bg-white p-4">
-            @include('late-compensation._payable', ['summary' => $compensationOverview])
-        </div>
-    @endif
-
     <div class="mb-5">
         <div class="min-w-0">
             <h1 class="mt-1 text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
@@ -72,7 +66,7 @@
         </div>
         <div class="rounded-2xl bg-white p-5 shadow-sm">
             <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tahsil Edilmemiş Aidat</div>
-            <div class="mt-2 text-2xl font-bold text-amber-600">{{ number_format($uncollectedDues, 2, ',', '.') }} TL</div>
+            @include('partials.dashboard-uncollected-dues', ['amountClass' => 'mt-2 text-2xl'])
         </div>
     </div>
 
@@ -88,9 +82,11 @@
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Ödenmemiş Gider</span>
             <span class="text-lg font-bold text-red-600">{{ number_format($expenseUnpaid, 2, ',', '.') }} TL</span>
         </div>
-        <div class="flex items-center justify-between px-5 py-4">
+        <div class="flex items-start justify-between gap-2 px-5 py-4">
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tahsil Edilmemiş Aidat</span>
-            <span class="text-lg font-bold text-amber-600">{{ number_format($uncollectedDues, 2, ',', '.') }} TL</span>
+            <div class="shrink-0 text-right">
+                @include('partials.dashboard-uncollected-dues', ['amountClass' => 'text-lg'])
+            </div>
         </div>
     </div>
 
