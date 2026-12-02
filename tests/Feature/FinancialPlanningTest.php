@@ -466,6 +466,33 @@ class FinancialPlanningTest extends TestCase
         ], ...$overrides];
     }
 
+    public function test_assessment_can_manually_generate_a_future_installment_once(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-08-01'));
+        [$user, $apartment] = $this->setupApartment();
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
+        $this->saveAssessmentPlan(route('assessment-plans.store'), $this->assessmentPayload([
+            'generation_mode' => 'on_schedule',
+        ]))->assertRedirect();
+        $plan = AssessmentPlan::firstOrFail();
+        $installment = $plan->installments()->where('sequence', 1)->firstOrFail();
+        $url = route('assessment-plans.regenerate-installment', [$plan, $installment]);
+
+        $this->assertSame(AssessmentInstallment::STATUS_PENDING, $installment->status);
+        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('Borçları Oluştur');
+        $this->get(route('assessment-plans.installment-detail', [$plan, $installment]))->assertOk()->assertSee('Borçları Oluştur');
+        $this->post($url)->assertRedirect()->assertSessionHas('status', '2 borç oluşturuldu.');
+        $this->assertSame(AssessmentInstallment::STATUS_GENERATED, $installment->fresh()->status);
+        $this->assertSame(2, $installment->lines()->whereHas('due')->count());
+        $this->assertSame(2, Due::count());
+
+        $this->post($url)->assertRedirect();
+        $this->travelTo(\Carbon\Carbon::parse('2026-09-05'));
+        $this->artisan('financial-plans:auto-generate')->assertExitCode(0);
+        $this->assertSame(2, Due::count());
+        $this->travelBack();
+    }
+
     public function test_assessment_detects_deleted_dues_and_regenerates_only_missing_lines(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-08-01'));

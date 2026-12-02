@@ -31,7 +31,5 @@
         </tbody>
     </table>
 </div>
-@if($inst->status === 'generated' && $inst->has_missing_dues && $plan->is_active && ! in_array($inst->period, $plan->skipped_periods ?? [], true))
-<form method="POST" action="{{ route('assessment-plans.regenerate-installment', [$plan, $inst]) }}" class="mt-5">@csrf<button class="rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white">Eksik Borçları Oluştur</button><p class="mt-2 text-xs text-slate-500">Mevcut borçlar korunur.</p></form>
-@endif
+<div class="mt-5">@include('assessment-plans._installment-actions', ['isDetail' => true])</div>
 @endsection

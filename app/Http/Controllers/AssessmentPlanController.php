@@ -151,12 +151,14 @@ class AssessmentPlanController extends Controller
         }
         abort_unless($assessmentPlan->apartment_id === $apartment->id && $installment->assessment_plan_id === $assessmentPlan->id, 404);
         $this->authorizeFeature($apartment);
-        abort_unless($installment->status === AssessmentInstallment::STATUS_GENERATED, 422);
+        $pending = $installment->status === AssessmentInstallment::STATUS_PENDING;
+        abort_unless($pending || $installment->status === AssessmentInstallment::STATUS_GENERATED, 422);
 
         $count = $this->generator->generateInstallment($assessmentPlan, $installment);
+        $status = $pending ? "{$count} borç oluşturuldu." : "{$count} eksik borç oluşturuldu. Mevcut borçlar korundu.";
 
         return redirect()->route('assessment-plans.show', $assessmentPlan)
-            ->with('status', $count > 0 ? "{$count} eksik borç oluşturuldu. Mevcut borçlar korundu." : 'Yeni borç oluşturulmadı. Plan durumunu ve daire hesaplarını kontrol edin.');
+            ->with('status', $count > 0 ? $status : 'Yeni borç oluşturulmadı. Plan durumunu ve daire hesaplarını kontrol edin.');
     }
 
     public function update(Request $request, CurrentApartment $currentApartment, AssessmentPlan $assessmentPlan)
