@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @php
         $periodLabel = $filters['filterPeriod'] ? \Carbon\Carbon::parse($filters['filterPeriod'].'-01')->locale('tr')->translatedFormat('F Y') : 'Tüm Dönemler';
@@ -244,18 +246,18 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left">
                 <tr>
-                    <th class="px-4 py-3.5 w-10">
+                    <th class="px-3 py-2.5 w-8">
                         <input type="checkbox" id="check-all" class="rounded border-slate-300 text-slate-700 cursor-pointer">
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturulma</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturulma</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ route('dues.index', array_merge(request()->query(), ['sort_by' => 'amount', 'sort_direction' => $sortBy === 'amount' && $sortDirection === 'asc' ? 'desc' : 'asc'])) }}" class="flex items-center justify-end gap-1 hover:text-slate-700">Tutar @if ($sortBy === 'amount')<span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Kalan</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlemler</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Kalan</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlemler</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -264,10 +266,10 @@
                         $isOverdue = $due->status !== 'paid' && $due->due_date && $due->due_date->isPast();
                     @endphp
                     <tr class="hover:bg-slate-50 transition-colors cursor-pointer" data-id="{{ $due->id }}" onclick="window.location.href='{{ route('dues.show', $due) }}'">
-                        <td class="px-4 py-4" onclick="event.stopPropagation()">
+                        <td class="px-3 py-3" onclick="event.stopPropagation()">
                             @unless ($due->is_opening)<input type="checkbox" class="row-check rounded border-slate-300 text-slate-700 cursor-pointer" value="{{ $due->id }}" data-status="{{ $due->status }}">@endunless
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="text-slate-900 font-medium">
                                 {{ $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: '-') }}
                                 @if ($due->is_imported)
@@ -284,18 +286,18 @@
                                     };
                                 @endphp
                                 <div class="text-sm font-semibold text-slate-900 mt-1">
-                                    @if ($due->unit)<span class="whitespace-nowrap">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span> - @endif{{ $due->account->name }}
+                                    @if ($due->unit)<span class="whitespace-nowrap">No: {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span> - @endif{{ $due->account->name }}
                                     @if ($title)<span class="font-normal text-slate-500">({{ $title }})</span>@endif
                                 </div>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="text-slate-700 tabular-nums">{{ $due->created_at_manual ? \Carbon\Carbon::parse($due->created_at_manual)->format('d.m.Y') : $due->created_at->format('d.m.Y') }}</div>
                             <div class="text-xs text-slate-500 mt-1">
-                                {{ $due->source_label }}
+                                {{ $due->sourceLabel(includePlanName: false) }}
                             </div>
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             @if ($due->due_date)
                                 <div class="tabular-nums {{ $isOverdue ? 'text-red-600 font-semibold' : 'text-slate-700' }}">{{ $due->due_date->format('d.m.Y') }}</div>
                             @else
@@ -303,7 +305,7 @@
                             @endif
                             <div class="text-xs text-slate-500 mt-1">{{ $due->due_type_label }}{{ $due->category ? ' · '.$due->category->name : '' }}</div>
                         </td>
-                        <td class="px-5 py-4 text-right">
+                        <td class="px-3 py-3 text-right">
                             @php
                                 $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
                                 $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
@@ -313,7 +315,7 @@
                                 <div class="mt-0.5 text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right tabular-nums">
+                        <td class="px-3 py-3 text-right tabular-nums">
                             @if (($summary['remaining_compensation'] ?? 0) > 0)
                                 <span class="font-semibold text-slate-900">{{ number_format($summary['total'] / 100, 2, ',', '.') }} TL</span>
                             @elseif ($due->remaining_amount == 0)
@@ -324,7 +326,7 @@
                                 <span class="text-slate-700 font-semibold">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             @if ($due->computed_status === 'overdue')
                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
                                     Gecikti
@@ -343,7 +345,7 @@
                                 </span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                        <td class="px-3 py-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                             <div class="flex items-center justify-end gap-2">
                                 @if ($due->computed_status !== 'paid')
                                     <button type="button"
@@ -377,7 +379,7 @@
                     </div>
                     <div class="text-sm font-semibold text-slate-900 mt-1 break-words">
                         @if ($due->unit)
-                            <span class="whitespace-nowrap">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
+                            <span class="whitespace-nowrap">No: {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
                         @endif
                         @if ($due->unit && $due->account)
                             <span class="mx-1 font-normal text-slate-400">·</span>

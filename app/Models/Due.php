@@ -159,6 +159,11 @@ class Due extends Model
 
     public function getSourceLabelAttribute(): string
     {
+        return $this->sourceLabel();
+    }
+
+    public function sourceLabel(bool $includePlanName = true): string
+    {
         if ($this->is_opening) {
             return 'Açılış bakiyesi';
         }
@@ -168,7 +173,7 @@ class Due extends Model
         }
 
         if ($this->batch?->plan) {
-            return 'Aidat Planı: '.$this->batch->plan->name;
+            return $includePlanName ? 'Aidat Planı: '.$this->batch->plan->name : 'Aidat Planı';
         }
 
         if ($this->batch?->assessment_plan_id) {

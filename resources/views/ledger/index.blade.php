@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     {{-- Header Section --}}
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -21,13 +23,13 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-slate-500">
                 <tr>
-                    <th class="px-5 py-3">Tarih</th>
-                    <th class="px-5 py-3">Hesap</th>
-                    <th class="px-5 py-3">Açıklama</th>
-                    <th class="px-5 py-3">Tip</th>
-                    <th class="px-5 py-3 text-right">Tutar</th>
-                    <th class="px-5 py-3">Belge</th>
-                    <th class="px-5 py-3">Referans ID</th>
+                    <th class="px-3 py-2.5">Tarih</th>
+                    <th class="px-3 py-2.5">Hesap</th>
+                    <th class="px-3 py-2.5">Açıklama</th>
+                    <th class="px-3 py-2.5">Tip</th>
+                    <th class="px-3 py-2.5 text-right">Tutar</th>
+                    <th class="px-3 py-2.5">Belge</th>
+                    <th class="px-3 py-2.5">Referans ID</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -54,14 +56,14 @@
                         }
                     @endphp
                     <tr>
-                        <td class="px-5 py-4 text-slate-700">{{ $transaction->transaction_date?->format('d.m.Y') ?? '-' }}</td>
-                        <td class="px-5 py-4 text-slate-700">{{ $isOrphan ? 'Hesapsız' : ($transaction->account?->name ?? '-') }}</td>
-                        <td class="px-5 py-4 text-slate-700">{{ $transaction->description ?: ucfirst($transaction->type) }}</td>
-                        <td class="px-5 py-4 text-slate-700">{{ $transaction->type === 'debit' ? 'Borç' : 'Alacak' }}</td>
-                        <td class="px-5 py-4 text-right font-semibold {{ $transaction->type === 'debit' ? 'text-red-600' : 'text-emerald-600' }}">{{ number_format($transaction->amount, 2, ',', '.') }} TL
+                        <td class="px-3 py-3 text-slate-700">{{ $transaction->transaction_date?->format('d.m.Y') ?? '-' }}</td>
+                        <td class="px-3 py-3 text-slate-700">{{ $isOrphan ? 'Hesapsız' : ($transaction->account?->name ?? '-') }}</td>
+                        <td class="px-3 py-3 text-slate-700">{{ $transaction->description ?: ucfirst($transaction->type) }}</td>
+                        <td class="px-3 py-3 text-slate-700">{{ $transaction->type === 'debit' ? 'Borç' : 'Alacak' }}</td>
+                        <td class="px-3 py-3 text-right font-semibold {{ $transaction->type === 'debit' ? 'text-red-600' : 'text-emerald-600' }}">{{ number_format($transaction->amount, 2, ',', '.') }} TL
                             @include('ledger._allocation')
                         </td>
-                        <td class="px-5 py-4 text-slate-700">
+                        <td class="px-3 py-3 text-slate-700">
                             @if ($transaction->late_compensation_allocation_id)
                                 @include('ledger._late-compensation-link', ['linkLabel' => 'Detay'])
                             @elseif ($relatedUrl)
@@ -74,7 +76,7 @@
                                 <a href="{{ $transaction->account?->type === \App\Models\Account::TYPE_SUPPLIER ? route('payments.supplier-allocations.create', $related) : route('payments.allocations.create', $related) }}" class="mt-2 block text-xs font-semibold text-emerald-700 hover:underline">Tahsis Et</a>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-slate-700 text-xs">
+                        <td class="px-3 py-3 text-slate-700 text-xs">
                             @if ($reference = $transaction->lateCompensationReference())
                                 {{ $reference }}
                             @elseif ($related && $related->reference_number)

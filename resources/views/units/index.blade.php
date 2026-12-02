@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     {{-- Header Section --}}
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -17,47 +19,47 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-slate-500">
                 <tr>
-                    <th class="px-5 py-3">Daire No</th>
-                    <th class="px-5 py-3">Kat/Blok</th>
-                    <th class="px-5 py-3 text-right">m²</th>
-                    <th class="px-5 py-3 text-right">Gider Dağıtım Katsayısı</th>
-                    <th class="px-5 py-3">Kat Maliki</th>
-                    <th class="px-5 py-3">Kiracı</th>
-                    <th class="px-5 py-3"></th>
+                    <th class="px-3 py-2.5">Daire No</th>
+                    <th class="px-3 py-2.5">Kat/Blok</th>
+                    <th class="px-3 py-2.5 text-right">m²</th>
+                    <th class="px-3 py-2.5 text-right">Gider Dağıtım Katsayısı</th>
+                    <th class="px-3 py-2.5">Kat Maliki</th>
+                    <th class="px-3 py-2.5">Kiracı</th>
+                    <th class="px-3 py-2.5"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse ($units as $unit)
                     <tr>
-                        <td class="px-5 py-4 font-medium text-slate-950">{{ str_pad($unit->unit_no, 2, '0', STR_PAD_LEFT) }}</td>
-                        <td class="px-5 py-4 text-slate-700">
+                        <td class="px-3 py-3 font-medium text-slate-950">{{ str_pad($unit->unit_no, 2, '0', STR_PAD_LEFT) }}</td>
+                        <td class="px-3 py-3 text-slate-700">
                             @if($unit->floor || $unit->block)
                                 {{ $unit->floor }}{{ $unit->floor && $unit->block ? ' / ' : '' }}{{ $unit->block }}
                             @else
                                 -
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right text-slate-700">
+                        <td class="px-3 py-3 text-right text-slate-700">
                             {{ $unit->square_meters ? number_format($unit->square_meters, 2, ',', '.') : '-' }}
                         </td>
-                        <td class="px-5 py-4 text-right text-slate-700">
+                        <td class="px-3 py-3 text-right text-slate-700">
                             {{ $unit->share_coefficient ? number_format($unit->share_coefficient, 4, ',', '.') : '-' }}
                         </td>
-                        <td class="px-5 py-4 text-slate-700">
+                        <td class="px-3 py-3 text-slate-700">
                             @if($unit->ownerAccount)
                                 <a href="{{ route('accounts.show', $unit->ownerAccount) }}" class="text-emerald-600 hover:underline">{{ $unit->ownerAccount->name }}</a>
                             @else
                                 <span class="text-slate-400">-</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-slate-700">
+                        <td class="px-3 py-3 text-slate-700">
                             @if($unit->currentTenantAccount)
                                 <a href="{{ route('accounts.show', $unit->currentTenantAccount) }}" class="text-emerald-600 hover:underline">{{ $unit->currentTenantAccount->name }}</a>
                             @else
                                 <span class="text-slate-400">-</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right">
+                        <td class="px-3 py-3 text-right">
                             <div class="flex justify-end gap-3">
                                 <a href="{{ route('units.show', $unit) }}" class="font-semibold text-slate-700 hover:text-slate-950">Detay</a>
                                 <a href="{{ route('units.edit', $unit) }}" class="font-semibold text-slate-700 hover:text-slate-950">Düzenle</a>

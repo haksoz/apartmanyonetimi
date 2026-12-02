@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
 @if (($compensationIncome ?? 0) > 0)
     <p class="mb-3 text-sm">Tahsil edilen Gecikme Tazminatı {{ number_format($compensationIncome, 2, ',', '.') }} TL</p>

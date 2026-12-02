@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @php
         $periodLabel = $filters['filterPeriod'] ? \Carbon\Carbon::parse($filters['filterPeriod'].'-01')->locale('tr')->translatedFormat('F Y') : 'Tüm Dönemler';
@@ -190,19 +192,19 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left">
                 <tr>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <a href="{{ route('expenses.index', ['sort_by' => 'expense_date', 'sort_direction' => $sortBy === 'expense_date' && $sortDirection === 'asc' ? 'desc' : 'asc']) }}" class="flex items-center gap-1 hover:text-slate-700">Tarih @if ($sortBy === 'expense_date')<span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ route('expenses.index', ['sort_by' => 'amount', 'sort_direction' => $sortBy === 'amount' && $sortDirection === 'asc' ? 'desc' : 'asc']) }}" class="flex items-center justify-end gap-1 hover:text-slate-700">Tutar @if ($sortBy === 'amount')<span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Kalan</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Kalan</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <a href="{{ route('expenses.index', ['sort_by' => 'is_paid', 'sort_direction' => $sortBy === 'is_paid' && $sortDirection === 'asc' ? 'desc' : 'asc']) }}" class="flex items-center gap-1 hover:text-slate-700">Durum @if ($sortBy === 'is_paid')<span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlemler</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlemler</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -216,7 +218,7 @@
                         $remaining = $expense->remaining_amount ?? $expense->amount;
                     @endphp
                     <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="window.location.href='{{ route('expenses.show', $expense) }}'">
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="text-slate-900 font-medium">
                                 {{ $expense->description ?? '-' }}
                                 @if ($expense->is_imported)
@@ -227,11 +229,11 @@
                                 <div class="text-xs text-slate-500 mt-1">{{ $expense->account->name }}</div>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="text-slate-700 tabular-nums">{{ $expense->expense_date?->format('d.m.Y') ?? '-' }}</div>
                             <div class="mt-1 text-xs text-slate-500">{{ $periodText ?? '-' }}</div>
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             @if ($expense->due_date)
                                 <div class="tabular-nums {{ $isOverdue ? 'text-red-600 font-semibold' : 'text-slate-700' }}">{{ $expense->due_date->format('d.m.Y') }}</div>
                             @else
@@ -239,8 +241,8 @@
                             @endif
                             <div class="mt-1 text-xs text-slate-500">{{ $expense->categoryRelation?->name ?? $expense->category ?? '—' }}</div>
                         </td>
-                        <td class="px-5 py-4 text-right font-semibold text-slate-900 tabular-nums">{{ number_format($expense->amount, 2, ',', '.') }} TL</td>
-                        <td class="px-5 py-4 text-right tabular-nums">
+                        <td class="px-3 py-3 text-right font-semibold text-slate-900 tabular-nums">{{ number_format($expense->amount, 2, ',', '.') }} TL</td>
+                        <td class="px-3 py-3 text-right tabular-nums">
                             @if ($expense->is_paid || $remaining == 0)
                                 <span class="text-emerald-600 font-semibold">—</span>
                             @elseif ($remaining != $expense->amount)
@@ -249,7 +251,7 @@
                                 <span class="text-slate-700 font-semibold">{{ number_format($remaining, 2, ',', '.') }} TL</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             @if ($isOverdue)
                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">Gecikti</span>
                             @elseif ($expense->is_paid)
@@ -260,7 +262,7 @@
                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Bekliyor</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                        <td class="px-3 py-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                             <div class="flex items-center justify-end gap-2">
                                 @unless ($expense->is_paid)
                                     <button type="button"

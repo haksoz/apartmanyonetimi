@@ -1,4 +1,6 @@
 @extends('layouts.app')
+
+@section('content_width', 'max-w-none')
 @section('content')
 @include('meters._nav')
 <form method="GET" class="mb-6 flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4">

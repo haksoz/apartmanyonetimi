@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     {{-- Header Section --}}
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -200,23 +202,23 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left">
                 <tr>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-center">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-center">
                         <a href="{{ $sortLink('unit_no') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Daire {!! $sortIcon('unit_no') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <a href="{{ $sortLink('name') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Adı Soyadı / Ünvan {!! $sortIcon('name') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <a href="{{ $sortLink('type') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Tip {!! $sortIcon('type') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ $sortLink('debit_total') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Borç {!! $sortIcon('debit_total') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ $sortLink('credit_total') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Alacak {!! $sortIcon('credit_total') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ $sortLink('balance') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Bakiye {!! $sortIcon('balance') !!}</a>
                     </th>
                 </tr>
@@ -229,18 +231,18 @@
                         $balance = round($credit - $debit, 2);
                     @endphp
                     <tr class="hover:bg-slate-50 transition-colors cursor-pointer {{ ! $account->is_active ? 'bg-slate-50/50 text-slate-400' : '' }}" onclick="window.location.href='{{ route('accounts.show', $account) }}'">
-                        <td class="px-5 py-4 text-center tabular-nums">
+                        <td class="px-3 py-3 text-center tabular-nums">
                             @if ($account->unit)
                                 <span class="text-xs font-semibold text-slate-700">No: {{ str_pad($account->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
                             @else
                                 <span class="text-slate-300">—</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="font-semibold {{ $account->is_active ? 'text-slate-900' : 'text-slate-500' }}">{{ $account->name }}</div>
                         </td>
-                        <td class="px-5 py-4 text-xs text-slate-600">{{ $account->type_label }}</td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3 text-xs text-slate-600">{{ $account->type_label }}</td>
+                        <td class="px-3 py-3">
                             @if ($account->is_active)
                                 <span class="inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">
                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Aktif
@@ -251,13 +253,13 @@
                                 </span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right font-medium text-red-600 tabular-nums">
+                        <td class="px-3 py-3 text-right font-medium text-red-600 tabular-nums">
                             {{ number_format($debit, 2, ',', '.') }} TL
                         </td>
-                        <td class="px-5 py-4 text-right font-medium text-emerald-600 tabular-nums">
+                        <td class="px-3 py-3 text-right font-medium text-emerald-600 tabular-nums">
                             {{ number_format($credit, 2, ',', '.') }} TL
                         </td>
-                        <td class="px-5 py-4 text-right font-semibold tabular-nums {{ $balance < 0 ? 'text-red-600' : 'text-emerald-600' }}">
+                        <td class="px-3 py-3 text-right font-semibold tabular-nums {{ $balance < 0 ? 'text-red-600' : 'text-emerald-600' }}">
                             <div class="flex items-center justify-end gap-2">
                                 <span>{{ number_format(abs($balance), 2, ',', '.') }} TL</span>
                                 @if ($balance < 0)

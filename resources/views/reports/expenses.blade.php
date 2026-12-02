@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @php
         $modeQuery = ['month' => $month, 'month_end' => $monthEnd, 'expense_relation' => $expenseRelation];

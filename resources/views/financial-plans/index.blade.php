@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
@@ -69,23 +71,23 @@
             <table class="hidden min-w-full text-sm md:table">
                 <thead class="bg-slate-50 text-left">
                     <tr>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Tür</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Ad</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Dönem</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturma Yöntemi</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Tutar</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Tür</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Ad</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Dönem</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturma Yöntemi</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Tutar</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @foreach ($plans as $row)
                         <tr class="hover:bg-slate-50">
-                            <td class="px-5 py-3 text-slate-600">{{ $row['type_label'] }}</td>
-                            <td class="px-5 py-3 font-medium text-slate-900">
+                            <td class="px-3 py-3 text-slate-600">{{ $row['type_label'] }}</td>
+                            <td class="px-3 py-3 font-medium text-slate-900">
                                 <a href="{{ $row['url'] }}" class="underline hover:text-slate-700">{{ $row['name'] }}</a>
                             </td>
-                            <td class="px-5 py-3 text-slate-600">{{ $row['period_label'] }}</td>
-                            <td class="px-5 py-3">
+                            <td class="px-3 py-3 text-slate-600">{{ $row['period_label'] }}</td>
+                            <td class="px-3 py-3">
                                 @if ($row['is_expired'] ?? false)
                                     <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">Süresi Doldu</span>
                                 @elseif ($row['is_active'])
@@ -94,7 +96,7 @@
                                     <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Pasif</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3">
+                            <td class="px-3 py-3">
                                 @if ($row['generation_mode'] === 'on_schedule')
                                     <span class="inline-flex items-center gap-2 whitespace-nowrap text-sm text-slate-600" title="Aktif planlarda kayıtlar zamanı geldiğinde otomatik oluşturulur.">
                                         <svg class="h-5 w-5 shrink-0 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -112,7 +114,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3 text-right tabular-nums text-slate-900">
+                            <td class="px-3 py-3 text-right tabular-nums text-slate-900">
                                 {{ number_format((float) $row['amount'], 2, ',', '.') }} ₺
                             </td>
                         </tr>

@@ -1,4 +1,6 @@
 @extends('layouts.app')
+
+@section('content_width', 'max-w-none')
 @section('content')
 @include('meters._nav')
 <p class="mb-4 text-sm text-slate-500">{{ $apartment->name }} · Tüketim türünü ve kullanım dönemini seçip dairelerin okumalarını girin.</p>

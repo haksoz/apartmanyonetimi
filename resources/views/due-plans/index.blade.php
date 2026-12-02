@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @php $editing = ! $plan->exists || request()->boolean('edit') || $errors->any(); @endphp
     <div class="mb-6 flex min-w-0 flex-row items-start justify-between gap-3 sm:items-center">

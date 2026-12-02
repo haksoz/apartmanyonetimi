@@ -1,4 +1,6 @@
 @extends('layouts.app')
+
+@section('content_width', 'max-w-none')
 @section('content')
 @include('meters._nav')
 <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
