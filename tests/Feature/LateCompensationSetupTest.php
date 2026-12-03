@@ -23,13 +23,13 @@ class LateCompensationSetupTest extends TestCase
     {
         [$apartment] = $this->setupApartment();
         config(['late-compensation.preview' => false]);
-        $this->get(route('apartments.index'))->assertOk()->assertDontSee('Aylık oran (%)');
+        $this->get(route('apartments.late-compensation'))->assertForbidden();
         $this->savePolicy($apartment, ['is_active' => 1])->assertForbidden();
 
         config(['late-compensation.preview' => true]);
         $this->app->instance('env', 'production');
         $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
-        $this->get(route('apartments.index'))->assertOk()->assertDontSee('Aylık oran (%)');
+        $this->get(route('apartments.late-compensation'))->assertForbidden();
         $this->savePolicy($apartment, ['is_active' => 1])->assertForbidden();
         $this->assertDatabaseCount('late_compensation_policies', 0);
     }
@@ -40,7 +40,10 @@ class LateCompensationSetupTest extends TestCase
         $this->post(route('dues.store'), $this->individualPayload($account))->assertSessionHasNoErrors();
         $due = Due::sole();
         $this->get(route('subscriber.apartments.edit', $apartment))->assertOk()->assertDontSee('Aylık oran (%)');
-        $this->get(route('apartments.index'))->assertOk()->assertSee('Bugünkü durum pasif');
+        $this->get(route('apartments.index'))->assertOk()
+            ->assertSee(route('apartments.late-compensation'), false)
+            ->assertDontSee('Aylık oran (%)');
+        $this->get(route('apartments.late-compensation'))->assertOk()->assertSee('Bugünkü durum pasif');
         $this->savePolicy($apartment, ['is_active' => 1, 'monthly_rate' => '2.125', 'starts_on' => '2026-04-14'])
             ->assertSessionHasErrors('late_compensation.starts_on');
         $this->savePolicy($apartment, ['is_active' => 1, 'monthly_rate' => '2.125', 'starts_on' => '2026-04-15'])
@@ -59,9 +62,9 @@ class LateCompensationSetupTest extends TestCase
         $this->assertFalse($due->fresh()->late_compensation_applies);
         $this->assertSame('100.00', $due->fresh()->remaining_amount);
         $this->travelTo(Carbon::parse('2026-04-22 12:00:00'));
-        $this->get(route('apartments.index'))->assertOk()->assertSee('Bugünkü durum pasif');
+        $this->get(route('apartments.late-compensation'))->assertOk()->assertSee('Bugünkü durum pasif');
         $this->travelTo(Carbon::parse('2026-04-25 12:00:00'));
-        $this->get(route('apartments.index'))->assertOk()->assertSee('Bugünkü durum aktif');
+        $this->get(route('apartments.late-compensation'))->assertOk()->assertSee('Bugünkü durum aktif');
 
         $other = Apartment::factory()->create();
         $this->savePolicy($other, ['is_active' => 1, 'monthly_rate' => '3', 'starts_on' => '2026-04-25'])->assertNotFound();
@@ -75,13 +78,13 @@ class LateCompensationSetupTest extends TestCase
         $this->savePolicy($apartment, ['is_active' => 1, 'monthly_rate' => '2.125', 'starts_on' => '2026-04-15'])
             ->assertSessionHasNoErrors();
         $this->savePolicy($apartment, ['is_active' => 0, 'monthly_rate' => '4'])
-            ->assertRedirect(route('apartments.index'))->assertSessionHasNoErrors();
+            ->assertRedirect(route('apartments.late-compensation'))->assertSessionHasNoErrors();
 
         $policy = $apartment->lateCompensationPolicies()->sole();
         $this->assertFalse($policy->is_active);
         $this->assertSame('2.125000', $policy->monthly_rate);
         $this->assertSame('2026-04-15', $policy->effective_from->toDateString());
-        $this->get(route('apartments.index'))->assertOk()->assertSee('Bugünkü durum pasif');
+        $this->get(route('apartments.late-compensation'))->assertOk()->assertSee('Bugünkü durum pasif');
         $this->assertDatabaseCount('late_compensation_policy_switches', 2);
         $this->savePolicy($apartment, ['is_active' => 1, 'monthly_rate' => '2.125'])
             ->assertSessionHasNoErrors();
@@ -92,7 +95,7 @@ class LateCompensationSetupTest extends TestCase
     public function test_active_card_offers_separate_rate_and_deactivation_actions(): void
     {
         [$apartment] = $this->setupApartment();
-        $page = route('apartments.index');
+        $page = route('apartments.late-compensation');
         $update = route('apartments.late-compensation.update', $apartment);
         $this->put($update, [
             'late_compensation_action' => 'activate',

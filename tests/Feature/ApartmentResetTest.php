@@ -5,11 +5,15 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\Apartment;
 use App\Models\ApartmentDataOperation;
+use App\Models\ConsumptionPeriod;
+use App\Models\ConsumptionSetting;
 use App\Models\Due;
+use App\Models\DueBatch;
 use App\Models\QuoteRequest;
 use App\Models\Subscription;
 use App\Models\SubscriptionItem;
 use App\Models\Unit;
+use App\Models\UnitConsumption;
 use App\Models\User;
 use App\Models\UserSubscription;
 use App\Support\ApartmentReset\ApartmentResetArchive;
@@ -29,10 +33,15 @@ class ApartmentResetTest extends TestCase
         $order = $this->paidPeriod($owner, $apartment, 10, 14, now()->addYear());
         $account = $this->account($apartment);
         $due = $this->due($apartment, $account);
+        $this->recordConsumption($apartment, $account->unit_id);
+        [$freeOwner, $freeApartment] = $this->ownerApartment(8);
+        $freeAccount = $this->account($freeApartment);
+        $freeDue = $this->due($freeApartment, $freeAccount);
+        $this->recordConsumption($freeApartment, $freeAccount->unit_id);
 
         $this->actingAs($owner)
             ->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
-            ->get(route('apartments.index'))
+            ->get(route('apartments.data-and-setup'))
             ->assertOk()
             ->assertSee('İşlem verisini sil')
             ->assertSee('Verileri sil ve kurulumu yenile')
@@ -41,7 +50,7 @@ class ApartmentResetTest extends TestCase
             ->assertDontSee('Apartmanı Sil ve Yenile')
             ->assertDontSee('30 gün');
 
-        $this->postWipe($owner, $apartment)->assertRedirect();
+        $this->postWipe($owner, $apartment)->assertRedirect(route('apartments.data-and-setup'));
 
         $this->assertDatabaseHas('apartment_data_operations', [
             'apartment_id' => $apartment->id,
@@ -52,12 +61,14 @@ class ApartmentResetTest extends TestCase
         $this->assertSame(10, $apartment->fresh()->unit_count);
         $this->assertNotNull(Account::query()->find($account->id));
         $this->assertSoftDeleted($due);
+        foreach (['unit_consumptions', 'consumption_periods', 'due_batches'] as $table) {
+            $this->assertDatabaseMissing($table, ['apartment_id' => $apartment->id]);
+            $this->assertDatabaseHas($table, ['apartment_id' => $freeApartment->id]);
+        }
+        $this->assertDatabaseHas('consumption_settings', ['apartment_id' => $apartment->id, 'consumption_type' => 'heating']);
         $this->assertSame($order->price, $order->fresh()->price);
         $this->assertTrue(SubscriptionItem::query()->where('apartment_id', $apartment->id)->covering()->exists());
 
-        [$freeOwner, $freeApartment] = $this->ownerApartment(8);
-        $freeAccount = $this->account($freeApartment);
-        $freeDue = $this->due($freeApartment, $freeAccount);
         $this->postWipe($freeOwner, $freeApartment)->assertRedirect();
         $this->assertSame(8, $freeApartment->fresh()->unit_count);
         $this->assertNotNull(Account::query()->find($freeAccount->id));
@@ -69,6 +80,8 @@ class ApartmentResetTest extends TestCase
         $this->acceptArchive();
         [$owner, $apartment] = $this->ownerApartment(10);
         $orderCount = UserSubscription::query()->count();
+        $account = $this->account($apartment);
+        $this->recordConsumption($apartment, $account->unit_id);
 
         $this->postRenew($owner, $apartment, 40, false, false)->assertSessionHasErrors('skip_archive_check');
         $this->assertSame(10, $apartment->fresh()->unit_count);
@@ -79,6 +92,10 @@ class ApartmentResetTest extends TestCase
         $this->assertSame(1, Apartment::query()->count());
         $this->assertNull($apartment->fresh()->setup_completed_at);
         $this->assertSame($orderCount, UserSubscription::query()->count());
+        $this->assertDatabaseMissing('units', ['id' => $account->unit_id]);
+        foreach (['unit_consumptions', 'consumption_periods', 'due_batches', 'consumption_settings'] as $table) {
+            $this->assertDatabaseMissing($table, ['apartment_id' => $apartment->id]);
+        }
 
         $this->postRenew($owner, $apartment, 120)
             ->assertRedirect()
@@ -296,6 +313,41 @@ class ApartmentResetTest extends TestCase
         ]);
 
         return $order;
+    }
+
+    private function recordConsumption(Apartment $apartment, int $unitId): void
+    {
+        foreach (['cold_water' => 'index', 'heating' => 'direct'] as $type => $method) {
+            $setting = ConsumptionSetting::create([
+                'apartment_id' => $apartment->id,
+                'consumption_type' => $type,
+                'method' => $method,
+                'measurement_unit' => ConsumptionSetting::UNITS[$type],
+            ]);
+            $period = ConsumptionPeriod::create([
+                ...$setting->only('apartment_id', 'consumption_type', 'method', 'measurement_unit'),
+                'start_date' => '2026-01-01',
+                'end_date' => '2026-02-01',
+            ]);
+            UnitConsumption::create([
+                ...$setting->only('apartment_id', 'consumption_type', 'method', 'measurement_unit'),
+                'consumption_period_id' => $period->id,
+                'unit_id' => $unitId,
+                'value' => 25,
+                'previous_value' => $method === 'index' ? 5 : null,
+                'consumption' => $method === 'index' ? 20 : 25,
+            ]);
+            DueBatch::create([
+                'apartment_id' => $apartment->id,
+                'consumption_period_id' => $period->id,
+                'due_type' => 'aidat',
+                'source_type' => 'manual',
+                'distribution_type' => 'consumption',
+                'source_amount' => 100,
+                'assessment_date' => '2026-02-01',
+                'description' => 'Tüketim tahakkuku',
+            ]);
+        }
     }
 
     private function account(Apartment $apartment): Account

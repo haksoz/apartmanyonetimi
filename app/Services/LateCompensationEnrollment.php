@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\AccountTransaction;
 use App\Models\Apartment;
+use App\Models\CashTransaction;
 use App\Models\Due;
+use App\Models\Expense;
 use App\Models\Payment;
 use App\Support\DueProductionSource;
 use App\Support\LateCompensationScope;
@@ -45,7 +48,7 @@ class LateCompensationEnrollment
             ? LateCompensationCalculator::day($lastPayment)->addDay()->toDateString()
             : min($today, $rows->pluck('first_relevant_date')->filter()->min() ?? $today);
         if ($firstVerifiedFloor === null) {
-            $earliest = max($today, $earliest);
+            $earliest = $lastPayment === null ? null : max($today, $earliest);
         }
         return [
             'earliest' => $this->initialPolicyFloor($apartment, $earliest),
@@ -55,10 +58,24 @@ class LateCompensationEnrollment
 
     public function initialPolicyFloor(Apartment $apartment, ?string $earliest = null): string
     {
-        $earliest ??= now('Europe/Istanbul')->toDateString();
+        $openingDate = $apartment->account_opening_date?->toDateString();
         $latestPassiveDate = $apartment->lateCompensationPolicies()->latest('effective_from')->first()?->effective_from->toDateString();
+        if ($earliest === null) {
+            $earliest = $latestPassiveDate === null && $this->hasNoFinancialActivity($apartment)
+                ? ($openingDate ?? $apartment->created_at->toDateString())
+                : now('Europe/Istanbul')->toDateString();
+        }
 
-        return max($earliest, $apartment->account_opening_date?->toDateString() ?? $earliest, $latestPassiveDate ?? $earliest);
+        return max($earliest, $openingDate ?? $earliest, $latestPassiveDate ?? $earliest);
+    }
+
+    private function hasNoFinancialActivity(Apartment $apartment): bool
+    {
+        return ! Payment::where('apartment_id', $apartment->id)->exists()
+            && ! Due::where('apartment_id', $apartment->id)->exists()
+            && ! AccountTransaction::where('apartment_id', $apartment->id)->exists()
+            && ! CashTransaction::where('apartment_id', $apartment->id)->exists()
+            && ! Expense::where('apartment_id', $apartment->id)->exists();
     }
 
     public function preview(Apartment $apartment, array $input, ?array $initial = null): array

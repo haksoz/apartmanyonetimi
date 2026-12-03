@@ -11,6 +11,7 @@
         : max($today, $apartment->late_compensation_starts_on?->toDateString() ?? $today);
     $openMinimum = $lateCompensationInitialBoundary ?? $normalMinimum;
     $dateMinimum = $includeOpen ? $openMinimum : $normalMinimum;
+    $initialDefault = max($today, $dateMinimum);
     $isActive = (bool) $currentPolicy?->is_active;
     $nextPolicy = $lateCompensationPolicies->last(fn ($policy) => $policy->effective_from->toDateString() > $today);
     $action = old('late_compensation_action') ?: ($includeOpen ? ($isActive ? 'enroll' : 'activate') : null);
@@ -19,7 +20,7 @@
     }
 @endphp
 <section class="space-y-3 rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-    <h2 class="font-semibold text-slate-900">Gecikme Tazminatı</h2>
+    <h2 class="text-xl font-semibold text-slate-900">Gecikme Tazminatı</h2>
     <p class="text-sm text-slate-600">Bugünkü durum {{ $currentPolicy?->is_active ? 'aktif' : 'pasif' }}.</p>
     <dl class="grid gap-3 text-sm sm:grid-cols-2">
         <div><dt class="text-slate-500">Geçerli aylık oran</dt><dd class="font-semibold">{{ $isActive ? '%'.str_replace('.', ',', rtrim(rtrim($currentPolicy->monthly_rate, '0'), '.')) : '—' }}</dd></div>
@@ -51,7 +52,7 @@
         <label class="block text-sm">
             <span id="late-compensation-date-label">{{ $initial ? 'Uygulama başlangıç tarihi' : 'Geçerlilik tarihi' }}</span>
             <input id="late-compensation-date" type="date" name="late_compensation[{{ $dateField }}]" min="{{ $dateMinimum }}"
-                value="{{ old('late_compensation.'.$dateField, $initial ? $dateMinimum : null) }}"
+                value="{{ old('late_compensation.'.$dateField, $initial ? $initialDefault : null) }}"
                 class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2">
             <span id="late-compensation-deactivate-hint" class="mt-1 block text-xs text-slate-500" hidden>Tarihi boş bırakırsanız uygulama bugün durur. Birikmiş tazminatlar korunur.</span>
             @error('late_compensation.'.$dateField)<span class="text-red-600">{{ $message }}</span>@enderror
@@ -64,7 +65,7 @@
             Mevcut açık borçlara da uygula
         </label>
         @if ($initial)
-            <p class="leading-relaxed text-slate-600">Mevcut tahsilat ve mahsup kayıtlarının korunması amacıyla seçilebilecek en erken başlangıç tarihi <strong class="text-slate-950">{{ \Carbon\CarbonImmutable::parse($lateCompensationInitialBoundary ?? $today)->format('d.m.Y') }}</strong>’dir. Her borç için hesaplama en erken vadenin ertesi günü başlar.</p>
+            <p class="leading-relaxed text-slate-600">Açık borçlar da kapsama alındığında en erken başlangıç tarihi <strong class="text-slate-950">{{ \Carbon\CarbonImmutable::parse($openMinimum)->format('d.m.Y') }}</strong>’dir. Her borç için hesaplama en erken vadenin ertesi günü başlar.</p>
         @endif
         <p class="text-slate-600">Başlangıç tarihinden önce vadesi dolan borçlar kapsam dışında kalır.</p>
         <button id="late-compensation-preview-button" type="submit" name="preview_late_compensation" value="1" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50">
@@ -151,12 +152,13 @@
         const first = @json($initial);
         const normalMinimum = @json($normalMinimum);
         const openMinimum = @json($openMinimum);
+        const today = @json($today);
         const sync = () => {
             includeOpen.disabled = options.hidden;
             previewButton.disabled = options.hidden || !includeOpen.checked;
             date.min = !options.hidden && includeOpen.checked ? openMinimum : normalMinimum;
             if (first && action.value === 'activate' && (!date.value || date.value < date.min)) {
-                date.value = date.min;
+                date.value = date.min > today ? date.min : today;
             }
             resetConfirmation();
         };
@@ -179,7 +181,8 @@
             date.required = mode === 'rate' || (first && mode === 'activate');
             if (!restore) {
                 rate.value = @json($formPolicy?->monthly_rate);
-                date.value = mode === 'enroll' || (first && mode === 'activate') ? normalMinimum : '';
+                date.value = first && mode === 'activate' ? (normalMinimum > today ? normalMinimum : today)
+                    : (mode === 'enroll' ? normalMinimum : '');
                 includeOpen.checked = false;
             }
             if (mode === 'enroll') includeOpen.checked = true;

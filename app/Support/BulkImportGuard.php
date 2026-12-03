@@ -31,7 +31,7 @@ class BulkImportGuard
 
         return $reason === null
             ? null
-            : redirect()->route('apartments.index')->with('error', $reason);
+            : redirect()->route('apartments.data-and-setup')->with('error', $reason);
     }
 
     public function deleteReason(Apartment $apartment): ?string
@@ -57,7 +57,7 @@ class BulkImportGuard
 
         return $reason === null
             ? null
-            : redirect()->route('apartments.index')->with('error', $reason);
+            : redirect()->route('apartments.data-and-setup')->with('error', $reason);
     }
 
     private function hasImported(int $apartmentId): bool

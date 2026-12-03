@@ -197,6 +197,9 @@ Route::middleware(['auth', 'apartment'])->group(function () {
     Route::middleware('owner')->group(function () {
         Route::post('plan-reminders/dismiss', [\App\Http\Controllers\PlanReminderController::class, 'dismiss'])->name('plan-reminders.dismiss');
 
+        Route::get('apartments/late-compensation', [ApartmentController::class, 'lateCompensation'])->name('apartments.late-compensation');
+        Route::get('apartments/data-and-setup', [ApartmentController::class, 'dataAndSetup'])->name('apartments.data-and-setup');
+        Route::redirect('apartments/data-import', '/apartments/data-and-setup')->name('apartments.data-import');
         Route::resource('apartments', ApartmentController::class)->except(['create', 'store']);
         Route::put('apartments/{apartment}/late-compensation', [ApartmentController::class, 'updateLateCompensation'])->name('apartments.late-compensation.update');
         Route::post('apartments/{apartment}/late-compensation/enrollments/{enrollment}/cancel', [ApartmentController::class, 'cancelLateCompensationEnrollment'])->whereNumber('enrollment')->name('apartments.late-compensation.enrollments.cancel');

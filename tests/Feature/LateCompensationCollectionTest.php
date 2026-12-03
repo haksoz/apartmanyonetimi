@@ -626,7 +626,7 @@ class LateCompensationCollectionTest extends TestCase
         $restricted = collect($enrollment->preview($apartment, $input['late_compensation'])['rows'])->keyBy('id');
         $this->assertSame('Merkezi uygulama kapsamı dışında.', $restricted[$eligible->id]['reason']);
         config(['late-compensation.excluded_due_types' => ['individual' => ['malik_payi']]]);
-        $settings = route('apartments.index');
+        $settings = route('apartments.late-compensation');
         $update = route('apartments.late-compensation.update', $apartment);
         $this->from($settings)->put($update, $input)->assertSessionHasErrors('late_compensation.include_open');
         $this->from($settings)->put($update, $input + ['preview_late_compensation' => 1])->assertRedirect($settings);
@@ -657,6 +657,36 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertDatabaseHas('late_compensation_enrollments', ['id' => $enrollmentId, 'cancelled_at' => null]);
     }
 
+    public function test_empty_apartment_defaults_to_today_but_accepts_its_opening_date(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $apartment->lateCompensationPolicies()->delete();
+        $apartment->update(['late_compensation_starts_on' => null, 'account_opening_date' => '2026-09-20']);
+        $settings = route('apartments.late-compensation');
+        $update = route('apartments.late-compensation.update', $apartment);
+        $input = ['late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'starts_on' => '2026-09-20']];
+
+        $this->get($settings)->assertOk()
+            ->assertSee('name="late_compensation[starts_on]" min="2026-09-20"', false)
+            ->assertSee('value="2026-11-20"', false);
+        $tooEarly = $input;
+        $tooEarly['late_compensation']['starts_on'] = '2026-09-19';
+        $this->from($settings)->put($update, $tooEarly)->assertSessionHasErrors('late_compensation.starts_on');
+
+        app(\App\Services\DueCollection::class)->record($apartment->id, $account->id, 1000,
+            ['cash_box_id' => $cash->id, 'payment_date' => '2026-11-12'], 'Dağıtılmamış tahsilat');
+        $this->from($settings)->put($update, $input)->assertSessionHasErrors('late_compensation.starts_on');
+        $this->assertDatabaseCount('payments', 1);
+
+        \Illuminate\Support\Facades\DB::transaction(fn () => app(\App\Support\ApartmentReset\ApartmentOperationalData::class)->wipe($apartment));
+        $this->assertSame('2026-09-20', app(LateCompensationEnrollment::class)->initialBoundary($apartment)['earliest']);
+        $this->from($settings)->put($update, $input)->assertSessionHasNoErrors();
+        $this->assertSame('2026-09-20', $apartment->fresh()->late_compensation_starts_on->toDateString());
+        $policy = $apartment->lateCompensationPolicies()->sole();
+        $this->assertSame('2026-09-20', $policy->effective_from->toDateString());
+        $this->assertTrue($policy->is_active);
+    }
+
     public function test_initial_backdated_enrollment_protects_closed_partial_and_unallocated_payment_records(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
@@ -669,7 +699,7 @@ class LateCompensationCollectionTest extends TestCase
         $closed = $this->debt($apartment, $account, false);
         $this->post(route('dues.payment.store', $open), $this->input($cash, '100', '2026-11-12'))->assertSessionHasNoErrors();
         $this->post(route('dues.payment.store', $closed), $this->input($cash, '500', '2026-11-14'))->assertSessionHasNoErrors();
-        $settings = route('apartments.index');
+        $settings = route('apartments.late-compensation');
         $url = route('apartments.late-compensation.update', $apartment);
         $input = ['late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'starts_on' => '2026-11-15', 'include_open' => 1]];
         $this->get($settings)->assertOk()->assertSee('15.11.2026');
@@ -740,7 +770,7 @@ class LateCompensationCollectionTest extends TestCase
         $older = $this->debt($apartment, $account, false, '2026-11-12');
         $older->update(['created_at_manual' => '2026-11-01']);
         $url = route('apartments.late-compensation.update', $apartment);
-        $settings = route('apartments.index');
+        $settings = route('apartments.late-compensation');
 
         $policy = ['is_active' => 1, 'monthly_rate' => 15, 'starts_on' => '2026-11-12'];
         $this->from($settings)->put($url, ['late_compensation' => $policy])->assertSessionHasErrors('late_compensation.starts_on');
@@ -786,7 +816,7 @@ class LateCompensationCollectionTest extends TestCase
         $apartment->lateCompensationPolicies()->create(['effective_from' => '2026-11-15', 'is_active' => false, 'monthly_rate' => 15]);
         $existing = $this->debt($apartment, $account);
         $candidate = $this->debt($apartment, $account, false, '2026-11-20');
-        $settings = route('apartments.index');
+        $settings = route('apartments.late-compensation');
         $url = route('apartments.late-compensation.update', $apartment);
         $input = ['late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'effective_from' => '2026-11-20', 'include_open' => 1]];
         $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect($settings);
@@ -815,7 +845,7 @@ class LateCompensationCollectionTest extends TestCase
             'late_compensation_action' => 'enroll',
             'late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'effective_from' => '2026-11-25'],
         ];
-        $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect(route('apartments.index'));
+        $this->put($url, $input + ['preview_late_compensation' => 1])->assertRedirect(route('apartments.late-compensation'));
         $this->put($url, $input + ['late_compensation_preview_confirmation' => session('late_compensation_enrollment.token')])
             ->assertSessionHasNoErrors();
         $this->assertSame('2026-11-25', $due->fresh()->late_compensation_starts_on->toDateString());

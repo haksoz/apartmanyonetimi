@@ -50,42 +50,72 @@ class ApartmentController extends Controller
                 ->sortByDesc(fn (SubscriptionItem $item) => $item->subscription?->started_at?->timestamp ?? $item->id);
         }
 
-        $hasImported = AccountTransaction::where('apartment_id', $currentApartment->id)
-            ->where('is_imported', true)
-            ->exists();
-
-        $lateCompensationPolicies = $this->canManageLateCompensation($currentApartment)
-            ? $currentApartment->lateCompensationPolicies()->latest('effective_from')->get()
-            : null;
-
-        $pending = session('late_compensation_enrollment');
-        $lateCompensationPreview = $lateCompensationPolicies !== null && ($pending['apartment'] ?? null) === $currentApartment->id
-            && ($pending['user'] ?? null) === auth()->id() ? $pending['preview'] : null;
-        $lateCompensationEnrollments = $lateCompensationPolicies === null ? collect() : DB::table('late_compensation_enrollments')
-            ->where('apartment_id', $currentApartment->id)->latest('id')->get();
-        $enrollment = app(LateCompensationEnrollment::class);
-        $initialBoundary = $lateCompensationPolicies !== null && $enrollment->firstActivation($currentApartment)
-            ? $enrollment->initialBoundary($currentApartment)['earliest'] : null;
-
         return view('apartments.show', [
             'apartment' => $currentApartment,
             'isOwner' => $isOwner,
-            'subscriptionNumber' => $isOwner ? $this->subscriptionNumber($currentApartment) : null,
-            'management' => $this->management($currentApartment),
-            'hasImported' => $hasImported,
+            ...$this->headerData($currentApartment, $isOwner),
+            'serviceHistory' => $serviceHistory,
+            'canManageLateCompensation' => $this->canManageLateCompensation($currentApartment),
+        ]);
+    }
+
+    public function lateCompensation(CurrentApartment $selection)
+    {
+        $currentApartment = $selection->getFor(auth()->user());
+        if (! $currentApartment) {
+            return redirect()->route('subscriber.dashboard');
+        }
+
+        abort_unless($this->canManageLateCompensation($currentApartment), 403);
+
+        $lateCompensationPolicies = $currentApartment->lateCompensationPolicies()->latest('effective_from')->get();
+
+        $pending = session('late_compensation_enrollment');
+        $lateCompensationPreview = ($pending['apartment'] ?? null) === $currentApartment->id
+            && ($pending['user'] ?? null) === auth()->id() ? $pending['preview'] : null;
+        $lateCompensationEnrollments = DB::table('late_compensation_enrollments')
+            ->where('apartment_id', $currentApartment->id)->latest('id')->get();
+        $enrollment = app(LateCompensationEnrollment::class);
+        $initialBoundary = $enrollment->firstActivation($currentApartment)
+            ? $enrollment->initialBoundary($currentApartment)['earliest'] : null;
+
+        $isOwner = $this->isOwnerOf($currentApartment);
+
+        return view('apartments.late-compensation', [
+            'apartment' => $currentApartment,
+            'isOwner' => $isOwner,
+            ...$this->headerData($currentApartment, $isOwner),
+            'canManageLateCompensation' => true,
             'lateCompensationPolicies' => $lateCompensationPolicies,
             'lateCompensationPreview' => $lateCompensationPreview,
             'lateCompensationPreviewToken' => $lateCompensationPreview !== null ? ($pending['token'] ?? null) : null,
             'lateCompensationInitialBoundary' => $initialBoundary,
             'lateCompensationInitialPolicyFloor' => $initialBoundary === null ? null : $enrollment->initialPolicyFloor($currentApartment),
             'lateCompensationEnrollments' => $lateCompensationEnrollments,
-            'lateCompensationPolicySwitches' => $lateCompensationPolicies === null ? collect() : DB::table('late_compensation_policy_switches')
+            'lateCompensationPolicySwitches' => DB::table('late_compensation_policy_switches')
                 ->where('apartment_id', $currentApartment->id)->latest('id')->get(),
             'lateCompensationEnrollmentItems' => $lateCompensationEnrollments->isEmpty() ? collect() : DB::table('late_compensation_enrollment_items')
                 ->whereIn('enrollment_id', $lateCompensationEnrollments->pluck('id'))->orderBy('due_id')->get()->groupBy('enrollment_id'),
-            'serviceHistory' => $serviceHistory,
-            'importBlockReason' => $isOwner ? app(BulkImportGuard::class)->reason($currentApartment) : null,
-            'importDeleteReason' => $isOwner ? app(BulkImportGuard::class)->deleteReason($currentApartment) : null,
+        ]);
+    }
+
+    public function dataAndSetup(CurrentApartment $selection, BulkImportGuard $guard)
+    {
+        $apartment = $selection->getFor(auth()->user());
+        if (! $apartment) {
+            return redirect()->route('subscriber.dashboard');
+        }
+
+        abort_unless($this->isOwnerOf($apartment), 403);
+
+        return view('apartments.data-and-setup', [
+            'apartment' => $apartment,
+            'isOwner' => true,
+            ...$this->headerData($apartment, true),
+            'canManageLateCompensation' => $this->canManageLateCompensation($apartment),
+            'hasImported' => AccountTransaction::where('apartment_id', $apartment->id)->where('is_imported', true)->exists(),
+            'importBlockReason' => $guard->reason($apartment),
+            'importDeleteReason' => $guard->deleteReason($apartment),
         ]);
     }
 
@@ -205,17 +235,23 @@ class ApartmentController extends Controller
                 ->sortByDesc(fn (SubscriptionItem $item) => $item->subscription?->started_at?->timestamp ?? $item->id);
         }
 
-        $hasImported = AccountTransaction::where('apartment_id', $apartment->id)
-            ->where('is_imported', true)
-            ->exists();
+        return view('apartments.show', [
+            'apartment' => $apartment,
+            'isOwner' => $isOwner,
+            ...$this->headerData($apartment, $isOwner),
+            'serviceHistory' => $serviceHistory,
+            'canManageLateCompensation' => $this->canManageLateCompensation($apartment),
+        ]);
+    }
 
-        $importBlockReason = $isOwner ? app(BulkImportGuard::class)->reason($apartment) : null;
-        $importDeleteReason = $isOwner ? app(BulkImportGuard::class)->deleteReason($apartment) : null;
+    private function headerData(Apartment $apartment, bool $isOwner): array
+    {
+        $apartment->loadMissing(['accounts.unit', 'managerUnit', 'managers']);
 
-        $subscriptionNumber = $isOwner ? $this->subscriptionNumber($apartment) : null;
-        $management = $this->management($apartment);
-
-        return view('apartments.show', compact('apartment', 'isOwner', 'subscriptionNumber', 'management', 'hasImported', 'serviceHistory', 'importBlockReason', 'importDeleteReason'));
+        return [
+            'subscriptionNumber' => $isOwner ? $this->subscriptionNumber($apartment) : null,
+            'management' => $this->management($apartment),
+        ];
     }
 
     private function subscriptionNumber(Apartment $apartment): ?string
@@ -343,7 +379,7 @@ class ApartmentController extends Controller
                 'token' => \Illuminate\Support\Str::random(64),
             ]);
 
-            return redirect()->route('apartments.index')->with('show_late_compensation_preview', true)->withInput();
+            return redirect()->route('apartments.late-compensation')->with('show_late_compensation_preview', true)->withInput();
         }
 
         DB::transaction(function () use ($apartment, $policyInput, $include, $enrollment, $request, $confirmation, $action) {
@@ -410,7 +446,7 @@ class ApartmentController extends Controller
         });
         $request->session()->forget('late_compensation_enrollment');
 
-        return redirect()->route('apartments.index')->with('status', 'Gecikme Tazminatı ayarları güncellendi.');
+        return redirect()->route('apartments.late-compensation')->with('status', 'Gecikme Tazminatı ayarları güncellendi.');
     }
 
     public function cancelLateCompensationEnrollment(Request $request, Apartment $apartment, int $enrollment)
@@ -420,7 +456,7 @@ class ApartmentController extends Controller
         app(LateCompensationEnrollment::class)->cancel($apartment, $enrollment, $request->user()->id);
         $request->session()->forget('late_compensation_enrollment');
 
-        return redirect()->route('apartments.index')->with('status', 'Açık borçları kapsama alma işlemi iptal edildi.');
+        return redirect()->route('apartments.late-compensation')->with('status', 'Açık borçları kapsama alma işlemi iptal edildi.');
     }
 
     /**
@@ -461,7 +497,7 @@ class ApartmentController extends Controller
             ]);
         }
 
-        return redirect()->route('dashboard')->with('status', 'İşlem verileri silindi. Apartman, daire sayısı, hesaplar ve abonelik duruyor. Silinen verilerin yedeği alınmadı.');
+        return redirect()->route('apartments.data-and-setup')->with('status', 'İşlem verileri silindi. Apartman, daire sayısı, hesaplar ve abonelik duruyor. Silinen verilerin yedeği alınmadı.');
     }
 
     public function renewForm(string $id)

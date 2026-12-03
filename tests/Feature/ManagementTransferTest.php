@@ -112,6 +112,12 @@ class ManagementTransferTest extends TestCase
             ->get(route('apartments.index'))->assertOk()
             ->assertSeeTextInOrder(['Apartman ID:', $apartmentIdentifier, 'Abonelik No:', $subscription->subscription_no, 'Yönetici:', $next->name, '02 No.lu Daire', 'Kiracı'])
             ->assertDontSeeText('01 No.lu Daire');
+        config(['late-compensation.preview' => true]);
+        foreach (['apartments.late-compensation', 'apartments.data-and-setup'] as $routeName) {
+            $this->get(route($routeName))->assertOk()
+                ->assertSeeTextInOrder([$apartment->name, 'Apartman ID:', $apartmentIdentifier, 'Abonelik No:', $subscription->subscription_no, 'Yönetici:', $next->name, '02 No.lu Daire', 'Kiracı'])
+                ->assertDontSeeText('— Ayarlar');
+        }
         $this->assertSame([$next->id], $apartment->managers()->pluck('users.id')->all());
         $this->assertFalse((bool) $apartment->members()->whereKey($old->id)->first()->pivot->is_active);
         $this->assertFalse((bool) $apartment->members()->whereKey($extra->id)->first()->pivot->is_active);

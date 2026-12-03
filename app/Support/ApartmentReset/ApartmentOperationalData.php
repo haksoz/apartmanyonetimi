@@ -12,6 +12,8 @@ use App\Models\AssessmentInstallmentLine;
 use App\Models\AssessmentInstallment;
 use App\Models\AssessmentPlan;
 use App\Models\AssessmentUnitShare;
+use App\Models\ConsumptionPeriod;
+use App\Models\ConsumptionSetting;
 use App\Models\Due;
 use App\Models\DueBatch;
 use App\Models\DuePlan;
@@ -22,6 +24,7 @@ use App\Models\Payment;
 use App\Models\PaymentAllocation;
 use App\Models\TenantAssignment;
 use App\Models\Unit;
+use App\Models\UnitConsumption;
 use App\Models\UnitOwnerHistory;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +34,8 @@ class ApartmentOperationalData
 {
     public function wipe(Apartment $apartment): void
     {
+        Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
+
         AccountTransaction::where('apartment_id', $apartment->id)->delete();
 
         PaymentAllocation::whereHas('payment', function ($query) use ($apartment) {
@@ -41,6 +46,8 @@ class ApartmentOperationalData
         Payment::where('apartment_id', $apartment->id)->delete();
         Due::where('apartment_id', $apartment->id)->delete();
         DueBatch::where('apartment_id', $apartment->id)->delete();
+        UnitConsumption::where('apartment_id', $apartment->id)->delete();
+        ConsumptionPeriod::where('apartment_id', $apartment->id)->delete();
         DuePlan::where('apartment_id', $apartment->id)->delete();
 
         AssessmentInstallmentLine::whereIn('assessment_plan_id', AssessmentPlan::where('apartment_id', $apartment->id)->select('id'))->delete();
@@ -63,6 +70,7 @@ class ApartmentOperationalData
             $paths = $this->detachExpenseDocuments($apartment);
             $this->wipe($apartment);
 
+            ConsumptionSetting::where('apartment_id', $apartment->id)->delete();
             CashBox::where('apartment_id', $apartment->id)->delete();
             TenantAssignment::where('apartment_id', $apartment->id)->delete();
             UnitOwnerHistory::where('apartment_id', $apartment->id)->delete();
