@@ -51,7 +51,7 @@ class DueTargeting
         }
         if ($type === DueType::MalikPayi) {
             if ($account->type !== Account::TYPE_OWNER) {
-                $this->reject('Kat Maliki Payı yalnızca kat maliki hesabına yazılabilir; kiracı hesabı seçilemez.');
+                $this->reject('Kat Maliki Borcu yalnızca kat maliki hesabına yazılabilir; kiracı hesabı seçilemez.');
             }
             return;
         }
@@ -67,7 +67,7 @@ class DueTargeting
             $this->reject('İlgili dönemde birden fazla kiracı var. Kiracılık tarihleri netleşmeden Aidat oluşturulamaz veya aktarılamaz.');
         }
         if ($account->type === Account::TYPE_OWNER && $tenants->isNotEmpty()) {
-            $this->reject('Bu dairede ilgili dönemde aktif kiracı bulunduğu için kat malikine Aidat yazılamaz. Kiracı hesabından ilerleyin veya Kat Maliki Payı seçin.');
+            $this->reject('Bu dairede ilgili dönemde aktif kiracı bulunduğu için kat malikine Daire Sakini Borcu yazılamaz. Kiracı hesabından ilerleyin veya Kat Maliki Borcu seçin.');
         }
         if ($account->type === Account::TYPE_TENANT && ! $tenants->contains('id', $account->id)) {
             $this->reject('Seçilen kiracının ilgili dönemde bu dairede geçerli kiracılık kaydı bulunmuyor.');

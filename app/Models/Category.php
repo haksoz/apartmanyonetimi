@@ -21,8 +21,8 @@ class Category extends Model
     public const TYPE_INCOME = 'income';
     public const TYPE_EXPENSE = 'expense';
     public const USAGE_PERMISSIONS = [
-        'allow_aidat' => 'Aidat',
-        'allow_malik_payi' => 'Kat Maliki Payı',
+        'allow_aidat' => 'Daire Sakini Borcu',
+        'allow_malik_payi' => 'Kat Maliki Borcu',
         'allow_expense' => 'Gider',
     ];
 
@@ -58,7 +58,7 @@ class Category extends Model
                 $category->expense_relations = [];
             }
             if ($category->isExpenseRelationLocked() && $category->isDirty('expense_relations')) {
-                throw new LogicException('Bu kategorinin gider ilişkisi İşletme Gideri olarak sabittir.');
+                throw new LogicException('Bu kategorinin gider türü '.ExpenseRelation::Aidat->label().' olarak sabittir.');
             }
             if ($category->isDemirbasCategory() && $category->isDirty([
                 'name', 'is_active', 'type', 'is_system', 'apartment_id', 'allow_malik_payi', 'allow_expense',
@@ -66,9 +66,12 @@ class Category extends Model
                 throw new LogicException('Demirbaş kategorisinde yalnızca Aidat kullanım yetkisi ve gider ilişkileri değiştirilebilir.');
             }
             if ($category->isLocked() && $category->isDirty([
-                'name', 'is_active', ...array_keys(self::USAGE_PERMISSIONS),
+                'name', 'is_active', 'allow_malik_payi', 'allow_expense',
             ])) {
                 throw new LogicException($category->getOriginal('name').' kategorisinin adı, aktifliği ve kullanım yetkileri değiştirilemez.');
+            }
+            if ($category->isDirty('allow_aidat') && $category->isLocked() && ! $category->canEditOperatingAidatUsage()) {
+                throw new LogicException($category->getOriginal('name').' kategorisinin Aidat kullanım yetkisi değiştirilemez.');
             }
         });
 
@@ -88,6 +91,11 @@ class Category extends Model
     public function isExpenseRelationLocked(): bool
     {
         return $this->exists && in_array($this->getOriginal('name'), self::OPERATING_EXPENSE_CATEGORIES, true);
+    }
+
+    public function canEditOperatingAidatUsage(): bool
+    {
+        return $this->isExpenseRelationLocked() && ! $this->isDefaultAidatCategory();
     }
 
     public function isCommonExpenseCategory(): bool

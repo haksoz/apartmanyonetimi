@@ -7,22 +7,19 @@
             <span class="text-xs font-semibold text-sky-700"><span class="group-open:hidden">Değiştir</span><span class="hidden group-open:inline">Seçenekleri Gizle</span></span>
         </summary>
     <div class="mt-3 grid gap-3 sm:grid-cols-2">
-        @foreach([
-            'aidat' => ['Ortak Kullanım Gideri', 'Temizlik, elektrik, su vb. ortak kullanım ve düzenli işletim giderleri.'],
-            'malik_payi' => ['Kat Maliki Gideri', 'Demirbaş, yenileme vb. kat maliklerinin karşılayacağı giderler.'],
-        ] as $value => [$title, $description])
+        @foreach ([\App\Enums\ExpenseRelation::Aidat, \App\Enums\ExpenseRelation::MalikPayi] as $relation)
             <label class="cursor-pointer">
-                <input type="radio" name="expense_relation" value="{{ $value }}" class="peer sr-only" @checked($selectedRelation === $value)>
+                <input type="radio" name="expense_relation" value="{{ $relation->value }}" data-label="{{ $relation->label() }}" class="peer sr-only" @checked($selectedRelation === $relation->value)>
                 <span class="block h-full rounded-xl border-2 border-slate-200 p-4 transition-all peer-checked:border-sky-500 peer-checked:bg-sky-50 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-focus-visible:ring-offset-2 hover:bg-sky-50">
-                    <span class="block text-sm font-semibold text-slate-800">{{ $title }}</span>
-                    <span class="mt-1 block text-xs text-slate-600">{{ $description }}</span>
+                    <span class="block text-sm font-semibold text-slate-800">{{ $relation->label() }}</span>
+                    <span class="mt-1 block text-xs text-slate-600">{{ $relation->description() }}</span>
                 </span>
             </label>
         @endforeach
     </div>
     <label class="mt-3 inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600">
-        <input type="radio" name="expense_relation" value="unassigned" @checked($selectedRelation === 'unassigned') class="border-slate-300 text-sky-600 focus:ring-sky-500">
-        Henüz Belirlenmedi
+        <input type="radio" name="expense_relation" value="unassigned" data-label="{{ \App\Enums\ExpenseRelation::Unassigned->label() }}" @checked($selectedRelation === 'unassigned') class="border-slate-300 text-sky-600 focus:ring-sky-500">
+        {{ \App\Enums\ExpenseRelation::Unassigned->label() }}
     </label>
     <p id="expense-relation-help" class="mt-2 text-xs leading-relaxed text-slate-500">Raporlarda doğru sınıflandırma için gider türünü seçin. Kategori seçimi gider türünü değiştirmez. Bu seçim tek başına borçlandırma oluşturmaz.</p>
     </details>
@@ -47,10 +44,9 @@
                 category.value = visible.some(option => option.value === current) ? current : '';
             };
             const summary = document.getElementById('expense-type-summary-label');
-            const labels = { aidat: 'Ortak Kullanım Gideri', malik_payi: 'Kat Maliki Gideri', unassigned: 'Henüz Belirlenmedi' };
             choices.forEach(choice => choice.addEventListener('change', () => {
                 syncCategories();
-                if (summary) summary.textContent = labels[choice.value];
+                if (summary) summary.textContent = choice.dataset.label;
             }));
             // Preserve historical categories on load; filter again when the user changes the type.
             syncCategories(true);

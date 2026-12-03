@@ -5,13 +5,10 @@
     </div>
     <form method="GET" action="{{ route('expenses.create') }}" class="space-y-2">
         <input type="hidden" name="account_id" id="expense-type-account" disabled>
-        @foreach ([
-            'aidat' => ['Ortak Kullanım Gideri', 'Temizlik, elektrik, su vb. ortak kullanım ve düzenli işletim giderleri.'],
-            'malik_payi' => ['Kat Maliki Gideri', 'Demirbaş, yenileme vb. kat maliklerinin karşılayacağı giderler.'],
-        ] as $value => [$label, $description])
-            <button type="submit" name="expense_relation" value="{{ $value }}" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                <span class="block text-sm font-semibold">{{ $label }}</span>
-                <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ $description }}</span>
+        @foreach ([\App\Enums\ExpenseRelation::Aidat, \App\Enums\ExpenseRelation::MalikPayi] as $relation)
+            <button type="submit" name="expense_relation" value="{{ $relation->value }}" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                <span class="block text-sm font-semibold">{{ $relation->label() }}</span>
+                <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ $relation->description() }}</span>
             </button>
         @endforeach
     </form>

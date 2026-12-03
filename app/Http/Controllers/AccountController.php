@@ -187,6 +187,8 @@ class AccountController extends Controller
 
         $units = Unit::query()
             ->where('apartment_id', $apartment->id)
+            ->withMax('tenantAssignments as latest_tenant_move_out_date', 'move_out_date')
+            ->withCasts(['latest_tenant_move_out_date' => 'date'])
             ->orderBy('unit_no')
             ->get();
 
@@ -284,16 +286,6 @@ class AccountController extends Controller
             return back()->withErrors(['unit_id' => 'Kiracı hesabı için daire bağlantısı zorunludur.'])->withInput();
         }
 
-        if ($validated['type'] === Account::TYPE_TENANT && TenantAssignment::where('unit_id', $validated['unit_id'])->whereNull('move_out_date')->exists()) {
-            if ($request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Bu dairede aktif kiracı var. Önce mevcut kiracıya çıkış tarihi girin.'
-                ], 422);
-            }
-            return back()->withErrors(['unit_id' => 'Bu dairede aktif kiracı var. Önce mevcut kiracıya çıkış tarihi girin.'])->withInput();
-        }
-
         if ($validated['type'] === Account::TYPE_OWNER && empty($validated['unit_id'])) {
             if ($request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
                 return response()->json([
@@ -315,6 +307,29 @@ class AccountController extends Controller
         }
 
         $account = DB::transaction(function () use ($apartment, $request, $validated) {
+            $isTenant = $validated['type'] === Account::TYPE_TENANT;
+            if ($isTenant) {
+                $unit = Unit::where('apartment_id', $apartment->id)->lockForUpdate()->findOrFail($validated['unit_id']);
+                $moveInDate = \Carbon\Carbon::parse($validated['account_opening_date'] ?? today())->startOfDay();
+                $previous = $unit->tenantAssignments()
+                    ->reorder()
+                    ->orderByRaw('move_out_date IS NULL DESC')
+                    ->orderByDesc('move_out_date')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($previous && ! $previous->move_out_date) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'unit_id' => 'Bu dairede aktif kiracı var. Önce mevcut kiracıya çıkış tarihi girin.',
+                    ]);
+                }
+                if ($previous?->move_out_date?->gt($moveInDate)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'account_opening_date' => 'Kiracı giriş tarihi önceki kiracının çıkış tarihinden ('.$previous->move_out_date->format('d.m.Y').') daha erken olamaz.',
+                    ]);
+                }
+            }
+
             $account = Account::create([
                 'apartment_id' => $apartment->id,
                 'unit_id' => in_array($validated['type'], [Account::TYPE_OWNER, Account::TYPE_TENANT], true) ? ($validated['unit_id'] ?? null) : null,
@@ -328,12 +343,12 @@ class AccountController extends Controller
                 'default_category_id' => $validated['default_category_id'] ?? null,
             ]);
 
-            if ($account->type === Account::TYPE_TENANT && $account->unit_id) {
+            if ($isTenant) {
                 TenantAssignment::create([
                     'apartment_id' => $apartment->id,
                     'unit_id' => $account->unit_id,
                     'account_id' => $account->id,
-                    'move_in_date' => $validated['account_opening_date'] ?? now()->toDateString(),
+                    'move_in_date' => $moveInDate,
                 ]);
 
                 Unit::whereKey($account->unit_id)->update(['occupant_account_id' => $account->id]);

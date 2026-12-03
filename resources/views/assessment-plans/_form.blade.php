@@ -83,21 +83,17 @@
         @endisset
     </div>
     <div class="grid gap-4 md:grid-cols-2">
-        @isset($plan)
-            <div class="md:col-span-2">
-                <p class="mb-2 text-sm font-medium text-slate-600">Borçlanacak Kişiler</p>
-                <p class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">{{ $plan->due_type === \App\Enums\DueType::MalikPayi ? 'Yalnızca malikler' : 'Kiracı öncelikli' }}</p>
-            </div>
-        @else
+        @unless(isset($plan))
             <div class="min-w-0 md:col-span-2">
                 @include('assessment-plans._distribution-preview')
             </div>
-            <div class="md:col-span-2">
-                <p class="mb-2 text-sm font-medium text-slate-600">Borçlanacak Kişiler</p>
-                <p id="assessment-target-summary" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{{ old('due_type', 'malik_payi') === 'aidat' ? 'İlgili dönemde kiracı varsa kiracıya, yoksa kat malikine borçlandırılır.' : 'Sadece Kat Malikleri' }}</p>
-                <p class="mt-2 text-xs text-slate-500">Borçlanacak hesap seçilen borç türüne ve taksit dönemine göre belirlenir.</p>
-            </div>
-        @endisset
+        @endunless
+        <div class="md:col-span-2">
+            @include('financial-plans._debt-audience', [
+                'targetType' => $plan->due_type->value ?? old('due_type', 'malik_payi'),
+                'switchable' => ! isset($plan),
+            ])
+        </div>
     </div>
 </section>
 <section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5" aria-labelledby="calendar-title">

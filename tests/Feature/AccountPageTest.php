@@ -484,11 +484,34 @@ class AccountPageTest extends TestCase
             'apartment_id' => $apartment->id,
             'unit_no' => '1',
         ]);
+        $previousTenant = Account::create([
+            'apartment_id' => $apartment->id,
+            'unit_id' => $unit->id,
+            'type' => Account::TYPE_TENANT,
+            'name' => 'Önceki Kiracı',
+            'is_active' => false,
+        ]);
+        $previousTenant->tenantAssignments()->create([
+            'apartment_id' => $apartment->id,
+            'unit_id' => $unit->id,
+            'move_in_date' => '2026-01-01',
+            'move_out_date' => '2026-05-01',
+        ]);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user)
             ->get(route('accounts.create'))->assertOk()
             ->assertSee('name="account_opening_date"', false)
+            ->assertSee('data-latest-tenant-move-out="2026-05-01"', false)
             ->assertDontSee('name="move_in_date"', false);
+
+        $this->post(route('accounts.store'), [
+            'type' => Account::TYPE_TENANT,
+            'unit_id' => $unit->id,
+            'name' => 'Kiracı Ali',
+            'account_opening_date' => '2026-01-15',
+        ])->assertSessionHasErrors('account_opening_date');
+        $this->assertDatabaseMissing('accounts', ['name' => 'Kiracı Ali']);
+        $this->assertDatabaseCount('tenant_assignments', 1);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\Apartment;
 use App\Models\Category;
 use App\Models\User;
@@ -65,6 +66,46 @@ class CategoryPageTest extends TestCase
             'allow_aidat' => true,
             'allow_expense' => true,
         ]);
+    }
+
+    public function test_supplier_popup_can_create_and_use_a_category_for_the_current_expense_type(): void
+    {
+        $user = User::factory()->create();
+        $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Akbey Apartmanı', 'unit_count' => 1]);
+        $apartment->members()->attach($user->id, ['role' => 'owner']);
+        $this->grantPaidFeatures($apartment);
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+
+        foreach (['aidat' => 'Isınma', 'malik_payi' => 'Yenileme'] as $relation => $name) {
+            $url = route('expenses.create', ['expense_relation' => $relation]);
+            $this->get($url)->assertOk()
+                ->assertSee('id="supplier-category-form"', false)
+                ->assertSee('form="supplier-category-form" name="name"', false)
+                ->assertSeeText('Yeni Kategori Ekle');
+
+            $payload = ['name' => $name, 'expense_relation' => $relation];
+            $id = $this->postJson(route('categories.store'), $payload)
+                ->assertCreated()->assertJsonPath('category.name', $name)->json('category.id');
+            $category = Category::findOrFail($id);
+            $this->assertSame($apartment->id, $category->apartment_id);
+            $this->assertSame([$relation], $category->expense_relations);
+            $this->assertTrue($category->allow_expense);
+            $this->assertTrue($category->is_active);
+            $this->get($url)->assertOk()->assertViewHas('categories', fn ($categories) => $categories->contains($category));
+
+            $this->postJson(route('accounts.store'), [
+                'name' => $name.' Tedarikçisi',
+                'type' => Account::TYPE_SUPPLIER,
+                'default_category_id' => $id,
+            ])->assertOk()->assertJsonPath('account.default_category_id', $id);
+            $this->postJson(route('categories.store'), $payload)
+                ->assertUnprocessable()->assertJsonValidationErrors('name');
+        }
+
+        $this->postJson(route('categories.store'), ['name' => 'Ortak Elektrik', 'expense_relation' => 'malik_payi'])
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->postJson(route('categories.store'), ['name' => 'Geçersiz', 'expense_relation' => 'unassigned'])
+            ->assertUnprocessable()->assertJsonValidationErrors('expense_relation');
     }
 
     public function test_user_can_update_category(): void

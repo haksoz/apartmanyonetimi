@@ -77,22 +77,23 @@
             <div class="hidden overflow-x-auto md:block">
                 <table class="min-w-full text-sm">
                     <thead class="bg-slate-50 text-left text-xs text-slate-500"><tr>
-                        <th class="px-4 py-3">Dönem</th><th class="px-4 py-3">Yapılacak İşlem</th><th class="px-4 py-3">Mevcut Kayıt</th><th class="px-4 py-3">Yeni Kayıt</th><th class="px-4 py-3 text-right">Yeni Tutar</th>
+                        <th class="px-4 py-3">Açıklama</th><th class="px-4 py-3">Yapılacak İşlem</th><th class="px-4 py-3">Mevcut Kayıt</th><th class="px-4 py-3">Yeni Kayıt</th><th class="px-4 py-3 text-right">Yeni Tutar</th>
+                        <th scope="col" class="px-4 py-3 text-right">Ayrıntılar</th>
                     </tr></thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($summary['rows'] as $row)
                             <tr>
-                                <td class="px-4 py-3 font-medium text-slate-900">{{ $row['label'] }}</td>
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ $row['description'] }}</td>
                                 <td class="px-4 py-3 text-slate-600">{{ $row['status'] }}</td>
                                 <td class="px-4 py-3">{{ $row['existing'] }}</td>
                                 <td class="px-4 py-3">{{ $row['count'] }}</td>
                                 <td class="px-4 py-3 text-right tabular-nums">{{ number_format($row['amount'], 2, ',', '.') }} ₺</td>
+                                <td class="px-4 py-3 text-right">
+                                    @if ($row['count'])
+                                        <button type="button" data-period-accounts="{{ $row['period'] }}" aria-haspopup="dialog" aria-controls="period-accounts-dialog" aria-label="{{ $row['label'] }} hesaplarını ve tutarlarını göster" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Hesapları ve tutarları göster</button>
+                                    @endif
+                                </td>
                             </tr>
-                            @if ($row['count'])
-                                <tr><td colspan="5" class="px-4 pb-3">
-                                    <button type="button" data-period-accounts="{{ $row['period'] }}" aria-haspopup="dialog" aria-controls="period-accounts-dialog" aria-label="{{ $row['label'] }} hesaplarını ve tutarlarını göster" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Hesapları ve tutarları göster</button>
-                                </td></tr>
-                            @endif
                         @endforeach
                     </tbody>
                 </table>
@@ -101,7 +102,7 @@
                 @foreach ($summary['rows'] as $row)
                     <article class="min-w-0 p-4 text-sm">
                         <div class="flex flex-wrap items-start justify-between gap-2">
-                            <h3 class="font-semibold text-slate-900">{{ $row['label'] }}</h3>
+                            <h3 class="font-semibold text-slate-900">{{ $row['description'] }}</h3>
                             <span class="text-slate-600">{{ $row['status'] }}</span>
                         </div>
                         <dl class="mt-3 grid grid-cols-2 gap-3 text-xs">
@@ -110,8 +111,8 @@
                             <div class="col-span-2"><dt class="text-slate-500">Yeni Tutar</dt><dd class="mt-1 break-all text-sm font-semibold tabular-nums text-slate-900">{{ number_format($row['amount'], 2, ',', '.') }} ₺</dd></div>
                         </dl>
                         @if ($row['count'])
-                            <div class="mt-3">
-                                    <button type="button" data-period-accounts="{{ $row['period'] }}" aria-haspopup="dialog" aria-controls="period-accounts-dialog" aria-label="{{ $row['label'] }} hesaplarını ve tutarlarını göster" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Hesapları ve tutarları göster</button>
+                            <div class="mt-3 text-right">
+                                <button type="button" data-period-accounts="{{ $row['period'] }}" aria-haspopup="dialog" aria-controls="period-accounts-dialog" aria-label="{{ $row['label'] }} hesaplarını ve tutarlarını göster" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Hesapları ve tutarları göster</button>
                             </div>
                         @endif
                     </article>

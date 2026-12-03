@@ -24,7 +24,7 @@ class ImportedDueSelection
             $row = $transaction['row_number'] ?? ($index + 1);
             $type = DueType::tryFrom((string) ($types[$row] ?? $transaction['due_type'] ?? ''));
             if (! $type) {
-                $errors["due_types.$row"] = "Satır {$row}: borç türünü açıkça seçin (Aidat / Kat Maliki Payı).";
+                $errors["due_types.$row"] = "Satır {$row}: borç türünü açıkça seçin (Daire Sakini Borcu / Kat Maliki Borcu).";
                 continue;
             }
             $selection = $categories[$row] ?? null;
@@ -41,7 +41,7 @@ class ImportedDueSelection
                 }
             }
             if ($type === DueType::MalikPayi && $accountType !== 'owner') {
-                $errors["due_types.$row"] = "Satır {$row}: Kat Maliki Payı kiracı hesabına yazılamaz.";
+                $errors["due_types.$row"] = "Satır {$row}: Kat Maliki Borcu kiracı hesabına yazılamaz.";
             }
             $result[$row] = ['type' => $type, 'category' => $selection, 'name' => trim($transaction['category_name'] ?? '')];
         }

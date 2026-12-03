@@ -21,7 +21,7 @@
             <p class="mt-2 inline-flex items-center gap-2 text-sm text-slate-600">@if ($proposed->createsOnSchedule()) @include('financial-plans._clock') @endif {{ $proposed->createsOnSchedule() ? 'Zamanı geldikçe oluşturulur.' : 'Tümünü şimdi oluştur.' }}</p>
             <p class="mt-2 text-sm text-slate-600">Borç türü: {{ \App\Models\AssessmentPlan::debtTypeLabel($proposed->due_type) }} · İşin kategorisi: {{ $summary['category']['name'] }}</p>
             @if ($summary['category']['is_new'])
-                <p class="mt-2 text-xs text-slate-500">Onayınızla “{{ $summary['category']['name'] }}” kategorisi oluşturulacak. Kullanım: {{ \App\Models\AssessmentPlan::debtTypeLabel($proposed->due_type) }} · Gider Girişi. Gider Türü: {{ $proposed->due_type === \App\Enums\DueType::Aidat ? 'Ortak Kullanım Gideri' : 'Kat Maliki Gideri' }}.</p>
+                <p class="mt-2 text-xs text-slate-500">Onayınızla “{{ $summary['category']['name'] }}” kategorisi oluşturulacak. Kullanım: {{ \App\Models\AssessmentPlan::debtTypeLabel($proposed->due_type) }} · Gider Girişi. Gider Türü: {{ ($proposed->due_type === \App\Enums\DueType::Aidat ? \App\Enums\ExpenseRelation::Aidat : \App\Enums\ExpenseRelation::MalikPayi)->label() }}.</p>
             @else
                 <p class="mt-2 text-xs text-slate-500">Mevcut kategorinin adı, kullanım alanları ve gider türleri korunacak.</p>
             @endif

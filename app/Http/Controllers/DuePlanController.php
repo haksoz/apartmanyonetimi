@@ -588,7 +588,7 @@ class DuePlanController extends Controller
         }
 
         $dueDate = $periodDate->copy()->setDay(min($duePlan->due_day, $periodDate->daysInMonth));
-        $batchDescription = $customDescription ?: $periodDate->copy()->locale('tr')->isoFormat('YYYY MMMM').' - Genel Aidat';
+        $batchDescription = $customDescription ?: DuePlan::defaultPeriodDescription($periodDate);
         $count = count($unitAccounts);
         $snapshot = $reconciliation['snapshot'];
         $sourceAmount = $reconciliation['source_amount'];

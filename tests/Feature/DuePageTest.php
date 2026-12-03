@@ -1144,7 +1144,14 @@ class DuePageTest extends TestCase
         $otherCategory = Category::create(['apartment_id' => $apartment->id, 'name' => 'Başka Kategori', 'allow_malik_payi' => true]);
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
         $page = $this->get(route('due-plans.index', ['year' => 2026, 'new' => 1]));
-        $page->assertOk()->assertSee('Borç Türü: Aidat')->assertSee('Kategori: Genel Aidat');
+        $page->assertOk()->assertSeeTextInOrder([
+            'Oluşacak Aidat Açıklaması',
+            'Borç Türü: Daire Sakini Borcu',
+            'Kategori: Genel Aidat',
+            'Borçlanacak Kişiler',
+            'Daire Sakinleri',
+            'İlgili dönemde dairede kiracı varsa borç kiracıya, yoksa kat malikine yazılır.',
+        ]);
         $this->assertSame(\App\Enums\DueType::Aidat, $page->viewData('plan')->due_type);
         $this->assertSame($apartment->default_aidat_category_id, $page->viewData('plan')->category_id);
 

@@ -8,8 +8,9 @@ const template = fs.readFileSync(path.join(__dirname, '../../resources/views/exp
 const script = template.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function picker({ initial = 'aidat', categoryId = '1', readyState = 'complete' } = {}) {
-    const choices = ['unassigned', 'aidat', 'malik_payi'].map(value => ({
-        value, checked: value === initial, addEventListener(type, listener) { this.change = listener; },
+    const labels = { unassigned: 'Henüz Belirlenmedi', aidat: 'Daire Sakini Gideri', malik_payi: 'Kat Maliki Gideri' };
+    const choices = Object.entries(labels).map(([value, label]) => ({
+        value, dataset: { label }, checked: value === initial, addEventListener(type, listener) { this.change = listener; },
     }));
     const category = {
         value: categoryId,
@@ -95,4 +96,6 @@ test('type summary reflects the user change', () => {
     assert.equal(form.summary(), 'Kat Maliki Gideri');
     form.selectType('unassigned');
     assert.equal(form.summary(), 'Henüz Belirlenmedi');
+    form.selectType('aidat');
+    assert.equal(form.summary(), 'Daire Sakini Gideri');
 });

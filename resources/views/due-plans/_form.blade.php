@@ -49,6 +49,10 @@
         <p class="mb-1 text-xs font-medium text-slate-500">Oluşacak Aidat Açıklaması</p>
         <p id="aidat-description-example" class="break-words text-sm font-semibold text-slate-800">{{ $plan?->plan_year ?? $selectedYear ?? now()->year }} {{ now()->locale('tr')->isoFormat('MMMM') }} - Genel Aidat</p>
         <p class="mt-1 text-xs text-slate-500">Ay ve yıl döneme göre güncellenir.</p>
+        <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-xs text-slate-500">
+            <p>Borç Türü: {{ \App\Enums\DueType::Aidat->label() }}</p>
+            <p>Kategori: {{ $apartment->defaultAidatCategory?->name ?? 'Genel Aidat (tanımlı değil)' }}</p>
+        </div>
     </div>
 </section>
 <section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
@@ -89,11 +93,8 @@
         </div>
     </div>
 
-    <div class="mt-4 rounded-xl bg-slate-50 p-3">
-        <p class="mb-1 text-xs font-medium text-slate-500">Borçlanacak Kişiler</p>
-        <p class="text-sm text-slate-700">İlgili dönemde kiracı varsa kiracıya, yoksa malike borçlandırılır.</p>
-        <p class="mt-2 text-xs text-slate-500">Borç Türü: Aidat</p>
-        <p class="mt-1 text-xs text-slate-500">Kategori: {{ $apartment->defaultAidatCategory?->name ?? 'Genel Aidat (tanımlı değil)' }}</p>
+    <div class="mt-4">
+        @include('financial-plans._debt-audience', ['targetType' => 'aidat'])
     </div>
 </section>
 <section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5">

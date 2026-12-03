@@ -8,8 +8,8 @@ use Illuminate\Validation\ValidationException;
 class CategoryUsage
 {
     public const LABELS = [
-        'allow_aidat' => 'Aidat (Daire Sakini) Borçlandırmasında Göster',
-        'allow_malik_payi' => 'Kat Maliki Payı Borçlandırmasında Göster',
+        'allow_aidat' => 'Daire Sakini Borçlandırmasında Göster',
+        'allow_malik_payi' => 'Kat Maliki Borçlandırmasında Göster',
         'allow_expense' => 'Gider Girişinde Göster',
     ];
 

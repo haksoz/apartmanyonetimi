@@ -198,13 +198,13 @@ class MonthlyBoardAudienceTest extends TestCase
     {
         $response = $this->screen();
         $this->assertSame('aidat', $response->viewData('reportDueType'));
-        $this->assertSame('Aidat Borç Tablosu', $response->viewData('reportLabel'));
+        $this->assertSame('Daire Sakini Borç Tablosu', $response->viewData('reportLabel'));
         $response = $this->screen(['due_type' => 'malik_payi', 'type_filter' => 'owner']);
         $this->assertSame([$this->owner->id, $this->tenant->id], $response->viewData('accounts')->pluck('id')->all());
         $this->assertEquals(350, $response->viewData('accountData')[$this->owner->id]['remaining']);
         $response->assertSee('due_type=malik_payi', false);
-        $this->assertSame('Kat Malikleri Demirbaş Borç Tablosu', $response->viewData('reportLabel'));
-        $this->assertSame('KAT MALİKLERİ DEMİRBAŞ BORÇ TABLOSU - HAZİRAN 2026 - '.$this->apartment->name, $response->viewData('title'));
+        $this->assertSame('Kat Maliki Borç Tablosu', $response->viewData('reportLabel'));
+        $this->assertSame('KAT MALİKİ BORÇ TABLOSU - HAZİRAN 2026 - '.$this->apartment->name, $response->viewData('title'));
         $this->assertSame('HAZİRAN 2026 - '.$this->apartment->name, $response->viewData('subtitle'));
         $response->assertDontSee('name="type_filter"', false)->assertDontSee('name="status_filter"', false);
         $this->assertCount(3, $this->screen(['type_filter' => 'tenant'])->viewData('accounts'));

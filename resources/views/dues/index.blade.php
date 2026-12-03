@@ -250,7 +250,7 @@
                         <input type="checkbox" id="check-all" class="rounded border-slate-300 text-slate-700 cursor-pointer">
                     </th>
                     <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
-                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturulma</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Tarih</th>
                     <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
                     <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ route('dues.index', array_merge(request()->query(), ['sort_by' => 'amount', 'sort_direction' => $sortBy === 'amount' && $sortDirection === 'asc' ? 'desc' : 'asc'])) }}" class="flex items-center justify-end gap-1 hover:text-slate-700">Tutar @if ($sortBy === 'amount')<span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>

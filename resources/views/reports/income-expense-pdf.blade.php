@@ -7,10 +7,10 @@
     <p class="mb-3 text-sm">Tahsil edilen Gecikme Tazminatı {{ number_format($compensationIncome, 2, ',', '.') }} TL</p>
 @endif
     <h2>GELİR-GİDER RAPORU — {{ $apartment->name }}</h2>
-    <p class="note">Gider İlişkisi: {{ $expenseRelationLabel }}</p>
+    <p class="note">Gider Türü: {{ $expenseRelationLabel }}</p>
     <div class="meta">{{ $rangeLabel }} — {{ now()->format('d.m.Y') }} tarihli çıktı</div>
-    <p class="note">{{ $expenseRelation === 'all' ? 'Gelir, tedarikçi ödemeleri hariç tüm ödemelerin toplamıdır.' : ($expenseRelation === 'unassigned' ? 'Gelir: borç türü belirlenmemiş tutarlar. Gider: ilişkisi henüz belirlenmemiş kayıtlar.' : 'Gelir: seçilen borç türüne bağlanan tutarlar. Gider: seçilen gider ilişkisine ait kayıtlar.') }}</p>
-    <p class="note">Devir {{ number_format($openingBalance, 2, ',', '.') }} ₺ · Dönem sonu {{ number_format($closingBalance, 2, ',', '.') }} ₺ · Aidat {{ number_format($aidatIncome, 2, ',', '.') }} ₺ · Kat Maliki Payı {{ number_format($ownerShareIncome, 2, ',', '.') }} ₺ · Diğer {{ number_format($otherIncome, 2, ',', '.') }} ₺</p>
+    <p class="note">{{ $expenseRelation === 'all' ? 'Gelir, tedarikçi ödemeleri hariç tüm ödemelerin toplamıdır.' : ($expenseRelation === 'unassigned' ? 'Gelir: borç türü belirlenmemiş tutarlar. Gider: türü henüz belirlenmemiş kayıtlar.' : 'Gelir: seçilen borç türüne bağlanan tutarlar. Gider: seçilen türe ait kayıtlar.') }}</p>
+    <p class="note">Devir {{ number_format($openingBalance, 2, ',', '.') }} ₺ · Dönem sonu {{ number_format($closingBalance, 2, ',', '.') }} ₺ · Daire Sakini Borcu {{ number_format($aidatIncome, 2, ',', '.') }} ₺ · Kat Maliki Borcu {{ number_format($ownerShareIncome, 2, ',', '.') }} ₺ · Diğer {{ number_format($otherIncome, 2, ',', '.') }} ₺</p>
 
     <table>
         <thead>

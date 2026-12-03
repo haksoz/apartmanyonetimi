@@ -194,15 +194,13 @@
                 return `${year} ${monthNames[parseInt(month, 10) - 1]} Toplu Borç Tahsilatı`;
             };
 
-            const isAutoDescription = (current, dateString) => {
-                if (!current) return true;
-                return current === formatDescription(dateString);
-            };
-
             if (paymentDateInput && descriptionInput) {
+                let lastSuggestion = formatDescription(paymentDateInput.value);
                 const updateDescription = () => {
-                    if (isAutoDescription(descriptionInput.value.trim(), paymentDateInput.value)) {
-                        descriptionInput.value = formatDescription(paymentDateInput.value);
+                    const current = descriptionInput.value.trim();
+                    if (!current || current === lastSuggestion) {
+                        lastSuggestion = formatDescription(paymentDateInput.value);
+                        descriptionInput.value = lastSuggestion;
                     }
                 };
                 paymentDateInput.addEventListener('change', updateDescription);

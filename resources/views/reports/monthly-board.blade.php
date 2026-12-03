@@ -34,7 +34,7 @@
             <div class="col-span-2 min-w-0 sm:col-span-1">
                 <label for="board-audience" class="mb-1 block text-xs text-slate-500">Tablo</label>
                 <select name="due_type" id="board-audience" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto">
-                    <option value="aidat" @selected($reportDueType === 'aidat')>Aidat Borç Tablosu</option>
+                    <option value="aidat" @selected($reportDueType === 'aidat')>Daire Sakini Borç Tablosu</option>
                     <option value="malik_payi" @selected($reportDueType === 'malik_payi')>Kat Maliki Borç Tablosu</option>
                 </select>
             </div>

@@ -104,7 +104,9 @@ class ExpenseRelationTest extends TestCase
 
     public function test_create_requires_type_selection_and_filters_categories(): void
     {
-        $this->get(route('expenses.index'))->assertOk()->assertSee('Gider Türünü Seçin');
+        $this->get(route('expenses.index'))->assertOk()->assertSee('Gider Türünü Seçin')
+            ->assertSeeText('Daire Sakini Gideri')
+            ->assertSeeText('Temizlik, elektrik, su, ısınma vb. kullanım ve işletme giderleri. Dairelerin tüketimlerine göre paylaştırılan giderler de bu kapsamdadır.');
         $this->get(route('expenses.create'))->assertOk()->assertViewIs('expenses.select-type');
         $this->get(route('expenses.create', ['expense_relation' => 'invalid']))
             ->assertOk()->assertViewIs('expenses.select-type');
@@ -132,7 +134,7 @@ class ExpenseRelationTest extends TestCase
     public function test_category_default_is_used_for_new_expenses_and_explicit_selection_wins(): void
     {
         $this->category->update(['expense_relations' => ['aidat']]);
-        $this->get(route('expenses.create', ['expense_relation' => 'aidat']))->assertOk()->assertSee('Ortak Kullanım Gideri');
+        $this->get(route('expenses.create', ['expense_relation' => 'aidat']))->assertOk()->assertSee('Daire Sakini Gideri');
         $this->post(route('expenses.store'), $this->payload())->assertSessionHasNoErrors();
         $expense = Expense::latest('id')->firstOrFail();
         $this->assertSame(ExpenseRelation::Aidat, $expense->expense_relation);
@@ -163,8 +165,8 @@ class ExpenseRelationTest extends TestCase
         $expense = Expense::sole();
         $this->get(route('expenses.edit', $expense))->assertOk()
             ->assertSee('Gider Türü')->assertDontSee('Gideri İlişkilendir')
-            ->assertSee('Ortak Kullanım Gideri')->assertDontSee('İşletme Gideri')
-            ->assertSee('Temizlik, elektrik, su vb. ortak kullanım ve düzenli işletim giderleri.')
+            ->assertSee('Daire Sakini Gideri')->assertDontSee('İşletme Gideri')
+            ->assertSee('Temizlik, elektrik, su, ısınma vb. kullanım ve işletme giderleri. Dairelerin tüketimlerine göre paylaştırılan giderler de bu kapsamdadır.')
             ->assertSee('Demirbaş, yenileme vb. kat maliklerinin karşılayacağı giderler.')
             ->assertSee('Bu seçim tek başına borçlandırma oluşturmaz.')
             ->assertSeeInOrder(['id="expense_relation"', 'for="account_id"', 'for="category_id"'], false)
@@ -197,7 +199,7 @@ class ExpenseRelationTest extends TestCase
         $snapshot = fn () => collect(['dues', 'payments', 'payment_allocations', 'cash_transactions'])
             ->mapWithKeys(fn ($table) => [$table => DB::table($table)->orderBy('id')->get()->toJson()])->all();
         $before = $snapshot();
-        $this->get(route('expenses.edit', $expense))->assertOk()->assertSee('Gider İlişkisi');
+        $this->get(route('expenses.edit', $expense))->assertOk()->assertSee('Gider Türü');
         foreach (['aidat', 'malik_payi', 'unassigned'] as $relation) {
             $this->put(route('expenses.update', $expense), $this->payload(['expense_relation' => $relation, 'is_paid' => 1]))->assertRedirect(route('expenses.show', $expense));
             $expense->refresh();
@@ -249,7 +251,7 @@ class ExpenseRelationTest extends TestCase
         $this->assertEquals($opening + $income - $expense, $screen->viewData('closingBalance'));
         $this->assertEquals($opening, $screen->viewData('historyRows')->sum('net'));
         $pdf = view('reports.income-expense-pdf', $screen->original->getData())->render();
-        $this->assertStringContainsString($screen->viewData('expenseRelationLabel'), $pdf);
+        $this->assertStringContainsString('Gider Türü: '.$screen->viewData('expenseRelationLabel'), $pdf);
     }
 
     public function test_expense_reports_and_exports_keep_relation_and_basis(): void
@@ -261,7 +263,7 @@ class ExpenseRelationTest extends TestCase
                 $screen = $this->get(route('reports.expenses', $filters))->assertOk()->assertSee('expense_relation='.$relation, false);
                 $this->assertEquals($expected, $screen->viewData('total'));
                 $pdf = view('reports.expenses-pdf', $screen->original->getData())->render();
-                $this->assertStringContainsString($screen->viewData('expenseRelationLabel'), $pdf);
+                $this->assertStringContainsString('Gider Türü: '.$screen->viewData('expenseRelationLabel'), $pdf);
             }
         }
         foreach (['expenses', 'income-expense'] as $report) {
@@ -274,7 +276,7 @@ class ExpenseRelationTest extends TestCase
                 file_put_contents($path, $bytes);
                 $book = IOFactory::load($path);
                 $sheet = $book->getActiveSheet();
-                $this->assertSame('Gider İlişkisi: Ortak Kullanım Gideri', $sheet->getCell('A3')->getValue());
+                $this->assertSame('Gider Türü: Daire Sakini Gideri', $sheet->getCell('A3')->getValue());
                 if ($report === 'income-expense') {
                     $this->assertEquals(300, $sheet->getCell('B5')->getValue());
                     $this->assertEquals(400, $sheet->getCell('C5')->getValue());

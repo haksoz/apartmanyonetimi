@@ -64,7 +64,7 @@ class CategoryAutomaticUsageTest extends TestCase
     {
         $apartment = $this->setupCase();
         $this->get(route('categories.create'))->assertOk()->assertDontSee('name="expense_relations[]"', false)->assertDontSee('name="is_active"', false)
-            ->assertSee('Gider türleri, seçilen borçlandırma kullanım alanlarına göre otomatik belirlenir.')->assertSee('Kat Maliki Payı Borçlandırmasında Göster');
+            ->assertSee('Gider türleri, seçilen borçlandırma kullanım alanlarına göre otomatik belirlenir.')->assertSee('Kat Maliki Borçlandırmasında Göster');
         $category = Category::create(['apartment_id' => $apartment->id, 'name' => 'Düzenle', 'allow_aidat' => true]);
         $html = $this->get(route('categories.edit', $category))->assertOk()->assertSee('Kategori Durumu')->assertSee('name="is_active"', false)->getContent();
         $this->assertLessThan(strpos($html, 'Kategori Durumu'), strpos($html, 'data-expense-type-info'));

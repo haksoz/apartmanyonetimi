@@ -30,7 +30,7 @@
     </div>
 
     @php
-        $dueTypeLabels = ['all' => 'Tüm Borçlar', 'aidat' => 'Aidat Borçları', 'malik_payi' => 'Kat Maliki Payı Borçları'];
+        $dueTypeLabels = ['all' => 'Tüm Borçlar', 'aidat' => 'Daire Sakini Borçları', 'malik_payi' => 'Kat Maliki Borçları'];
         $activeUnit = $filterUnit ? $units->firstWhere('id', $filterUnit) : null;
         $activeFilterCount = 0;
         if ($filterUnit) $activeFilterCount++;
@@ -109,8 +109,8 @@
                         <label class="block text-sm font-medium text-slate-700 mb-1.5">Borç Türü</label>
                         <select name="due_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 bg-white">
                             <option value="all" @selected($filterDueType === 'all')>Tüm Borçlar</option>
-                            <option value="aidat" @selected($filterDueType === 'aidat')>Aidat Borçları</option>
-                            <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Payı Borçları</option>
+                            <option value="aidat" @selected($filterDueType === 'aidat')>Daire Sakini Borçları</option>
+                            <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Borçları</option>
                         </select>
                     </div>
 

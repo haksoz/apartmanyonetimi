@@ -36,8 +36,8 @@ class CategoryExpenseRelationTest extends TestCase
         $this->assertTrue($category->isExpenseRelationLocked());
         $html = $this->get(route('categories.edit', $category))->assertOk()->getContent();
         $this->assertStringNotContainsString('name="expense_relations[]"', $html);
-        $this->assertStringContainsString('Ortak Kullanım Gideri', $html);
-        $this->put(route('categories.update', $category), ['expense_relations' => ['malik_payi']])->assertSessionHas('error');
+        $this->assertStringContainsString('Daire Sakini Gideri', $html);
+        $this->put(route('categories.update', $category), ['expense_relations' => ['malik_payi']])->assertSessionHasErrors('expense_relations');
         $this->assertSame(ExpenseRelation::Aidat, $category->fresh()->suggested_expense_relation);
         $this->expectException(LogicException::class);
         $category->update(['expense_relations' => []]);

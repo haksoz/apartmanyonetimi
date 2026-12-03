@@ -42,7 +42,7 @@
                     <select id="unit_id" name="unit_id" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
                         <option value="" disabled {{ old('unit_id', $account?->unit_id) ? '' : 'selected' }}>Daire seçiniz...</option>
                         @foreach ($units as $unit)
-                            <option value="{{ $unit->id }}" @selected((string) old('unit_id', $account?->unit_id) === (string) $unit->id)>{{ str_pad($unit->unit_no, 2, '0', STR_PAD_LEFT) }} no.lu daire</option>
+                            <option value="{{ $unit->id }}" data-latest-tenant-move-out="{{ $unit->latest_tenant_move_out_date?->toDateString() }}" @selected((string) old('unit_id', $account?->unit_id) === (string) $unit->id)>{{ str_pad($unit->unit_no, 2, '0', STR_PAD_LEFT) }} no.lu daire</option>
                         @endforeach
                     </select>
                 @endif
@@ -109,6 +109,9 @@
                 @if ($previousTenantMoveOutDate ?? null)
                     <p class="mt-2 text-xs text-slate-500">Önceki kiracının çıkış tarihi: {{ \Carbon\Carbon::parse($previousTenantMoveOutDate)->format('d.m.Y') }}. Daha erken bir tarih seçilemez.</p>
                 @endif
+                @unless ($account)
+                    <p data-tenant-date-hint class="mt-2 hidden text-xs text-slate-500"></p>
+                @endunless
                 @if ($openingLocked ?? false)
                     <p class="mt-2 text-xs text-amber-700">Açılış bakiyesi eşleştirildiği için bu tarih kilitlidir. Değiştirmek için önce açılışa bağlı eşleştirmeleri kaldırın.</p>
                 @endif
@@ -167,6 +170,7 @@
         const unitInput = form.querySelector('#unit_id');
         const accountOpeningDateField = form.querySelector('[data-account-opening-date-field]');
         const accountOpeningDateInput = form.querySelector('#account_opening_date');
+        const tenantDateHint = form.querySelector('[data-tenant-date-hint]');
         const defaultCategoryField = form.querySelector('[data-default-category-field]');
         const defaultCategoryInput = form.querySelector('#default_category_id');
 
@@ -179,6 +183,16 @@
             if (! show && clearWhenHidden) {
                 input.value = '';
             }
+        };
+
+        const refreshTenantDate = () => {
+            if (! tenantDateHint) return;
+            const minDate = type.value === 'tenant' ? unitInput.selectedOptions[0]?.dataset.latestTenantMoveOut : '';
+            accountOpeningDateInput.min = minDate || '';
+            tenantDateHint.classList.toggle('hidden', ! minDate);
+            tenantDateHint.textContent = minDate
+                ? 'Bu daire için en erken kiracı giriş tarihi ' + minDate.split('-').reverse().join('.') + '.'
+                : '';
         };
 
         const refresh = () => {
@@ -194,12 +208,14 @@
             }
             // Hesap açılış tarihi: tüm hesap türleri için göster
             toggleField(accountOpeningDateField, accountOpeningDateInput, true, false, false);
+            refreshTenantDate();
             if (defaultCategoryField && defaultCategoryInput) {
                 toggleField(defaultCategoryField, defaultCategoryInput, selectedType === 'supplier', false, selectedType !== 'supplier');
             }
         };
 
         type.addEventListener('change', refresh);
+        unitInput?.addEventListener('change', refreshTenantDate);
         refresh();
 
         const balanceInput = form.querySelector('#balance');

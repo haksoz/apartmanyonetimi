@@ -181,7 +181,7 @@
 
                 <div class="flex items-center gap-3">
 
-                    <h2 class="text-lg font-semibold text-slate-950">Açık Aidatlar</h2>
+                    <h2 class="text-lg font-semibold text-slate-950">Açık Borçlar</h2>
 
                     @if ($importedDues->isNotEmpty())
 
@@ -203,7 +203,7 @@
 
                         class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors bg-slate-200 text-slate-400 cursor-not-allowed w-full md:w-auto" disabled>
 
-                        Seçilenleri Tahsil Et &mdash; <span id="selected-count">0</span> aidat / <span id="selected-total">0,00</span> TL
+                        Seçilenleri Tahsil Et &mdash; <span id="selected-count">0</span> borç / <span id="selected-total">0,00</span> TL
 
                     </button>
 
@@ -213,7 +213,7 @@
 
             @if ($account->dues->isEmpty() && $importedDues->isEmpty())
 
-                <div class="py-6 text-sm text-slate-500">Bu hesap için ödenmemiş aidat yok.</div>
+                <div class="py-6 text-sm text-slate-500">Bu hesap için ödenmemiş borç yok.</div>
 
             @else
 
@@ -289,7 +289,7 @@
 
                                     <td class="px-5 py-4 text-right">
 
-                                        <button type="button"
+                                        <button type="button" id="open-due-payment-{{ $due->id }}"
                                                 onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
                                                 class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                             Tahsil Et
@@ -301,7 +301,7 @@
 
                             @endforeach
 
-                            {{-- İçe Aktarma Aidatlar (toggle ile gösterilir) --}}
+                            {{-- İçe Aktarılan Borçlar (toggle ile gösterilir) --}}
 
                             @foreach ($importedDues as $due)
 
@@ -355,7 +355,7 @@
 
                                     <td class="px-5 py-4 text-right">
 
-                                        <button type="button"
+                                        <button type="button" id="open-due-payment-{{ $due->id }}"
                                                 onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
                                                 class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                             Tahsil Et
@@ -371,7 +371,7 @@
 
                     </table>
 
-                    {{-- Mobil: Açık Aidatlar Kartları --}}
+                    {{-- Mobil: Açık Borçlar Kartları --}}
                     <div class="md:hidden divide-y divide-slate-100 rounded-2xl border border-slate-200">
                         @foreach ($account->dues as $due)
                             @php
@@ -447,7 +447,7 @@
 
             <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto shadow-xl">
 
-                <h3 class="text-lg font-semibold text-slate-900 mb-1">Seçili Aidatları Tahsil Et</h3>
+                <h3 class="text-lg font-semibold text-slate-900 mb-1">Seçili Borçları Tahsil Et</h3>
 
                 <p class="text-sm text-slate-500 mb-4">Toplam: <span id="modal-total" class="font-bold text-slate-900">0,00 TL</span></p>
 
@@ -496,7 +496,7 @@
 
                             <label class="block text-xs font-medium text-slate-600 mb-1.5">Açıklama <span class="text-slate-400">(opsiyonel)</span></label>
 
-                            <input type="text" name="description" id="bulk-description" placeholder="Çoklu Aidat Tahsilatı"
+                            <input type="text" name="description" id="bulk-description" placeholder="Toplu Borç Tahsilatı"
 
                                    class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
 
@@ -1094,9 +1094,16 @@
             return `${year} ${bulkMonthNames[parseInt(month, 10) - 1]} Toplu Borç Tahsilatı`;
         };
 
-        const isAutoBulkDescription = (current, dateString) => {
-            if (!current) return true;
-            return current === formatBulkDescription(dateString);
+        const bulkPaymentDate = document.getElementById('bulk-payment-date');
+        const bulkDescription = document.getElementById('bulk-description');
+        let lastBulkSuggestion = formatBulkDescription(bulkPaymentDate?.value);
+        const updateBulkDescription = () => {
+            if (!bulkPaymentDate || !bulkDescription) return;
+            const current = bulkDescription.value.trim();
+            if (!current || current === lastBulkSuggestion) {
+                lastBulkSuggestion = formatBulkDescription(bulkPaymentDate.value);
+                bulkDescription.value = lastBulkSuggestion;
+            }
         };
 
         let bulkQuoteVersion = 0;
@@ -1140,11 +1147,8 @@
             }
         };
 
-        document.getElementById('bulk-payment-date')?.addEventListener('change', function() {
-            const descEl = document.getElementById('bulk-description');
-            if (descEl && isAutoBulkDescription(descEl.value.trim(), this.value)) {
-                descEl.value = formatBulkDescription(this.value);
-            }
+        bulkPaymentDate?.addEventListener('change', function() {
+            updateBulkDescription();
             refreshBulkDueQuote();
         });
 
@@ -1156,7 +1160,10 @@
 
             if (!checked.length) return;
 
-
+            if (checked.length === 1) {
+                document.getElementById('open-due-payment-' + checked[0].dataset.dueId).click();
+                return;
+            }
 
             let total = 0;
 
@@ -1182,11 +1189,7 @@
 
 
 
-            const descEl = document.getElementById('bulk-description');
-            const paymentDateEl = document.getElementById('bulk-payment-date');
-            if (descEl && paymentDateEl && isAutoBulkDescription(descEl.value.trim(), paymentDateEl.value)) {
-                descEl.value = formatBulkDescription(paymentDateEl.value);
-            }
+            updateBulkDescription();
 
             document.getElementById('modal-total').textContent =
 

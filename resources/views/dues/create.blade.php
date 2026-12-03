@@ -5,7 +5,7 @@
 @section('content')
     @php
         $selectedAccount = $accounts->firstWhere('id', (int) old('account_id', $selectedAccountId ?? 0));
-        $individualTitle = \App\Enums\DueType::from($selectedDueType)->label().' Borçlandır';
+        $individualTitle = \App\Enums\DueType::from($selectedDueType)->label().' Oluştur';
         $lockedAccount = $accounts->firstWhere('id', (int) ($selectedAccountId ?? 0));
         $selectedDueType = $lockedAccount?->type === \App\Models\Account::TYPE_TENANT ? 'aidat' : old('due_type', $selectedDueType);
     @endphp
@@ -67,7 +67,7 @@
                     @if ($lockedAccount)
                         <input id="locked-account-id" type="hidden" name="account_id" value="{{ $lockedAccount->id }}">
                     @endif
-                    <p id="account-scope-note" hidden aria-live="polite" class="mt-2 text-sm text-red-600">Kat Maliki Payı için kat maliki hesabından ilerleyin. Seçili hesap değiştirilmedi.</p>
+                    <p id="account-scope-note" hidden aria-live="polite" class="mt-2 text-sm text-red-600">Kat Maliki Borcu için kat maliki hesabından ilerleyin. Seçili hesap değiştirilmedi.</p>
                     @error('account_id')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
 

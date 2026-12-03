@@ -35,7 +35,7 @@ class LateCompensationCollectionTest extends TestCase
             'discount_amount' => '30.00', 'discount_reason' => 'Yönetim kararı', 'cash_box_id' => $cash->id,
         ];
         $this->get(route('accounts.show', $account))->assertOk()
-            ->assertSeeInOrder(['Seçili Aidatları Tahsil Et', 'Diğer tahsilat seçenekleri', 'İndirimli tam tahsilat']);
+            ->assertSeeInOrder(['Seçili Borçları Tahsil Et', 'Diğer tahsilat seçenekleri', 'İndirimli tam tahsilat']);
         $this->get(route('payments.create', ['account_id' => $account->id]))->assertOk()->assertDontSee('İndirimli tam tahsilat');
         $preview = $this->postJson($url, $input)->assertOk()->assertJsonPath('principal', 100000)
             ->assertJsonPath('compensation', 5000)->assertJsonPath('discount', 3000)->assertJsonPath('net', 102000);
@@ -53,6 +53,9 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertDatabaseHas('late_compensation_waivers', ['settlement_payment_id' => $payment->id, 'due_id' => $first->id, 'amount' => 25]);
         $this->assertDatabaseHas('late_compensation_waivers', ['settlement_payment_id' => $payment->id, 'due_id' => $second->id, 'amount' => 5]);
         $this->get(route('payments.show', $payment))->assertOk()
+            ->assertSee('href="'.route('dues.show', $first).'"', false)
+            ->assertDontSeeText('Geri Al')
+            ->assertDontSee('name="allocation_ids[]"', false)
             ->assertSeeText('Gecikme Tazminatı İndirimi')
             ->assertSeeText('30,00 TL')
             ->assertSeeText('Yönetim kararı')

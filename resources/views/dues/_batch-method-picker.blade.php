@@ -5,13 +5,13 @@
     </div>
     <div id="due-picker-types" class="space-y-2">
         <button type="button" data-due-picker-type="aidat" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-            <span class="block text-sm font-semibold">Aidat</span>
-            <span class="mt-1 block text-xs leading-relaxed text-slate-500">Ortak kullanım ve düzenli giderleri için borçlandırma. Varsa kiracıya, yoksa kat malikine uygulanır.</span>
+            <span data-due-picker-label class="block text-sm font-semibold">{{ \App\Enums\DueType::Aidat->label() }}</span>
+            <span class="mt-1 block text-xs leading-relaxed text-slate-500">Aidat, kullanım, işletme ve tüketim giderleri için borçlandırma. Varsa kiracıya, yoksa kat malikine uygulanır.</span>
         </button>
         <button type="button" data-due-picker-type="malik_payi" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">
-            <span class="block text-sm font-semibold">Kat Maliki Payı</span>
+            <span data-due-picker-label class="block text-sm font-semibold">{{ \App\Enums\DueType::MalikPayi->label() }}</span>
             <span class="mt-1 block text-xs leading-relaxed text-slate-500">Demirbaş, yenileme vb. işler için kat maliklerine borçlandırma.</span>
-            <span id="due-picker-tenant-note" hidden class="mt-2 block text-xs text-amber-700">Kiracı hesabına Kat Maliki Payı yazılamaz. Kat malikinin hesap sayfasından ilerleyin.</span>
+            <span id="due-picker-tenant-note" hidden class="mt-2 block text-xs text-amber-700">Kiracı hesabına Kat Maliki Borcu yazılamaz. Kat malikinin hesap sayfasından ilerleyin.</span>
         </button>
     </div>
     <div id="due-picker-methods" hidden>
@@ -70,7 +70,7 @@
                 return;
             }
             title.textContent = 'Borçlandırma Yöntemini Seçin';
-            document.getElementById('due-picker-selection').textContent = selectedType === 'aidat' ? 'Aidat' : 'Kat Maliki Payı';
+            document.getElementById('due-picker-selection').textContent = button.querySelector('[data-due-picker-label]').textContent;
             types.hidden = true;
             methods.hidden = false;
             document.getElementById('due-picker-back').focus();

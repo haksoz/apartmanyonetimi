@@ -388,7 +388,7 @@ class DueController extends Controller
             'consumption_type' => ['required_if:distribution_type,consumption', 'nullable', Rule::in(array_keys(\App\Models\ConsumptionSetting::TYPES))],
             'consumption_period_id' => ['required_if:distribution_type,consumption', 'nullable', 'integer', Rule::exists('consumption_periods', 'id')->where('apartment_id', $apartment->id)],
         ], [
-            'account_id.exists' => 'Aktif bir kiracı veya kat maliki hesabı seçin. Kat Maliki Payı yalnızca kat maliki hesabına yazılabilir.',
+            'account_id.exists' => 'Aktif bir kiracı veya kat maliki hesabı seçin. Kat Maliki Borcu yalnızca kat maliki hesabına yazılabilir.',
         ]);
 
         if ($validated['distribution_type'] === DueBatch::DISTRIBUTION_CONSUMPTION

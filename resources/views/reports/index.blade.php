@@ -93,7 +93,7 @@
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-slate-800 group-hover:text-teal-700">Borç Tahsilat Raporu</h2>
-                    <p class="mt-1 text-xs text-slate-500">Aidat ve Kat Maliki Payı için yıllık durum</p>
+                    <p class="mt-1 text-xs text-slate-500">Daire Sakini ve Kat Maliki borçlarının yıllık durumu</p>
                 </div>
             </div>
         </a>
@@ -123,7 +123,7 @@
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-slate-800 group-hover:text-rose-600">Genel Borç Listesi</h2>
-                    <p class="mt-1 text-xs text-slate-500">Aidat ve Kat Maliki Payı açık borçları</p>
+                    <p class="mt-1 text-xs text-slate-500">Daire Sakini ve Kat Maliki açık borçları</p>
                 </div>
             </div>
         </a>

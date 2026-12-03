@@ -189,7 +189,7 @@ class ReportController extends Controller
 
         $sheet->mergeCells('A2:D2');
         $sheet->setCellValue('A2', $data['rangeLabel']);
-        $sheet->setCellValue('A3', 'Gider İlişkisi: '.$data['expenseRelationLabel']);
+        $sheet->setCellValue('A3', 'Gider Türü: '.$data['expenseRelationLabel']);
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle('A2')->getFont()->setBold(true);
 
@@ -214,8 +214,8 @@ class ReportController extends Controller
         $row += 2;
         $sheet->fromArray(['Devir Bakiyesi', $data['openingBalance']], null, 'A'.$row++);
         $sheet->fromArray(['Dönem Sonu Bakiyesi', $data['closingBalance']], null, 'A'.$row++);
-        $sheet->fromArray(['Aidat Geliri', $data['aidatIncome']], null, 'A'.$row++);
-        $sheet->fromArray(['Kat Maliki Payı Geliri', $data['ownerShareIncome']], null, 'A'.$row++);
+        $sheet->fromArray(['Daire Sakini Borcu Geliri', $data['aidatIncome']], null, 'A'.$row++);
+        $sheet->fromArray(['Kat Maliki Borcu Geliri', $data['ownerShareIncome']], null, 'A'.$row++);
         if ($data['compensationIncome'] > 0) {
             $sheet->fromArray(['Tahsil edilen Gecikme Tazminatı', $data['compensationIncome']], null, 'A'.$row++);
         }
@@ -828,7 +828,7 @@ class ReportController extends Controller
         $request->validate(['due_type' => ['sometimes', 'in:aidat,malik_payi']]);
         $year     = (int)$request->input('year', now()->year);
         $filterDueType = $request->input('due_type', 'aidat');
-        $reportTitle = $filterDueType === 'malik_payi' ? 'Kat Maliki Payı Tahsilat Raporu' : 'Aidat Tahsilat Raporu';
+        $reportTitle = $filterDueType === 'malik_payi' ? 'Kat Maliki Borçları Tahsilat Raporu' : 'Daire Sakini Borçları Tahsilat Raporu';
         $months   = range(1, 12);
 
         $accounts = Account::where('accounts.apartment_id', $apartment->id)
@@ -869,7 +869,7 @@ class ReportController extends Controller
         $request->validate(['due_type' => ['sometimes', 'in:aidat,malik_payi']]);
         $year     = (int)$request->input('year', now()->year);
         $filterDueType = $request->input('due_type', 'aidat');
-        $reportTitle = $filterDueType === 'malik_payi' ? 'Kat Maliki Payı Tahsilat Raporu' : 'Aidat Tahsilat Raporu';
+        $reportTitle = $filterDueType === 'malik_payi' ? 'Kat Maliki Borçları Tahsilat Raporu' : 'Daire Sakini Borçları Tahsilat Raporu';
         $months   = range(1, 12);
 
         $accounts = Account::where('accounts.apartment_id', $apartment->id)
@@ -900,7 +900,7 @@ class ReportController extends Controller
         }
 
         $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet()->setTitle($filterDueType === 'malik_payi' ? 'Malik Payı Tahsilat' : 'Aidat Tahsilat');
+        $sheet = $spreadsheet->getActiveSheet()->setTitle($filterDueType === 'malik_payi' ? 'Kat Maliki Tahsilat' : 'Daire Sakini Tahsilat');
         $sheet->mergeCells('A1:' . \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(13) . '1');
         $sheet->setCellValue('A1', mb_strtoupper($reportTitle, 'UTF-8') . ' — ' . $apartment->name . ' — ' . $year);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
@@ -1045,8 +1045,8 @@ class ReportController extends Controller
             ->values();
 
         $dueTypeTitle = match ($filterDueType) {
-            'aidat' => 'Aidat Borç Listesi',
-            'malik_payi' => 'Kat Maliki Payı Borç Listesi',
+            'aidat' => 'Daire Sakini Borç Listesi',
+            'malik_payi' => 'Kat Maliki Borç Listesi',
             default => 'Genel Borç Listesi',
         };
         $tableTitle = $dueTypeTitle.($showInactive ? ' - Eski/Pasif Hesaplar Dahil' : '');
@@ -1249,7 +1249,11 @@ class ReportController extends Controller
         $year = (int)$request->input('year', now()->year);
         $id   = $apartment->id;
         $filterDueType = $request->input('due_type', 'all');
-        $dueTypeLabel = match ($filterDueType) { 'aidat' => 'Aidat', 'malik_payi' => 'Kat Maliki Payı', default => 'Tüm Borçlar' };
+        $dueTypeLabel = match ($filterDueType) {
+            'aidat' => \App\Enums\DueType::Aidat->label(),
+            'malik_payi' => \App\Enums\DueType::MalikPayi->label(),
+            default => 'Tüm Borçlar',
+        };
         $availableYears = range(now()->year, max(now()->year - 5, 2020), -1);
 
         $totalDues    = (float) $this->annualDueQuery($id, $year, $filterDueType)->sum('amount');
@@ -1309,7 +1313,11 @@ class ReportController extends Controller
         $year = (int)$request->input('year', now()->year);
         $id   = $apartment->id;
         $filterDueType = $request->input('due_type', 'all');
-        $dueTypeLabel = match ($filterDueType) { 'aidat' => 'Aidat', 'malik_payi' => 'Kat Maliki Payı', default => 'Tüm Borçlar' };
+        $dueTypeLabel = match ($filterDueType) {
+            'aidat' => \App\Enums\DueType::Aidat->label(),
+            'malik_payi' => \App\Enums\DueType::MalikPayi->label(),
+            default => 'Tüm Borçlar',
+        };
         $availableYears = [];
 
         $totalDues    = (float) $this->annualDueQuery($id, $year, $filterDueType)->sum('amount');
@@ -1565,7 +1573,7 @@ class ReportController extends Controller
         }
         $reportDueType = $request->input('due_type', 'aidat');
         $onlyPeriodResidents = $reportDueType === 'aidat' && $request->boolean('only_period_residents', true);
-        $reportLabel = $reportDueType === 'malik_payi' ? 'Kat Malikleri Demirbaş Borç Tablosu' : 'Aidat Borç Tablosu';
+        $reportLabel = $reportDueType === 'malik_payi' ? 'Kat Maliki Borç Tablosu' : 'Daire Sakini Borç Tablosu';
         $id = $apartment->id;
 
         $accountsQuery = Account::withTrashed()->where('accounts.apartment_id', $id)
@@ -1723,7 +1731,7 @@ class ReportController extends Controller
         $hideAccountNames = $data['hideAccountNames'];
 
         $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet()->setTitle($data['reportDueType'] === 'malik_payi' ? 'Kat Maliki Borç Tablosu' : 'Aidat Borç Tablosu');
+        $sheet = $spreadsheet->getActiveSheet()->setTitle($data['reportDueType'] === 'malik_payi' ? 'Kat Maliki Borç Tablosu' : 'Daire Sakini Borç Tablosu');
         $headers = ['Daire No'];
         if (! $hideAccountNames) $headers[] = 'Hesap Adı';
         $headers[] = 'Geçmiş Borç (₺)';
@@ -1810,7 +1818,7 @@ class ReportController extends Controller
 
         $sheet->mergeCells("A2:{$lastCol}2");
         $sheet->setCellValue('A2', $data['rangeLabel']);
-        $sheet->setCellValue('A3', 'Gider İlişkisi: '.$data['expenseRelationLabel']);
+        $sheet->setCellValue('A3', 'Gider Türü: '.$data['expenseRelationLabel']);
         $sheet->getStyle('A2')->getFont()->setBold(true);
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 

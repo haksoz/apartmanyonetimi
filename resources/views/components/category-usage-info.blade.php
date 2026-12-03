@@ -19,11 +19,15 @@
     const owner = form.querySelector('[name="allow_malik_payi"]');
     const expense = form.querySelector('[name="allow_expense"]');
     const fixed = @json($fixedRelations ?? null);
+    const labels = {
+        aidat: @js(\App\Enums\ExpenseRelation::Aidat->label()),
+        malik_payi: @js(\App\Enums\ExpenseRelation::MalikPayi->label()),
+    };
     const refresh = () => {
         const invalid = expense.checked && !aidat.checked && !owner.checked;
         expense.setCustomValidity(invalid ? 'Gider girişi için en az bir borçlandırma kullanım alanı seçin.' : '');
-        const relations = fixed ?? (expense.checked ? [aidat.checked ? 'Ortak Kullanım Gideri' : '', owner.checked ? 'Kat Maliki Gideri' : ''].filter(Boolean) : []);
-        field.querySelector('[data-expense-type-info]').textContent = invalid ? 'Gider girişi için en az bir borçlandırma kullanım alanı seçin.' : (relations.map(value => ({aidat: 'Ortak Kullanım Gideri', malik_payi: 'Kat Maliki Gideri'})[value] || value).join(' ve ') || 'Gider türü atanmaz.');
+        const relations = fixed ?? (expense.checked ? [aidat.checked ? 'aidat' : '', owner.checked ? 'malik_payi' : ''].filter(Boolean) : []);
+        field.querySelector('[data-expense-type-info]').textContent = invalid ? 'Gider girişi için en az bir borçlandırma kullanım alanı seçin.' : (relations.map(value => labels[value]).join(' ve ') || 'Gider türü atanmaz.');
     };
     [aidat, owner, expense].forEach(input => input.addEventListener('change', refresh));
     refresh();

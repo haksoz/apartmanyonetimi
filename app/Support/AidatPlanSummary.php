@@ -52,7 +52,7 @@ class AidatPlanSummary
                 $accounts[] = [
                     'account_id' => $item['account']->id,
                     'unit_id' => $item['unit']->id,
-                    'label' => 'Daire '.$item['unit']->unit_no.' · '.$item['account']->name,
+                    'label' => 'No:'.str_pad($item['unit']->unit_no, 2, '0', STR_PAD_LEFT).' · '.$item['account']->name,
                     'account_type_label' => $item['account']->type_label,
                     'amount' => $calculation['snapshot'][$item['unit']->id],
                 ];
@@ -86,6 +86,7 @@ class AidatPlanSummary
             $amount += $newAmount;
             $rows[] = [
                 'period' => $period, 'label' => $date->locale('tr')->isoFormat('MMMM YYYY'),
+                'description' => DuePlan::defaultPeriodDescription($date),
                 'status' => $status, 'existing' => count($calculation['completed_account_ids']),
                 'existing_ids' => $calculation['completed_account_ids'],
                 'accounts' => $accounts, 'count' => $newCount, 'amount' => $newAmount,

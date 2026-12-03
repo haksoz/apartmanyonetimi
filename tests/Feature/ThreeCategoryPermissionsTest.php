@@ -27,16 +27,16 @@ class ThreeCategoryPermissionsTest extends TestCase
                 'apartment_id' => $apartment->id, 'name' => $name,
                 'allow_aidat' => true, 'allow_malik_payi' => true, 'allow_expense' => false,
             ]);
-            $this->assertSame(['Aidat', 'Kat Maliki Payı'], $category->usage_labels);
+            $this->assertSame(['Daire Sakini Borcu', 'Kat Maliki Borcu'], $category->usage_labels);
             $this->get(route('categories.edit', $category))->assertOk()
                 ->assertDontSee('name="allow_ceza"', false)
                 ->assertDontSee('name="allow_faiz"', false)
                 ->assertDontSee('name="allow_masraf_yansitma"', false);
             $this->put(route('categories.update', $category), [
-                'name' => $name.' Düzenlendi', 'is_active' => 1, 'allow_expense' => 1,
+                'name' => $name.' Düzenlendi', 'is_active' => 1, 'allow_aidat' => 1, 'allow_expense' => 1,
                 'allow_ceza' => 1, 'allow_faiz' => 1, 'allow_masraf_yansitma' => 1,
             ])->assertSessionHasNoErrors();
-            $this->assertSame(['Gider'], $category->fresh()->usage_labels);
+            $this->assertSame(['Daire Sakini Borcu', 'Gider'], $category->fresh()->usage_labels);
             $this->assertSame($name.' Düzenlendi', $category->fresh()->name);
         }
     }
@@ -75,9 +75,9 @@ class ThreeCategoryPermissionsTest extends TestCase
         $this->assertSame($before, $other->fresh()->getAttributes());
         foreach (['Masraf Yansıtma', 'Ceza', 'Faiz'] as $name) {
             $this->assertSame(1, Category::where('apartment_id', $apartment->id)->where('name', $name)->count());
-            $this->assertSame(['Aidat', 'Kat Maliki Payı'], Category::where('name', $name)->firstOrFail()->usage_labels);
+            $this->assertSame(['Daire Sakini Borcu', 'Kat Maliki Borcu'], Category::where('name', $name)->firstOrFail()->usage_labels);
         }
-        $this->assertSame(['Aidat'], $apartment->fresh()->defaultAidatCategory->usage_labels);
+        $this->assertSame(['Daire Sakini Borcu'], $apartment->fresh()->defaultAidatCategory->usage_labels);
         $this->assertDatabaseCount('dues', 0);
         $this->assertDatabaseCount('account_transactions', 0);
     }
@@ -115,7 +115,7 @@ class ThreeCategoryPermissionsTest extends TestCase
         $this->assertDatabaseCount('categories', 3);
         $this->assertSoftDeleted('categories', ['id' => $deleted->id, 'is_active' => false]);
         foreach (['Masraf Yansıtma', 'Faiz'] as $name) {
-            $this->assertSame(['Aidat', 'Kat Maliki Payı'], Category::where('name', $name)->firstOrFail()->usage_labels);
+            $this->assertSame(['Daire Sakini Borcu', 'Kat Maliki Borcu'], Category::where('name', $name)->firstOrFail()->usage_labels);
         }
     }
 }

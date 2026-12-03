@@ -14,7 +14,7 @@
     <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
         <div class="min-w-0 flex-1">
             <h1 class="text-2xl font-bold text-slate-950">
-                {{ $due->is_opening ? 'Açılış Borcu' : 'Aidat' }}
+                {{ $due->is_opening ? 'Açılış Borcu' : $due->due_type_label }}
             </h1>
         </div>
 
