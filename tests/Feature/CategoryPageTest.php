@@ -27,6 +27,10 @@ class CategoryPageTest extends TestCase
             'apartment_id' => $apartment->id,
             'name' => 'Elektrik',
             'type' => Category::TYPE_ALL,
+            'allow_aidat' => true,
+            'allow_malik_payi' => true,
+            'allow_expense' => true,
+            'expense_relations' => ['aidat', 'malik_payi'],
         ]);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
@@ -34,7 +38,14 @@ class CategoryPageTest extends TestCase
             ->get(route('categories.index'))
             ->assertStatus(200)
             ->assertSee('Kategoriler')
-            ->assertSee('Elektrik');
+            ->assertSee('Elektrik')
+            ->assertSeeInOrder([
+                'bg-sky-100 text-sky-800">Daire Sakini Borcu</li>',
+                'bg-violet-100 text-violet-800">Kat Maliki Borcu</li>',
+                'bg-amber-100 text-amber-800">Daire Sakini Gideri</li>',
+                'bg-emerald-100 text-emerald-800">Kat Maliki Gideri</li>',
+            ], false)
+            ->assertDontSee('>Gider</li>', false);
     }
 
     public function test_user_can_create_category_for_selected_apartment(): void

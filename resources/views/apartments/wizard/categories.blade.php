@@ -40,7 +40,7 @@
             </div>
 
             <fieldset>
-                <legend class="mb-2 text-sm font-semibold text-slate-700">Kullanım Alanları</legend>
+                <legend class="mb-2 text-sm font-semibold text-slate-700">Gösterilecek Yerler</legend>
                 <p class="mb-3 text-xs text-slate-500">Kategorinin kullanılabileceği borç ve gider işlemlerini seçin.</p>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach (\App\Support\CategoryUsage::LABELS as $permission => $label)

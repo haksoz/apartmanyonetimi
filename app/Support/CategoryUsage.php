@@ -8,9 +8,9 @@ use Illuminate\Validation\ValidationException;
 class CategoryUsage
 {
     public const LABELS = [
-        'allow_aidat' => 'Daire Sakini Borçlandırmasında Göster',
-        'allow_malik_payi' => 'Kat Maliki Borçlandırmasında Göster',
-        'allow_expense' => 'Gider Girişinde Göster',
+        'allow_aidat' => 'Aidatlar (Daire Sakini Borçlandırma)',
+        'allow_malik_payi' => 'Aidatlar (Kat Maliki Borçlandırma)',
+        'allow_expense' => 'Giderler',
     ];
 
     public static function attributes(array $input): array

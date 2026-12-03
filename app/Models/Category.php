@@ -207,7 +207,7 @@ class Category extends Model
             $isAidat = $default['name'] === 'Genel Aidat';
             $bothRelations = in_array($default['name'], ['Demirbaş', 'Bakım Onarım', 'Diğer'], true);
             $permissions = [
-                'allow_aidat' => true,
+                'allow_aidat' => ! in_array($default['name'], self::OPERATING_EXPENSE_CATEGORIES, true),
                 'allow_malik_payi' => $bothRelations,
                 'allow_expense' => ! $isAidat,
                 'expense_relations' => $isAidat ? [] : ($bothRelations ? ['aidat', 'malik_payi'] : ['aidat']),

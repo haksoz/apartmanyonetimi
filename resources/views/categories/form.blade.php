@@ -22,7 +22,7 @@
         </div>
 
         <fieldset>
-            <legend class="mb-2 text-sm font-semibold text-slate-700">Kullanım Alanları</legend>
+            <legend class="mb-2 text-sm font-semibold text-slate-700">Gösterilecek Yerler</legend>
             <div class="grid gap-3 sm:grid-cols-2">
                 @foreach (\App\Support\CategoryUsage::LABELS as $key => $label)
                     <label class="flex items-center gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700">

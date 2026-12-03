@@ -8,6 +8,7 @@ use App\Models\Apartment;
 use App\Models\ApartmentDataOperation;
 use App\Models\Category;
 use App\Models\QuoteRequest;
+use App\Models\Subscription;
 use App\Models\SubscriptionItem;
 use App\Models\Unit;
 use App\Services\LateCompensationEnrollment;
@@ -31,7 +32,7 @@ class ApartmentController extends Controller
     public function index()
     {
         $currentApartment = session('current_apartment_id')
-            ? Apartment::with(['units', 'accounts.unit'])->findOrFail(session('current_apartment_id'))
+            ? Apartment::with(['units', 'accounts.unit', 'managerUnit', 'managers'])->findOrFail(session('current_apartment_id'))
             : null;
 
         if (! $currentApartment) {
@@ -69,6 +70,8 @@ class ApartmentController extends Controller
         return view('apartments.show', [
             'apartment' => $currentApartment,
             'isOwner' => $isOwner,
+            'subscriptionNumber' => $isOwner ? $this->subscriptionNumber($currentApartment) : null,
+            'management' => $this->management($currentApartment),
             'hasImported' => $hasImported,
             'lateCompensationPolicies' => $lateCompensationPolicies,
             'lateCompensationPreview' => $lateCompensationPreview,
@@ -183,7 +186,7 @@ class ApartmentController extends Controller
     public function show(string $id)
     {
         $apartment = Apartment::query()
-            ->with(['units', 'accounts.unit'])
+            ->with(['units', 'accounts.unit', 'managerUnit', 'managers'])
             ->when(! auth()->user()->isAdmin(), function ($query) {
                 $query->whereHas('members', function ($query) {
                     $query->whereKey(auth()->id());
@@ -209,7 +212,41 @@ class ApartmentController extends Controller
         $importBlockReason = $isOwner ? app(BulkImportGuard::class)->reason($apartment) : null;
         $importDeleteReason = $isOwner ? app(BulkImportGuard::class)->deleteReason($apartment) : null;
 
-        return view('apartments.show', compact('apartment', 'isOwner', 'hasImported', 'serviceHistory', 'importBlockReason', 'importDeleteReason'));
+        $subscriptionNumber = $isOwner ? $this->subscriptionNumber($apartment) : null;
+        $management = $this->management($apartment);
+
+        return view('apartments.show', compact('apartment', 'isOwner', 'subscriptionNumber', 'management', 'hasImported', 'serviceHistory', 'importBlockReason', 'importDeleteReason'));
+    }
+
+    private function subscriptionNumber(Apartment $apartment): ?string
+    {
+        return $apartment->subscriptions()
+            ->orderByRaw('case when status = ? then 0 else 1 end', [Subscription::STATUS_ACTIVE])
+            ->orderByDesc('id')
+            ->value('subscription_no');
+    }
+
+    private function management(Apartment $apartment): array
+    {
+        $residentsByUser = $apartment->accounts
+            ->whereNotNull('user_id')
+            ->whereIn('type', [Account::TYPE_OWNER, Account::TYPE_TENANT])
+            ->groupBy('user_id');
+
+        return $apartment->managers->map(function ($manager) use ($apartment, $residentsByUser) {
+            $linkedAccounts = $residentsByUser->get($manager->id, collect());
+            $activeAccounts = $linkedAccounts->filter(fn (Account $account) => $account->unit && ! $account->residenceHasEnded());
+            $account = $activeAccounts->firstWhere('unit_id', $apartment->manager_unit_id)
+                ?? ($activeAccounts->pluck('unit_id')->unique()->count() === 1 ? $activeAccounts->first() : null);
+            $legacyUnit = $linkedAccounts->isEmpty() && (int) $apartment->user_id === $manager->id
+                ? $apartment->managerUnit : null;
+
+            return [
+                'name' => $manager->name,
+                'unitNo' => $account?->unit->unit_no ?? $legacyUnit?->unit_no,
+                'role' => $account?->type_label,
+            ];
+        })->all();
     }
 
     /**
