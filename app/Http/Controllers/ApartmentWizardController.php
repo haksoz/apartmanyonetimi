@@ -53,7 +53,7 @@ class ApartmentWizardController extends Controller
         $setup->save($apartment, $request->user(), $validated);
 
         return redirect()->route('apartments.wizard.cash-box', $apartment)
-            ->with('status', 'Yönetici bilgileriniz kaydedildi. Şimdi kasanızı oluşturun.');
+            ->with('status', 'Apartmanla ilişkiniz kaydedildi.');
     }
 
     public function cashBoxStep(Apartment $apartment): RedirectResponse|View
@@ -71,6 +71,7 @@ class ApartmentWizardController extends Controller
         return view('apartments.wizard.cash-box', [
             'apartment' => $apartment,
             'activeStep' => 3,
+            'openingDate' => $apartment->account_opening_date ?? $apartment->created_at,
         ]);
     }
 
@@ -82,7 +83,9 @@ class ApartmentWizardController extends Controller
             return redirect()->route('apartments.wizard.manager', $apartment);
         }
 
-        $hasAmount = abs((float) $request->input('opening_balance', 0)) >= 0.01;
+        $openingBalance = $request->input('opening_balance');
+        $amount = is_numeric($openingBalance) ? round((float) $openingBalance, 2) : 0.0;
+        $hasAmount = $amount >= 0.01;
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:255'],
@@ -90,16 +93,14 @@ class ApartmentWizardController extends Controller
             'iban' => ['nullable', 'string', 'max:255'],
             'account_number' => ['nullable', 'string', 'max:255'],
             'opening_balance' => ['nullable', 'numeric', 'min:0'],
-            'opening_side' => ['nullable', Rule::requiredIf($hasAmount), Rule::in(['income', 'expense'])],
-            'opening_date' => ['nullable', 'date', Rule::requiredIf($hasAmount)],
+            'opening_side' => [Rule::excludeIf(! $hasAmount), 'required', Rule::in(['income', 'expense'])],
         ], [
-            'opening_balance.min' => 'Açılış bakiyesi sıfır veya daha büyük olmalıdır. Yönü giriş veya çıkış olarak seçin.',
+            'opening_balance.min' => 'Açılış bakiyesi sıfır veya daha büyük olmalıdır.',
             'opening_side.required' => 'Açılış bakiyesi için giriş veya çıkış seçin.',
             'opening_side.in' => 'Açılış bakiyesi için giriş veya çıkış seçin.',
-            'opening_date.required' => 'Açılış bakiyesi için açılış tarihi zorunludur.',
         ]);
 
-        DB::transaction(function () use ($apartment, $validated) {
+        DB::transaction(function () use ($apartment, $validated, $amount, $hasAmount) {
             $cashBox = CashBox::create([
                 'apartment_id' => $apartment->id,
                 'name' => $validated['name'],
@@ -110,8 +111,7 @@ class ApartmentWizardController extends Controller
                 'is_active' => true,
             ]);
 
-            $amount = round(abs((float) ($validated['opening_balance'] ?? 0)), 2);
-            if ($amount < 0.01) {
+            if (! $hasAmount) {
                 return;
             }
 
@@ -121,7 +121,7 @@ class ApartmentWizardController extends Controller
                 'type' => $validated['opening_side'],
                 'description' => 'Açılış bakiyesi',
                 'amount' => $amount,
-                'transaction_date' => $validated['opening_date'],
+                'transaction_date' => ($apartment->account_opening_date ?? $apartment->created_at)->toDateString(),
                 'is_active' => true,
             ]);
         });

@@ -35,7 +35,7 @@ class ApartmentSetupDialogTest extends TestCase
         foreach (['manager', 'cash-box', 'units', 'categories'] as $step) {
             // Closing returns to the panel even while this apartment stays selected.
             $this->get(route('subscriber.dashboard'))->assertOk()
-                ->assertSee('Yarım Kurulum')->assertSee('Kurulum tamamlanmadı')
+                ->assertSee('Yarım Kurulum')->assertSee('Kuruluma Devam Et')
                 ->assertDontSee('id="apartment-setup-dialog"', false);
             $this->post(route('subscriber.apartment.update'), ['apartment_id' => $apartment->id])
                 ->assertRedirect(route('apartments.wizard.'.$step, $apartment));
@@ -51,7 +51,7 @@ class ApartmentSetupDialogTest extends TestCase
         $this->assertTrue($apartment->fresh()->isSetupCompleted());
         $this->post(route('subscriber.apartment.update'), ['apartment_id' => $apartment->id])
             ->assertRedirect(route('dashboard'));
-        $this->get(route('subscriber.dashboard'))->assertOk()->assertDontSee('Kurulum tamamlanmadı');
+        $this->get(route('subscriber.dashboard'))->assertOk()->assertDontSee('Kuruluma Devam Et');
         $this->assertSame(1, $apartment->cashBoxes()->count());
         $this->assertSame(4, $apartment->units()->count());
     }
@@ -76,7 +76,7 @@ class ApartmentSetupDialogTest extends TestCase
             $this->get(route('subscriber.dashboard'))->assertOk()->assertSee('120 Daireli Apartman')
                 ->assertSee('Özel teklif talepleriniz')
                 ->assertDontSee('id="apartment-setup-dialog"', false)
-                ->assertDontSee('id="first-apartment-dialog"', false);
+                ->assertDontSee('id="first-apartment-setup"', false);
         }
         $this->post(route('subscriber.apartments.store'), [
             'name' => '120 Daireli Apartman', 'address' => 'Adres', 'unit_count' => 120,

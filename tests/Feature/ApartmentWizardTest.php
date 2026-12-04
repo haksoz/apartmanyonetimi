@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\Apartment;
+use App\Models\CashTransaction;
 use App\Models\Category;
 use App\Models\Package;
 use App\Models\Unit;
@@ -47,11 +48,53 @@ class ApartmentWizardTest extends TestCase
     public function test_cash_box_step_suggests_nakit_kasa(): void
     {
         [$user, $apartment] = $this->createOwnerWithApartment();
+        $apartment->update(['account_opening_date' => '2026-01-01']);
 
         $this->actingAs($user)
             ->get(route('apartments.wizard.cash-box', $apartment))
             ->assertOk()
-            ->assertSee('value="Nakit Kasa"', false);
+            ->assertSee('value="Nakit Kasa"', false)
+            ->assertSee('01.01.2026')
+            ->assertDontSee('name="opening_date"', false)
+            ->assertSee('id="opening-balance-details" class="min-w-0"  hidden disabled', false);
+    }
+
+    public function test_zero_opening_balance_ignores_unused_direction_and_date(): void
+    {
+        [$user, $apartment] = $this->createOwnerWithApartment();
+
+        $this->actingAs($user)->post(route('apartments.wizard.cash-box.store', $apartment), [
+            'name' => 'Nakit Kasa',
+            'opening_balance' => '0',
+            'opening_side' => 'expense',
+            'opening_date' => 'geçersiz',
+        ])->assertRedirect(route('apartments.wizard.units', $apartment))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('cash_boxes', ['apartment_id' => $apartment->id, 'name' => 'Nakit Kasa']);
+        $this->assertDatabaseMissing('cash_transactions', ['apartment_id' => $apartment->id]);
+    }
+
+    public function test_opening_balance_requires_direction_and_uses_the_apartment_opening_date(): void
+    {
+        [$user, $apartment] = $this->createOwnerWithApartment();
+        $apartment->update(['account_opening_date' => '2026-01-01']);
+        $url = route('apartments.wizard.cash-box.store', $apartment);
+        $payload = ['name' => 'Nakit Kasa', 'opening_balance' => '0.005'];
+
+        $this->actingAs($user)->post($url, $payload)->assertSessionHasErrors('opening_side');
+        $this->assertDatabaseMissing('cash_boxes', ['apartment_id' => $apartment->id]);
+
+        $this->post($url, $payload + ['opening_side' => 'expense', 'opening_date' => '2026-06-01'])
+            ->assertRedirect(route('apartments.wizard.units', $apartment));
+
+        $this->assertDatabaseHas('cash_transactions', [
+            'apartment_id' => $apartment->id,
+            'type' => 'expense',
+            'description' => 'Açılış bakiyesi',
+            'amount' => '0.01',
+        ]);
+        $openingTransaction = CashTransaction::query()->where('apartment_id', $apartment->id)->sole();
+        $this->assertSame('2026-01-01', $openingTransaction->transaction_date->toDateString());
     }
 
     public function test_cash_box_step_redirects_to_units_when_cash_box_exists(): void

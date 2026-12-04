@@ -99,10 +99,15 @@ class SubscriptionOrderTest extends TestCase
             ->assertOk()
             ->assertSee('Süresi Bitmiş Apartman')
             ->assertSee('Ücretsiz')
-            ->assertSee('Ücretliye Geç')
-            ->assertSee(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]), false)
+            ->assertSee(route('subscriber.apartments.show', $apartment), false)
+            ->assertDontSee('Ücretliye Geç')
             ->assertDontSee('data-pay-modal', false)
             ->assertDontSee('Aboneliğiniz Sona Erdi');
+
+        $this->get(route('subscriber.apartments.show', $apartment))
+            ->assertOk()
+            ->assertSee('Ücretliye Geç')
+            ->assertSee(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]), false);
     }
 
     public function test_order_page_lists_the_managers_apartments(): void

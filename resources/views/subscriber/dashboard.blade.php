@@ -25,44 +25,54 @@
         </div>
     @endforeach
     @if ($apartments->isNotEmpty())
-        <section class="mb-8">
-            @if ($showApartmentCreate && $apartmentLimit !== null && ! $canCreateApartment)
-                <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                    Apartman açma hakkınız {{ $apartmentCount }}/{{ $apartmentLimit }} dir. Tanımlı limitinize ulaştınız.
-                    <span class="mt-1 block">Daha fazla apartman yönetimi için AidatCep ile iletişime geçin.</span>
+        <section class="mb-8" aria-labelledby="managed-apartments-title">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h1 id="managed-apartments-title" class="text-2xl font-bold text-slate-950">Yönettiğim apartmanlar</h1>
+                    @if ($apartmentLimit !== null && $canCreateApartment)
+                        <p class="mt-1 text-sm text-slate-600">{{ $apartmentLimit - $apartmentCount }} apartman daha oluşturabilirsiniz.</p>
+                    @elseif (! $canCreateApartment)
+                        <p class="mt-1 text-sm text-slate-600">Ek apartman oluşturma hakkı için <a href="mailto:info@aidatcep.com" class="font-medium text-emerald-800 underline">AidatCep ile iletişime geçin</a>.</p>
+                    @endif
                 </div>
-            @elseif ($showApartmentCreate && $apartmentLimit !== null && $canCreateApartment)
-                <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                    Apartman açma hakkınız {{ $apartmentCount }}/{{ $apartmentLimit }} dir. Yeni apartman oluşturabilirsiniz.
-                    <a href="{{ route('subscriber.apartments.create') }}" class="font-semibold text-emerald-800 underline">+ Yeni Apartman Oluştur</a>
-                </div>
-            @elseif ($showApartmentCreate && $apartmentLimit === null)
-                <div class="mb-4">
-                    <p class="text-sm text-slate-600">Yeni apartman oluşturma limitiniz tanımlı değil. Apartman yönetmek için AidatCep ile iletişime geçin.</p>
-                </div>
-            @endif
+                @if ($canCreateApartment)
+                    <a href="{{ route('subscriber.apartments.create') }}" class="inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Yeni Apartman Oluştur</a>
+                @endif
+            </div>
             @include('subscriber.partials.apartment-cards', ['showDetails' => true])
         </section>
-    @elseif ($showApartmentCreate)
-        <section class="mb-8">
-            <a href="{{ route('subscriber.apartments.create') }}" class="inline-flex rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Yeni Apartman Oluştur</a>
+    @elseif ($residenceAccounts->isEmpty())
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="empty-panel-title">
+            <h1 id="empty-panel-title" class="text-2xl font-bold text-slate-950">Abone Paneli</h1>
+            @if (! $hasPendingLegalConsent && $showApartmentCreate && $pendingQuoteRequests->isEmpty())
+                <div id="first-apartment-setup" class="mt-5 grid gap-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 sm:p-6 lg:grid-cols-2">
+                    <div>
+                        <h2 class="text-lg font-semibold text-emerald-950">İlk apartmanınızı oluşturun</h2>
+                        <p class="mt-2 text-sm leading-relaxed text-emerald-900">
+                            @if ($apartmentLimit !== null && $apartmentCount < $apartmentLimit)
+                                Ücretsiz olarak <strong>{{ $apartmentLimit - $apartmentCount }} apartman</strong> oluşturabilirsiniz.
+                            @endif
+                            İlk apartmanınızı ekleyerek AidatCep’i kullanmaya başlayın.
+                        </p>
+                        <a href="{{ route('subscriber.apartments.create') }}" class="mt-4 inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Apartman Oluştur</a>
+                    </div>
+                    <div class="border-t border-emerald-200 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                        <h3 class="text-sm font-semibold text-emerald-950">Kurulumda sizi neler bekliyor?</h3>
+                        <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-emerald-900">
+                            <li>Apartman bilgilerini ve daire sayısını girin.</li>
+                            <li>Yönetici bilgilerinizi tamamlayın.</li>
+                        </ol>
+                    </div>
+                </div>
+            @else
+                <p class="mt-2 text-sm text-slate-600">Henüz yönettiğiniz bir apartman bulunmuyor.</p>
+                @if (! $canCreateApartment && ($apartmentCount ?? 0) === 0)
+                    <a href="{{ route('profile.edit') }}#apartment-management" class="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">Apartman yönetimi için destek alın</a>
+                @elseif ($pendingQuoteRequests->isNotEmpty() && $showApartmentCreate)
+                    <a href="{{ route('subscriber.apartments.create') }}" class="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">Yeni Apartman Oluştur</a>
+                @endif
+            @endif
         </section>
-    @endif
-
-    @if (! $hasPendingLegalConsent && $apartments->isEmpty() && $showApartmentCreate && $canCreateApartment && $pendingQuoteRequests->isEmpty())
-        <dialog id="first-apartment-dialog" aria-labelledby="first-apartment-title" aria-describedby="first-apartment-description" class="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl border-0 bg-white p-6 shadow-xl backdrop:bg-slate-950/50">
-            <h2 id="first-apartment-title" class="text-xl font-bold text-slate-950">İlk apartmanınızı oluşturun</h2>
-            <p id="first-apartment-description" class="mt-3 text-sm text-slate-600">Henüz yönettiğiniz bir apartman bulunmuyor. Apartman oluşturma hakkınız var; ilk apartmanınızı ekleyerek kuruluma başlayabilirsiniz.</p>
-            <div class="mt-6 flex flex-wrap justify-end gap-3">
-                <form method="dialog">
-                    <button type="submit" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Daha sonra</button>
-                </form>
-                <a href="{{ route('subscriber.apartments.create') }}" autofocus class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Apartman Oluştur</a>
-            </div>
-        </dialog>
-        <script>
-            document.getElementById('first-apartment-dialog').showModal();
-        </script>
     @endif
 
     @if ($residenceAccounts->isNotEmpty())

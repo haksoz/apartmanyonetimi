@@ -64,4 +64,58 @@ class RegistrationPackageTest extends TestCase
             'max_apartments' => 1,
         ]);
     }
+
+    public function test_registration_rejects_array_email_and_oversized_multibyte_password(): void
+    {
+        $password = str_repeat('ş', 37);
+
+        $this->from(route('register'))->post(route('register'), [
+            'name' => 'Test Manager',
+            'email' => ['manager@example.com'],
+            'phone' => '0555123456',
+            'address' => 'Test adresi',
+            'password' => $password,
+            'password_confirmation' => $password,
+            'human_answer' => 3,
+            'accept_membership' => 'no',
+        ])->assertRedirect(route('register'))
+            ->assertSessionHasErrors(['email', 'phone', 'password', 'human_answer', 'accept_membership', 'accept_privacy'])
+            ->assertSessionHasErrors(['email' => 'Geçerli bir e-posta adresi girin.'])
+            ->assertSessionMissing('_old_input.password')
+            ->assertSessionMissing('_old_input.password_confirmation');
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('name="email" maxlength="100" type="email" value=""', false)
+            ->assertDontSee('name="accept_membership" value="1" class="mt-0.5" checked', false);
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_wrong_security_answer_preserves_contact_details_and_consents(): void
+    {
+        $this->withSession([
+            'register_challenge' => ['a' => 2, 'b' => 3, 'sum' => 5, 'opened_at' => now()->subSeconds(10)->timestamp],
+        ])->from(route('register'))->post(route('register'), [
+            'name' => 'Test Manager',
+            'email' => 'manager@example.com',
+            'phone' => '5551234567',
+            'address' => 'Test adresi',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'human_answer' => 6,
+            'accept_membership' => '1',
+            'accept_privacy' => '1',
+        ])->assertRedirect(route('register'))
+            ->assertSessionHasErrors('human_answer')
+            ->assertSessionHasInput('phone', '5551234567')
+            ->assertSessionHasInput('address', 'Test adresi')
+            ->assertSessionHasInput('accept_membership', '1')
+            ->assertSessionHasInput('accept_privacy', '1')
+            ->assertSessionMissing('_old_input.human_answer')
+            ->assertSessionMissing('_old_input.password')
+            ->assertSessionMissing('_old_input.password_confirmation');
+
+        $this->assertDatabaseCount('users', 0);
+    }
 }
