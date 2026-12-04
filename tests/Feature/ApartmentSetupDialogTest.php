@@ -36,6 +36,7 @@ class ApartmentSetupDialogTest extends TestCase
             // Closing returns to the panel even while this apartment stays selected.
             $this->get(route('subscriber.dashboard'))->assertOk()
                 ->assertSee('Yarım Kurulum')->assertSee('Kuruluma Devam Et')
+                ->assertDontSee('Aylık satın al')
                 ->assertDontSee('id="apartment-setup-dialog"', false);
             $this->post(route('subscriber.apartment.update'), ['apartment_id' => $apartment->id])
                 ->assertRedirect(route('apartments.wizard.'.$step, $apartment));

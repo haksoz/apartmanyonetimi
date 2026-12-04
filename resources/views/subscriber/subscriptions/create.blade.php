@@ -12,7 +12,6 @@
             $monthly = $apartment->monthly_quote;
             $yearly = $apartment->yearly_quote;
             $billingMode = old('billing_mode', $billingProfiles->isEmpty() ? 'new' : 'existing');
-            $reopenThisPay = $errors->any();
             $payModalId = 'subscription-checkout';
             $reopenPayModal = true;
             $payStep = $errors->hasAny(['period', 'quote_signature', 'apartment_ids']) ? 'plan'

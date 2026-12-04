@@ -73,7 +73,8 @@ class SubscriptionOrderTest extends TestCase
             ->assertSee('Süreli Apartman')
             ->assertSee('Ücretli')
             ->assertSee('Paketinizin bitmesine')
-            ->assertSee($expiry->format('d.m.Y'));
+            ->assertSee($expiry->format('d.m.Y'))
+            ->assertDontSee('Aylık satın al');
     }
 
     public function test_expired_coverage_leaves_the_apartment_on_the_free_card(): void
@@ -100,7 +101,7 @@ class SubscriptionOrderTest extends TestCase
             ->assertSee('Süresi Bitmiş Apartman')
             ->assertSee('Ücretsiz')
             ->assertSee(route('subscriber.apartments.show', $apartment), false)
-            ->assertDontSee('Ücretliye Geç')
+            ->assertSee('Aylık satın al')
             ->assertDontSee('data-pay-modal', false)
             ->assertDontSee('Aboneliğiniz Sona Erdi');
 
@@ -108,6 +109,39 @@ class SubscriptionOrderTest extends TestCase
             ->assertOk()
             ->assertSee('Ücretliye Geç')
             ->assertSee(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]), false);
+    }
+
+    public function test_free_apartment_card_offers_both_periods_and_preselects_the_chosen_period(): void
+    {
+        $manager = User::factory()->withBankTransfer()->create();
+        $apartment = Apartment::factory()->forUser($manager)->create([
+            'name' => 'Çınar Apartmanı',
+            'code' => 'W74G',
+            'unit_count' => 12,
+            'setup_completed_at' => now(),
+        ]);
+        $apartment->members()->attach($manager->id, ['role' => 'owner', 'is_active' => true]);
+        app(SubscriptionCheckout::class)->openFree($manager, $apartment);
+
+        $monthlyUrl = route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id, 'period' => 'monthly']);
+        $yearlyUrl = route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id, 'period' => 'yearly']);
+
+        $this->actingAs($manager)->get(route('subscriber.dashboard'))
+            ->assertOk()
+            ->assertSee('W74G')
+            ->assertSee('Aidatların otomatik oluşturulması')
+            ->assertSee('Fiyatlara KDV dahildir.')
+            ->assertSee($monthlyUrl)
+            ->assertSee($yearlyUrl);
+
+        foreach (['monthly' => $monthlyUrl, 'yearly' => $yearlyUrl] as $period => $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertViewHas('selectedApartmentId', $apartment->id)
+                ->assertSee('name="period" value="'.$period.'" class="mt-1" checked', false);
+        }
+
+        $this->assertDatabaseCount('user_subscriptions', 0);
     }
 
     public function test_order_page_lists_the_managers_apartments(): void

@@ -16,8 +16,10 @@
             $ownPending = $pending && (int) $pending->subscription->user_id === (int) auth()->id();
             $renewSoon = $ownActive && $paidUntil && $paidUntil->copy()->startOfDay()->lessThanOrEqualTo(now()->startOfDay()->addDays(7));
             $daysLeft = $renewSoon ? (int) now()->startOfDay()->diffInDays($paidUntil->copy()->startOfDay()) : null;
-            $needsQuote = ($apartment->monthly_quote['requires_quote'] ?? false) && ! $active;
-            $canRenew = $apartment->can_purchase && ! $pending && ! $needsQuote;
+            $monthly = $apartment->monthly_quote;
+            $yearly = $apartment->yearly_quote;
+            $needsQuote = ($monthly['requires_quote'] ?? false) && ! $active;
+            $canRenew = $apartment->can_purchase && ! $pending;
         @endphp
 
         <article @class([
@@ -76,10 +78,32 @@
                 @if ($showDetails ?? false)
                     <a href="{{ route('subscriber.apartments.show', $apartment) }}" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Ayrıntılar</a>
                 @endif
-                @if (! $nextStep && $canRenew && ($renewSoon || (! $active && $expired)))
+                @if (! $nextStep && $canRenew && $renewSoon)
                     <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="rounded-lg border border-amber-300 px-4 py-2.5 text-sm font-semibold text-amber-950 hover:bg-amber-50">Yenile</a>
                 @endif
             </div>
+
+            @if (! $nextStep && ! $active && ! $pending && $apartment->can_purchase)
+                <section class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 sm:p-4">
+                    <h3 class="text-sm font-semibold text-emerald-950">{{ $expired ? 'Ücretli kullanımı yenileyin' : 'Ücretli kullanıma geçin' }}</h3>
+                    @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 grid list-disc gap-x-4 gap-y-1 pl-4 text-xs leading-relaxed text-emerald-900 sm:grid-cols-2'])
+                    @if ($needsQuote)
+                        <a href="mailto:info@aidatcep.com" class="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">Fiyat bilgisi için iletişime geçin</a>
+                    @else
+                        <p class="mt-3 text-xs text-emerald-900">Fiyatlara KDV dahildir.</p>
+                        <div class="mt-2 grid grid-cols-2 gap-2">
+                            @foreach (['monthly' => ['Aylık', $monthly], 'yearly' => ['Yıllık', $yearly]] as $period => [$label, $quote])
+                                @if (isset($quote['amount']))
+                                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id, 'period' => $period]) }}" class="min-w-0 rounded-lg border border-emerald-200 bg-white px-3 py-2.5 hover:border-emerald-700 hover:bg-emerald-100">
+                                        <span class="block text-sm font-semibold text-slate-950">{{ number_format($quote['amount'], 2, ',', '.') }} ₺</span>
+                                        <span class="mt-0.5 block text-xs font-semibold text-emerald-800">{{ $label }} {{ $expired ? 'yenile' : 'satın al' }}</span>
+                                    </a>
+                                @endif
+                            @endforeach
+                        </div>
+                    @endif
+                </section>
+            @endif
         </article>
     @endforeach
 </div>
