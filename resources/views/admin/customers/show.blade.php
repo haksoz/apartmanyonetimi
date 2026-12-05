@@ -47,15 +47,21 @@
 
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Müşteri</p>
+            <p @class([
+                'inline-flex rounded-md px-2 py-1 text-xs font-semibold',
+                'bg-emerald-50 text-emerald-800' => $isManagementCustomer,
+                'bg-sky-50 text-sky-800' => ! $isManagementCustomer,
+            ])>{{ $isManagementCustomer ? 'Yönetim müşterisi' : 'Portal müşterisi' }}</p>
             <h1 class="mt-1 text-2xl font-bold text-slate-900">{{ $customer->name ?: '—' }}</h1>
             @if ($customer->deactivated_at)
                 <p class="mt-1 text-sm font-semibold text-slate-500">Pasif</p>
             @endif
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            @if ($isManagementCustomer)
             <a href="{{ route('admin.checkout-journeys.index', ['customer' => $customer->id]) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Ücretli kullanım geçmişi</a>
             <a href="{{ route('admin.customers.billing-profiles.index', $customer) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Fatura profilleri</a>
+            @endif
             @if ($customer->deactivated_at)
                 <form method="POST" action="{{ route('admin.customers.activate', $customer) }}">
                     @csrf
@@ -128,21 +134,27 @@
         </form>
     </section>
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    <div class="mt-6 grid gap-6 {{ $isManagementCustomer ? 'lg:grid-cols-2' : '' }}">
         <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-6">
             <div class="flex items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold text-slate-900">Aktif apartman limiti</h2>
-                <button type="button" data-edit-target="customer-quota-form" aria-controls="customer-quota-form-fields" aria-expanded="{{ $quotaEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-quota-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $quotaEditing])>Düzelt</button>
+                <h2 class="text-lg font-semibold text-slate-900">{{ $isManagementCustomer ? 'Aktif apartman limiti' : 'Apartman oluşturma hakkı' }}</h2>
+                <button type="button" data-edit-target="customer-quota-form" aria-controls="customer-quota-form-fields" aria-expanded="{{ $quotaEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-quota-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $quotaEditing])>{{ $isManagementCustomer ? 'Düzelt' : 'Limit tanımla' }}</button>
             </div>
+            @if ($isManagementCustomer)
             <p class="mt-1 text-sm text-slate-500">Yalnızca kabul edilmiş yönetici üyelikleri sayılır. Daire üyeliği ve pasif apartmanlar bu sayıya girmez. Boş bırakılırsa yeni apartman oluşturulamaz. Mevcut apartman erişimleri korunur.</p>
+            @else
+                <p class="mt-1 text-sm text-slate-600">Bu kullanıcı portalda bağlı daire hesaplarını takip edebilir. Apartman oluşturma limiti tanımladığınızda yönetim müşterisine dönüşür.</p>
+            @endif
             <form id="customer-quota-form" data-customer-editor method="POST" action="{{ route('admin.customers.quota.update', $customer) }}" class="mt-4">
                 <fieldset id="customer-quota-form-fields" data-edit-fields @disabled(! $quotaEditing) class="min-w-0 flex flex-wrap items-end gap-3">
                     @csrf
                     @method('PATCH')
+                    @if ($isManagementCustomer)
                     <div class="text-sm">
                         <div class="text-slate-500">Aktif apartman</div>
                         <div class="mt-1 text-2xl font-bold text-slate-900">{{ $activeApartmentCount }}</div>
                     </div>
+                    @endif
                     <label class="block text-sm text-slate-700">
                         Limit
                         <input type="number" name="max_apartments" data-saved-value="{{ $apartmentLimit ?? '' }}" min="1" max="1000" value="{{ old('max_apartments', $apartmentLimit) }}" class="mt-1 w-32 rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
@@ -156,6 +168,7 @@
             </form>
         </section>
 
+        @if ($isManagementCustomer)
         <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-6">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="text-lg font-semibold text-slate-900">Ödeme yöntemleri</h2>
@@ -179,8 +192,10 @@
                 </fieldset>
             </form>
         </section>
+        @endif
     </div>
 
+    @if ($isManagementCustomer)
     <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-xl border border-slate-200 bg-white p-5">
             <div class="text-sm text-slate-500">Apartmanlar</div>
@@ -344,6 +359,36 @@
             </table>
         </div>
     </section>
+
+    @else
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6" aria-labelledby="portal-accounts-title">
+            <h2 id="portal-accounts-title" class="text-lg font-semibold text-slate-900">Bağlı daire hesapları</h2>
+            @if ($portalAccounts->isEmpty())
+                <p class="mt-2 text-sm text-slate-600">Bu müşteriye bağlı daire hesabı yok.</p>
+            @else
+                <ul class="mt-3 divide-y divide-slate-100">
+                    @foreach ($portalAccounts as $portalAccount)
+                        <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3 text-sm">
+                            <div>
+                                <p class="font-semibold text-slate-900">{{ $portalAccount->apartment?->name ?? $portalAccount->name }}</p>
+                                <p class="mt-0.5 text-slate-600">
+                                    @if ($portalAccount->unit)
+                                        Daire {{ str_pad($portalAccount->unit->unit_no, 2, '0', STR_PAD_LEFT) }} ·
+                                    @endif
+                                    {{ $portalAccount->type_label }}
+                                </p>
+                            </div>
+                            @if ($portalAccount->portalIsSuspended())
+                                <span class="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">Erişim geçici durduruldu</span>
+                            @elseif ($portalAccount->account_end_date || ! $portalAccount->is_active)
+                                <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">Geçmiş hesap</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
 
     <div id="customer-password-modal" data-open="{{ $errors->has('password') ? '1' : '0' }}" @class([
         'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4',

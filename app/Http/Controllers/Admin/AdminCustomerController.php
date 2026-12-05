@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Account;
 use App\Models\Apartment;
 use App\Models\ApartmentDataOperation;
 use App\Models\Subscription;
@@ -305,6 +306,22 @@ class AdminCustomerController extends Controller
         $apartmentLimit = app(UserApartmentQuota::class)->definedLimit($customer);
         $deletionBlockReason = $this->customerDeletionBlockReason($customer);
         $memberDeletionNeedsConfirmation = $this->memberDeletionNeedsConfirmation($customer);
+        $isManagementCustomer = User::query()->whereKey($customer->id)
+            ->where(fn (Builder $query) => $this->constrainManagementCustomers($query))
+            ->exists();
+
+        if (! $isManagementCustomer) {
+            $portalAccounts = $customer->accounts()
+                ->whereIn('type', [Account::TYPE_OWNER, Account::TYPE_TENANT])
+                ->with(['apartment:id,name', 'unit:id,unit_no'])
+                ->orderBy('name')
+                ->get();
+
+            return view('admin.customers.show', compact(
+                'customer', 'isManagementCustomer', 'portalAccounts', 'activeApartmentCount', 'apartmentLimit',
+                'deletionBlockReason', 'memberDeletionNeedsConfirmation',
+            ));
+        }
 
         $managementPeriods = $customer->managementPeriods()->with('apartment')
             ->orderByDesc('started_at')->orderByDesc('id')->get();
@@ -408,6 +425,7 @@ class AdminCustomerController extends Controller
 
         return view('admin.customers.show', compact(
             'customer',
+            'isManagementCustomer',
             'subscriptions',
             'apartmentSubscriptions',
             'orders',
@@ -469,19 +487,9 @@ class AdminCustomerController extends Controller
 
     private function applyCustomerFilter(Builder $query, string $filter): void
     {
-        $ownerMembership = function ($query): void {
-            $query->where('apartments.is_active', true)
-                ->where('apartment_user.role', 'owner')
-                ->where('apartment_user.is_active', true);
-        };
-
         if ($filter === 'uyeler') {
             $query->whereNotNull('activated_at')
-                ->where('role', '!=', User::ROLE_MANAGER)
-                ->whereDoesntHave('apartments', $ownerMembership)
-                ->whereDoesntHave('ownedApartments', fn ($q) => $q->withTrashed())
-                ->whereDoesntHave('managementPeriods')
-                ->whereDoesntHave('subscriptions', fn ($q) => $q->withTrashed()->commercial());
+                ->whereNot(fn (Builder $query) => $this->constrainManagementCustomers($query));
 
             return;
         }
@@ -491,12 +499,20 @@ class AdminCustomerController extends Controller
         }
 
         $query->whereNotNull('activated_at')
-            ->where(function ($query) use ($ownerMembership) {
-                $query->where('role', User::ROLE_MANAGER)
-                    ->orWhereHas('apartments', $ownerMembership)
-                    ->orWhereHas('ownedApartments', fn ($q) => $q->withTrashed())
-                    ->orWhereHas('managementPeriods')
-                    ->orWhereHas('subscriptions', fn ($q) => $q->withTrashed()->commercial());
+            ->where(fn (Builder $query) => $this->constrainManagementCustomers($query));
+    }
+
+    private function constrainManagementCustomers(Builder $query): void
+    {
+        $query->where('role', User::ROLE_MANAGER)
+            ->orWhereHas('quotaOverride', fn ($query) => $query->where('max_apartments', '>', 0))
+            ->orWhereHas('ownedApartments', fn ($query) => $query->withTrashed())
+            ->orWhereHas('managementPeriods')
+            ->orWhereHas('subscriptions', fn ($query) => $query->withTrashed()->commercial())
+            ->orWhereHas('apartments', function ($query) {
+                $query->where('apartments.is_active', true)
+                    ->where('apartment_user.role', 'owner')
+                    ->where('apartment_user.is_active', true);
             });
     }
 
