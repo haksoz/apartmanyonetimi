@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Subscriber;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\ApartmentQuotaRequest;
 use App\Models\QuoteRequest;
 use App\Models\AccountPortalAccessEvent;
 use App\Support\BuildingPlaces;
@@ -44,6 +45,9 @@ class SubscriberDashboardController extends Controller
         $canCreateApartment = $quota->canCreate($user);
         $showApartmentCreate = $managedApartments->isNotEmpty()
             || ($residenceAccounts->isEmpty() && $canCreateApartment);
+        $latestQuotaRequest = $managedApartments->isNotEmpty()
+            ? ApartmentQuotaRequest::query()->where('user_id', $user->id)->latest('id')->first()
+            : null;
 
         $pendingQuoteRequests = QuoteRequest::where('user_id', $user->id)
             ->whereIn('status', [QuoteRequest::STATUS_PENDING, QuoteRequest::STATUS_CONTACTED])
@@ -65,6 +69,7 @@ class SubscriberDashboardController extends Controller
             'apartmentCount' => $apartmentCount,
             'canCreateApartment' => $canCreateApartment,
             'showApartmentCreate' => $showApartmentCreate,
+            'latestQuotaRequest' => $latestQuotaRequest,
         ]);
     }
 }

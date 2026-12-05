@@ -405,6 +405,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
     Route::get('quote-requests', [AdminQuoteRequestController::class, 'index'])->name('quote-requests.index');
     Route::patch('quote-requests/{quoteRequest}', [AdminQuoteRequestController::class, 'update'])->name('quote-requests.update');
+    Route::get('apartment-quota-requests', [\App\Http\Controllers\Admin\AdminApartmentQuotaRequestController::class, 'index'])->name('apartment-quota-requests.index');
+    Route::patch('apartment-quota-requests/{quotaRequest}', [\App\Http\Controllers\Admin\AdminApartmentQuotaRequestController::class, 'resolve'])->name('apartment-quota-requests.resolve');
 
     Route::get('commercial', [AdminCommercialController::class, 'index'])->name('commercial.index');
     Route::patch('commercial/tax', [AdminCommercialController::class, 'updateTax'])->name('commercial.tax.update');
@@ -435,6 +437,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
 Route::prefix('subscriber')->name('subscriber.')->middleware(['auth'])->group(function () {
     Route::get('/', SubscriberDashboardController::class)->name('dashboard');
+    Route::post('apartment-quota-requests', [\App\Http\Controllers\Subscriber\SubscriberApartmentQuotaRequestController::class, 'store'])
+        ->middleware('throttle:5,1')->name('apartment-quota-requests.store');
 
     Route::middleware('subscription.access')->group(function () {
         Route::get('apartments', [SubscriberApartmentController::class, 'index'])->name('apartments.index');

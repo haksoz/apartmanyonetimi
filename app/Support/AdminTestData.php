@@ -24,7 +24,7 @@ class AdminTestData
         match ($table) {
             'users' => $query->where('users.is_test_customer', false),
             'apartments' => $query->whereNotIn('apartments.id', $apartments()),
-            'user_subscriptions', 'checkout_journeys', 'quote_requests' => $query->where(fn ($q) => $q
+            'user_subscriptions', 'checkout_journeys', 'quote_requests', 'apartment_quota_requests' => $query->where(fn ($q) => $q
                 ->whereNull($table.'.user_id')->orWhereNotIn($table.'.user_id', $users())),
             'subscription_payment_attempts' => $query->whereNotIn($table.'.subscription_id', $orders()),
             'subscriptions' => $query
