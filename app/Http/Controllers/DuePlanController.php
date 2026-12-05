@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 
 class DuePlanController extends Controller
 {
+    private const CLOSED_PLAN_MESSAGE = 'Planın düzenlemeye açık dönemi kalmadı. Eksik aidatları dönem ayrıntılarından tamamlayabilirsiniz.';
+
     public function __construct(private readonly AidatPeriodReconciliation $aidatReconciliation)
     {
     }
@@ -54,7 +56,24 @@ class DuePlanController extends Controller
 
         if ($request->filled('plan_id') && ! $plan->exists) abort(404);
 
+        $availableYears = [];
         if (! $plan->exists) {
+            $today = now('Europe/Istanbul');
+            $activeYears = $plans->where('is_active', true)->pluck('plan_year')->map(fn ($year) => (int) $year);
+            $availableYears = collect([$selectedYear, $today->year])
+                ->when($today->month === 12, fn ($years) => $years->push($today->year + 1))
+                ->unique()
+                ->filter(fn (int $year) => $year >= 2000 && $year <= 2100 && ! $activeYears->containsStrict($year))
+                ->sort()->values()->all();
+
+            if ($availableYears === []) {
+                return redirect()->route('financial-plans.index')
+                    ->with('error', 'Şu anda yeni bir aidat planı oluşturulabilecek yıl yok.');
+            }
+            if (! in_array($selectedYear, $availableYears, true)) {
+                $selectedYear = $availableYears[0];
+            }
+
             $plan->apartment_id = $apartment->id;
             $plan->plan_year = $selectedYear;
             $plan->due_type = 'aidat';
@@ -68,9 +87,10 @@ class DuePlanController extends Controller
             ->orderBy('unit_no')
             ->get(['id', 'unit_no', 'block', 'square_meters', 'share_coefficient']);
 
-        $periods = $this->buildPeriodsList($plan, $units);
-
+        $periods = $this->buildPeriodsList($plan);
         $currentPeriod = now()->format('Y-m');
+        $planLocked = $plan->exists && ! $this->hasEditablePeriod($periods, $currentPeriod);
+        $planComplete = $periods !== [] && collect($periods)->every(fn (array $period) => $period['status'] === 'complete');
         $shouldPromptGenerate = session('prompt_generate_period') === $currentPeriod
             && $plan->exists
             && $plan->is_active
@@ -82,13 +102,22 @@ class DuePlanController extends Controller
             'apartment',
             'units',
             'periods',
+            'planComplete',
+            'planLocked',
             'currentPeriod',
             'shouldPromptGenerate',
             'selectedYear',
+            'availableYears',
         ));
     }
 
-    private function buildPeriodsList(DuePlan $plan, $units): array
+    private function hasEditablePeriod(array $periods, string $currentPeriod): bool
+    {
+        return collect($periods)->contains(fn (array $period) => $period['period'] >= $currentPeriod
+            && ! in_array($period['status'], ['complete', 'skipped'], true));
+    }
+
+    private function buildPeriodsList(DuePlan $plan): array
     {
         if (! $plan->exists || ! $plan->start_date || ! $plan->end_date) {
             return [];
@@ -350,6 +379,9 @@ class DuePlanController extends Controller
             }
             $plan = null;
         }
+        if ($plan && ! $this->hasEditablePeriod($this->buildPeriodsList($plan), now()->format('Y-m'))) {
+            return redirect()->route('due-plans.index', $plan->pageParameters())->with('error', self::CLOSED_PLAN_MESSAGE);
+        }
         if ($request->boolean('is_active', true) && DuePlan::where('apartment_id', $apartment->id)->where('plan_year', $planYear)
             ->where('is_active', true)->when($plan, fn ($query) => $query->whereKeyNot($plan->id))->exists()) {
             throw ValidationException::withMessages(['is_active' => 'Bu yıl için başka bir aktif aidat planı var.']);
@@ -377,6 +409,9 @@ class DuePlanController extends Controller
                     throw ValidationException::withMessages(['plan_year' => 'Bu yıl için aktif bir aidat planı zaten var.']);
                 }
                 $plan = null;
+            }
+            if ($plan && ! $this->hasEditablePeriod($this->buildPeriodsList($plan), now()->format('Y-m'))) {
+                throw ValidationException::withMessages(['plan_year' => self::CLOSED_PLAN_MESSAGE]);
             }
             $latest = $plan ? clone $plan : new DuePlan();
             $latest->fill($payload)->setRelation('apartment', $apartment);

@@ -1140,6 +1140,36 @@ class FinancialPlanningTest extends TestCase
         $preview = $this->post(route('due-plans.store'), [...$payload, 'include_past_periods' => 1])->assertOk();
         $this->assertSame(0, $preview->viewData('summary')['count']);
         $this->assertEquals(0, $preview->viewData('summary')['amount']);
+
+        $index = route('due-plans.index', ['year' => 2026]);
+        $edit = route('due-plans.index', ['year' => 2026, 'edit' => 1]);
+        $this->get($index)->assertSee('Düzenle');
+        $this->get($edit)->assertSee('name="monthly_amount"', false);
+
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-21 12:00:00'));
+        $preview = $this->post(route('due-plans.store'), [...$payload, 'monthly_amount' => 1600, 'include_past_periods' => 1])->assertOk();
+        $this->assertSame(4, $preview->viewData('summary')['count']);
+        $this->post(route('due-plans.store'), ['confirmation_token' => $preview->viewData('token')])->assertRedirect($index);
+        $this->assertEquals(1000, Due::query()->forMonth('2026-10')->sum('amount'));
+        $this->assertEquals(1600, Due::query()->forMonth('2026-11')->sum('amount'));
+        $this->assertEquals(1600, Due::query()->forMonth('2026-12')->sum('amount'));
+        $this->get($edit)->assertOk()->assertSee('Bu planın tüm aylarına ait aidatlar oluşturuldu.')
+            ->assertDontSee('name="monthly_amount"', false);
+        $this->post(route('due-plans.store'), $payload)->assertRedirect($index)->assertSessionHas('error');
+        $this->assertSame('1600.00', $plan->fresh()->monthly_amount);
+
+        $missing = Due::query()->forMonth('2026-11')->firstOrFail();
+        $this->delete(route('dues.destroy', $missing))->assertRedirect();
+        $this->get($edit)->assertOk()->assertSee('Planın düzenlemeye açık dönemi kalmadı.')
+            ->assertDontSee('name="monthly_amount"', false);
+        $this->post(route('due-plans.store'), [...$payload, 'include_past_periods' => 1])
+            ->assertRedirect($index)->assertSessionHas('error');
+        $detailUrl = route('due-plans.period-detail', [$plan, '2026-11']);
+        $detail = $this->get($detailUrl)->assertOk()->assertSee('Eksik Aidatları Oluştur');
+        $this->assertSame(80000, $detail->viewData('inspection')['missing_cents']);
+        $this->post(route('due-plans.period-complete', [$plan, '2026-11']), ['confirmation_token' => $detail->viewData('token')])
+            ->assertRedirect($detailUrl);
+        $this->assertEquals(1600, Due::query()->forMonth('2026-11')->sum('amount'));
         $this->travelBack();
     }
 
@@ -1150,15 +1180,20 @@ class FinancialPlanningTest extends TestCase
         $payload = [
             'plan_year' => 2026, 'monthly_amount' => 1000, 'distribution_type' => 'equal',
             'due_day' => 5, 'generate_day' => 1,
-            'current_month_action' => 'create', 'is_active' => 1,
+            'is_active' => 1,
         ];
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user)
             ->saveAidatPlan($payload)->assertRedirect();
         Due::orderBy('id')->firstOrFail()->delete();
-        $preview = $this->post(route('due-plans.store'), $payload)->assertOk();
+        $preview = $this->post(route('due-plans.store'), $payload)->assertOk()
+            ->assertSee('Aralık planın son ayı.')
+            ->assertDontSee('name="current_month_action" type="radio"', false);
         $this->assertSame(1, $preview->viewData('summary')['count']);
         $this->assertEquals(500, $preview->viewData('summary')['amount']);
-        $this->post(route('due-plans.store'), ['confirmation_token' => $preview->viewData('token')])->assertRedirect();
+        $this->assertSame(1, Due::count());
+        $this->post(route('due-plans.store'), [
+            'confirmation_token' => $preview->viewData('token'), 'current_month_action' => 'skip',
+        ])->assertRedirect();
         $this->assertSame(2, Due::count());
         $this->assertEquals(1000, Due::sum('amount'));
         $this->travelBack();
@@ -1291,7 +1326,7 @@ class FinancialPlanningTest extends TestCase
         ];
         $old = DuePlan::create($data);
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
-        $this->get(route('financial-plans.create'))->assertOk()->assertViewHas('hasCurrentYearAidatPlan', false);
+        $this->get(route('financial-plans.create'))->assertOk()->assertViewHas('canCreateAidatPlan', true);
         $this->post(route('financial-plans.select-type'), ['type' => 'aidat'])
             ->assertRedirect(route('due-plans.index', ['year' => 2026, 'new' => 1]));
         $this->get(route('due-plans.index', ['year' => 2026, 'new' => 1]))->assertOk()
@@ -1317,7 +1352,7 @@ class FinancialPlanningTest extends TestCase
             ->assertOk()->assertViewHas('plan', fn ($plan) => $plan->id === $old->id);
         $this->get(route('due-plans.index', ['year' => 2026]))
             ->assertOk()->assertViewHas('plan', fn ($plan) => $plan->id === $active->id);
-        $this->get(route('financial-plans.create'))->assertViewHas('hasCurrentYearAidatPlan', true);
+        $this->get(route('financial-plans.create'))->assertViewHas('canCreateAidatPlan', false);
         $this->post(route('due-plans.store'), $payload)->assertSessionHasErrors('plan_year');
         $this->post(route('due-plans.store'), [...$payload, 'creating_new' => 0, 'plan_id' => $old->id])
             ->assertSessionHasErrors('is_active');
@@ -1473,27 +1508,93 @@ class FinancialPlanningTest extends TestCase
 
         $this->get(route('financial-plans.create'))
             ->assertOk()
-            ->assertViewHas('hasCurrentYearAidatPlan', true)
-            ->assertSee('2026 yılı için aktif aidat planı var.')
-            ->assertSee('cursor-not-allowed bg-slate-50 opacity-50', false)
-            ->assertSee('value="aidat" class="mt-1" required disabled', false)
+            ->assertViewHas('canCreateAidatPlan', true)
+            ->assertDontSee('2026 Aidat Planı')
+            ->assertSee('name="type" value="aidat"', false)
             ->assertDontSee('Mevcut aidat planını düzenle');
         $this->post(route('financial-plans.select-type'), ['type' => 'aidat'])
-            ->assertRedirect(route('financial-plans.create'))
-            ->assertSessionHasErrors('type');
+            ->assertRedirect(route('due-plans.index', ['year' => 2027, 'new' => 1]));
         $this->post(route('financial-plans.select-type'), ['type' => 'expense'])
             ->assertRedirect(route('expense-plans.create'));
 
         DuePlan::where('plan_year', 2026)->update(['is_active' => false]);
-        $this->get(route('financial-plans.create'))->assertViewHas('hasCurrentYearAidatPlan', false);
+        $this->get(route('financial-plans.create'))->assertViewHas('canCreateAidatPlan', true);
         DuePlan::where('plan_year', 2026)->update(['is_active' => true]);
 
         $this->travelTo(\Carbon\Carbon::parse('2027-01-01 00:00:00'));
         $rows = $this->get(route('financial-plans.index'))->assertOk()->viewData('plans')->keyBy('period_label');
         $this->assertTrue($rows['2026']['is_expired']);
-        $this->get(route('financial-plans.create'))->assertOk()->assertViewHas('hasCurrentYearAidatPlan', false);
+        $this->get(route('financial-plans.create'))->assertOk()->assertViewHas('canCreateAidatPlan', true);
         $this->post(route('financial-plans.select-type'), ['type' => 'aidat'])
             ->assertRedirect(route('due-plans.index', ['year' => 2027, 'new' => 1]));
+        $this->travelBack();
+    }
+
+    public function test_december_allows_a_separate_next_year_aidat_plan_without_creating_dues_early(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-30 23:59:00', 'Europe/Istanbul'));
+        [$user, $apartment] = $this->setupApartment();
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+        $current = DuePlan::create([
+            'apartment_id' => $apartment->id, 'category_id' => $apartment->default_aidat_category_id,
+            'name' => 'Aidat Kararı', 'plan_year' => 2026, 'amount_type' => 'monthly',
+            'monthly_amount' => 1000, 'distribution_type' => 'equal', 'due_day' => 15, 'generate_day' => 5,
+            'is_active' => true,
+        ]);
+        $hub = route('financial-plans.index');
+        $picker = route('financial-plans.create');
+        $select = route('financial-plans.select-type');
+        $form = route('due-plans.index', ['year' => 2027, 'new' => 1]);
+
+        $this->get($hub)->assertOk()->assertDontSee($form);
+        $this->get($picker)->assertOk()->assertDontSee('name="type" value="aidat"', false);
+        $this->post($select, ['type' => 'aidat'])->assertRedirect($picker)->assertSessionHasErrors('type');
+
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-01 00:01:00', 'Europe/Istanbul'));
+        $this->get($hub)->assertOk()->assertSee($picker)->assertDontSee($form);
+        $this->get($picker)->assertOk()->assertDontSee('2026 Aidat Planı')
+            ->assertDontSee('2027 Aidat Planı')->assertSee('Yıllık aidat planı ve aylık borç üretimi');
+        $this->post($select, ['type' => 'aidat'])->assertRedirect($form);
+        $this->get($form)->assertOk()->assertViewHas('selectedYear', 2027)
+            ->assertViewHas('availableYears', [2027])
+            ->assertSee('name="plan_year" type="hidden" value="2027"', false)
+            ->assertDontSee('<option value="2026"', false);
+
+        $store = route('due-plans.store');
+        $payload = [
+            'plan_year' => 2027, 'creating_new' => 1, 'monthly_amount' => 1500,
+            'distribution_type' => 'equal', 'due_day' => 15, 'generate_day' => 5, 'is_active' => 1,
+        ];
+        $this->from($form)->post($store, [...$payload, 'plan_year' => 2026])
+            ->assertRedirect($form)->assertSessionHasErrors('plan_year');
+        $this->post($store, [...$payload, 'monthly_amount' => 1500.01])->assertOk()
+            ->assertSeeInOrder(['1 daire', '750,00 ₺ / daire', '1 daire', '750,01 ₺ / daire']);
+        $preview = $this->post($store, $payload)->assertOk()
+            ->assertDontSee('id="past-title"', false)->assertDontSee('id="current-title"', false)
+            ->assertSee('Bugün aidat oluşturulmayacak.')->assertSee('Planlanan Oluşturma')
+            ->assertSee('05.01.2027')->assertSee('05.02.2027')->assertSee('Planı Kaydet')
+            ->assertSeeInOrder(['Aylık Dağıtılacak Toplam Tutar', '1.500,00 ₺', 'Dağıtım Yöntemi', 'Vade Günü', 'Her ayın 15. günü'])
+            ->assertSeeInOrder(['Dağıtım Önizlemesi · Ocak 2027', 'Eşit dağıtım', '2 daire', '750,00 ₺ / daire', 'Hesaplanan Dağıtım Toplamı', '1.500,00 ₺'])
+            ->assertDontSee('Yeni Tutar');
+        $this->assertSame(0, $preview->viewData('summary')['count']);
+        $this->post($store, ['confirmation_token' => $preview->viewData('token')])->assertRedirect();
+        $this->assertDatabaseHas('due_plans', ['apartment_id' => $apartment->id, 'plan_year' => 2027, 'is_active' => true]);
+        $this->assertTrue($current->fresh()->is_active);
+        $this->assertSame('1000.00', $current->fresh()->monthly_amount);
+        $this->assertDatabaseCount('dues', 0);
+        $this->get($hub)->assertOk()->assertDontSee($form);
+        $this->get($picker)->assertOk()->assertDontSee('2027 Aidat Planı')
+            ->assertDontSee('name="type" value="aidat"', false)
+            ->assertSee('Taksitli Borç Planı')->assertSee('Gider Planı');
+        $this->post($select, ['type' => 'aidat'])->assertRedirect($picker)->assertSessionHasErrors('type');
+
+        $payload['creating_new'] = 0;
+        $this->travelTo(\Carbon\Carbon::parse('2027-01-06 12:00:00', 'Europe/Istanbul'));
+        $this->post($store, $payload)->assertOk()
+            ->assertDontSee('id="past-title"', false)->assertSee('id="current-title"', false);
+        $this->travelTo(\Carbon\Carbon::parse('2027-02-06 12:00:00', 'Europe/Istanbul'));
+        $this->post($store, $payload)->assertOk()
+            ->assertSee('id="past-title"', false)->assertSee('id="current-title"', false);
         $this->travelBack();
     }
 

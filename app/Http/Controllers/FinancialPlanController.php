@@ -116,13 +116,12 @@ class FinancialPlanController extends Controller
             abort(403);
         }
 
-        $hasCurrentYearAidatPlan = DuePlan::query()
-            ->where('apartment_id', $apartment->id)
-            ->where('plan_year', now()->year)
-            ->where('is_active', true)
-            ->exists();
+        $canCreateAidatPlan = ($canAidat || auth()->user()?->isAdmin())
+            && $this->availableAidatPlanYear($apartment->id) !== null;
 
-        return view('financial-plans.create', compact('apartment', 'canAidat', 'canExpense', 'canAssessment', 'hasCurrentYearAidatPlan'));
+        return view('financial-plans.create', compact(
+            'apartment', 'canExpense', 'canAssessment', 'canCreateAidatPlan',
+        ));
     }
 
     public function selectType(Request $request, CurrentApartment $currentApartment)
@@ -136,20 +135,44 @@ class FinancialPlanController extends Controller
             'type' => ['required', 'in:aidat,expense,assessment'],
         ]);
 
-        if ($validated['type'] === 'aidat' && DuePlan::query()
-            ->where('apartment_id', $apartment->id)
-            ->where('plan_year', now()->year)
-            ->where('is_active', true)
-            ->exists()) {
-            return redirect()->route('financial-plans.create')
-                ->withErrors(['type' => 'Bu yıl için aktif bir aidat planı zaten var.']);
+        if ($validated['type'] === 'aidat') {
+            abort_unless(FeatureGate::allows($apartment, 'auto_dues') || auth()->user()?->isAdmin(), 403);
+            $year = $this->availableAidatPlanYear($apartment->id);
+            if ($year === null) {
+                return redirect()->route('financial-plans.create')
+                    ->withErrors(['type' => 'Şu anda yeni bir aidat planı oluşturulamıyor.']);
+            }
+
+            return redirect()->route('due-plans.index', ['year' => $year, 'new' => 1]);
         }
 
         return match ($validated['type']) {
-            'aidat' => redirect()->route('due-plans.index', ['year' => now()->year, 'new' => 1]),
             'expense' => redirect()->route('expense-plans.create'),
             'assessment' => redirect()->route('assessment-plans.create'),
         };
+    }
+
+    private function availableAidatPlanYear(int $apartmentId): ?int
+    {
+        $today = now('Europe/Istanbul');
+        if (! $this->hasActiveAidatPlan($apartmentId, $today->year)) {
+            return $today->year;
+        }
+
+        $nextYear = $today->year + 1;
+
+        return $today->month === 12 && $nextYear <= 2100 && ! $this->hasActiveAidatPlan($apartmentId, $nextYear)
+            ? $nextYear
+            : null;
+    }
+
+    private function hasActiveAidatPlan(int $apartmentId, int $year): bool
+    {
+        return DuePlan::query()
+            ->where('apartment_id', $apartmentId)
+            ->where('plan_year', $year)
+            ->where('is_active', true)
+            ->exists();
     }
 
     private function resolveApartment(CurrentApartment $currentApartment)

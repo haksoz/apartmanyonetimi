@@ -3,7 +3,7 @@
 @section('content_width', 'max-w-none')
 
 @section('content')
-    @php $editing = ! $plan->exists || request()->boolean('edit') || $errors->any(); @endphp
+    @php $editing = ! $planLocked && (! $plan->exists || request()->boolean('edit') || $errors->any()); @endphp
     <div class="mb-6 flex min-w-0 flex-row items-start justify-between gap-3 sm:items-center">
         <div class="min-w-0 flex-1">
             <h1 class="text-2xl font-bold text-slate-950">
@@ -13,9 +13,9 @@
             <p class="mt-1 text-sm text-slate-500">Aylık aidat tutarı, dağıtım ve vade bilgileri.</p>
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-            @unless ($editing)
+            @if (! $editing && ! $planLocked)
                 <a href="{{ route('due-plans.index', [...$plan->pageParameters(), 'edit' => 1]) }}" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Düzenle</a>
-            @endunless
+            @endif
             <a href="{{ route('financial-plans.index') }}" aria-label="Finansal planlamaya geri dön" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-4 sm:text-sm">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h14" />
@@ -25,7 +25,16 @@
         </div>
     </div>
 
+    @if ($planComplete)
+        <p class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">Bu planın tüm aylarına ait aidatlar oluşturuldu. Dönem ayrıntılarını aşağıdan inceleyebilirsiniz.</p>
+    @elseif ($planLocked)
+        <p class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">Planın düzenlemeye açık dönemi kalmadı. Eksik bir aidat varsa ilgili ayın <strong>İncele</strong> ekranından tamamlayabilirsiniz.</p>
+    @endif
+
     @if ($editing)
+        @if ($plan->exists)
+            <p class="mb-4 rounded-xl bg-white px-4 py-3 text-sm text-slate-700">Değişiklikler bundan sonra bu planla oluşturulacak aidatlara uygulanır. Mevcut borçların tutarı ve vadesi korunur.</p>
+        @endif
         <form method="POST" action="{{ route('due-plans.store') }}" class="space-y-4">
             @csrf
             @include('due-plans._form', ['plan' => $plan, 'selectedYear' => $selectedYear ?? now()->year])

@@ -18,8 +18,22 @@
     <div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3">
     @unless ($plan?->exists)
         <div class="col-span-2 min-w-0 md:col-span-1">
-            <label for="plan_year" class="mb-2 block text-sm font-medium text-slate-600">Takvim Yılı</label>
-            <input id="plan_year" name="plan_year" type="number" min="2000" max="2100" required value="{{ old('plan_year', $selectedYear ?? now()->year) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none">
+            @if (count($availableYears) === 1)
+                <p class="mb-2 text-sm font-medium text-slate-600">Takvim Yılı</p>
+                <input id="plan_year" name="plan_year" type="hidden" value="{{ $availableYears[0] }}">
+                <p class="text-sm font-semibold text-slate-800">{{ $availableYears[0] }}</p>
+            @else
+                <label for="plan_year" class="mb-2 block text-sm font-medium text-slate-600">Takvim Yılı</label>
+                @php
+                    $formYear = (int) old('plan_year', $selectedYear);
+                    $formYear = in_array($formYear, $availableYears, true) ? $formYear : $selectedYear;
+                @endphp
+                <select id="plan_year" name="plan_year" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none">
+                    @foreach ($availableYears as $year)
+                        <option value="{{ $year }}" @selected($year === $formYear)>{{ $year }}</option>
+                    @endforeach
+                </select>
+            @endif
             <p class="mt-1 text-xs text-slate-500">1 Ocak–31 Aralık. Her yıl için tek aktif plan.</p>
             @error('plan_year')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
         </div>
@@ -238,12 +252,12 @@
 
             const groups = {};
             shares.forEach(s => {
-                const key = distType === 'equal' ? 'equal' : String(s.w);
+                const key = s.w + ':' + Math.round(s.share * 100);
                 if (! groups[key]) groups[key] = { w: s.w, share: s.share, count: 0 };
                 groups[key].count++;
             });
 
-            const sortedGroups = Object.values(groups).sort((a, b) => a.w - b.w);
+            const sortedGroups = Object.values(groups).sort((a, b) => a.w - b.w || a.share - b.share);
 
             let html = '';
             sortedGroups.forEach(g => {

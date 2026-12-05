@@ -39,12 +39,26 @@ class AidatPlanSummary
         $rows = [];
         $created = 0;
         $amount = 0;
+        $previewPeriod = min(max(now()->format('Y-m'), $plan->plan_year.'-01'), $plan->plan_year.'-12');
+        $distributionPreview = null;
         $current = ['eligible' => false, 'action' => null, 'count' => 0, 'amount' => 0];
         $past = ['eligible' => false, 'included' => $includePast, 'months' => 0, 'count' => 0, 'amount' => 0];
         for ($month = 1; $month <= 12; $month++) {
             $date = Carbon::create($plan->plan_year, $month, 1)->startOfDay();
             $period = $date->format('Y-m');
             $calculation = $this->period($plan, $period);
+            if ($period === $previewPeriod) {
+                $distributionPreview = [
+                    'label' => $date->locale('tr')->isoFormat('MMMM YYYY'),
+                    'total' => $calculation['source_amount'],
+                    'groups' => $calculation['target_accounts']->map(fn (array $item) => [
+                        'weight' => $item['weight'],
+                        'amount' => $calculation['snapshot'][$item['unit']->id],
+                    ])->groupBy(fn (array $share) => $share['weight'].':'.(int) round($share['amount'] * 100))
+                        ->map(fn ($shares) => [...$shares->first(), 'count' => $shares->count()])
+                        ->sortBy(['weight', 'amount'])->values()->all(),
+                ];
+            }
             $status = ! $plan->is_active ? 'Pasif plan'
                 : ($period < now()->format('Y-m') ? ($includePast ? 'Oluşturulacak' : 'Geçmiş dönem hariç') : 'Zamanı gelince');
             $accounts = [];
@@ -65,10 +79,12 @@ class AidatPlanSummary
             }
             if ($plan->is_active && $plan->createsOnSchedule()
                 && $period === now()->format('Y-m') && now()->day >= $plan->generate_day && $accounts !== []) {
-                $action = $currentAction ?? ($plan->skipsPeriod($period) ? 'skip' : null);
+                $canSkip = $month < 12;
+                $action = $canSkip ? ($currentAction ?? ($plan->skipsPeriod($period) ? 'skip' : null)) : 'create';
                 $current = [
                     'eligible' => true, 'period' => $period, 'label' => $date->locale('tr')->isoFormat('MMMM YYYY'),
-                    'action' => $action, 'count' => count($accounts), 'amount' => array_sum(array_column($accounts, 'amount')),
+                    'can_skip' => $canSkip, 'action' => $action,
+                    'count' => count($accounts), 'amount' => array_sum(array_column($accounts, 'amount')),
                 ];
                 $status = match ($action) {
                     'create' => 'Oluşturulacak',
@@ -88,11 +104,17 @@ class AidatPlanSummary
                 'period' => $period, 'label' => $date->locale('tr')->isoFormat('MMMM YYYY'),
                 'description' => DuePlan::defaultPeriodDescription($date),
                 'status' => $status, 'existing' => count($calculation['completed_account_ids']),
+                'scheduled_for' => $status === 'Zamanı gelince' && $plan->createsOnSchedule()
+                    ? $date->copy()->setDay($plan->generate_day)->toDateString()
+                    : null,
                 'existing_ids' => $calculation['completed_account_ids'],
                 'accounts' => $accounts, 'count' => $newCount, 'amount' => $newAmount,
             ];
         }
 
-        return ['rows' => $rows, 'count' => $created, 'amount' => round($amount, 2), 'current' => $current, 'past' => $past, 'saved_plan' => $plan->getOriginal()];
+        return [
+            'rows' => $rows, 'count' => $created, 'amount' => round($amount, 2), 'current' => $current, 'past' => $past,
+            'distribution_preview' => $distributionPreview, 'saved_plan' => $plan->getOriginal(),
+        ];
     }
 }
