@@ -224,7 +224,8 @@ class DashboardSubscriptionTest extends TestCase
     {
         $user = User::factory()->create();
         $free = $this->apartment($user);
-        $this->dashboard($user, $free)->assertSee('AidatCep Ücretsiz Kullanım')->assertSee('Aktif')
+        $this->dashboard($user, $free)->assertSeeText("AidatCep'i Ücretsiz Kullanıyorsunuz.")
+            ->assertDontSeeText('Abonelik detayları')
             ->assertDontSee('tracking-wide text-slate-400">Özet</p>', false)
             ->assertSee('AidatCep Ücretli Kullanım avantajlarından yararlanın.')
             ->assertSee('Aidatların otomatik oluşturulması')
