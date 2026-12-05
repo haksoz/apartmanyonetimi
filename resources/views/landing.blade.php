@@ -4,7 +4,7 @@
 
 @section('content')
 
-@include('microsite.partials.header')
+@include('microsite.partials.header', ['largeBrand' => true])
 
 <section class="pt-28 pb-16 px-4 sm:px-6 bg-slate-50">
     <div class="max-w-6xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
