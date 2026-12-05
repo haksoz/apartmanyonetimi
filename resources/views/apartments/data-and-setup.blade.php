@@ -15,18 +15,29 @@
             <div class="flex items-start justify-between gap-4">
                 <div>
                     <p class="text-sm font-medium text-slate-700">Genel Hesap İçe Aktar</p>
-                    @if ($importBlockReason)
-                        <p class="mt-1 text-sm text-amber-800">{{ $importBlockReason }}</p>
-                    @else
+                    @if ($importBlockReasons === [])
                         <p class="text-xs text-slate-500">Excel dosyası ile toplu hesap hareketlerini sisteme aktarın.</p>
                     @endif
                 </div>
-                @if ($importBlockReason)
+                @if ($importBlockReasons !== [])
                     <button type="button" disabled class="shrink-0 cursor-not-allowed rounded-xl bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">İçe Aktar</button>
                 @else
                     <a href="{{ route('accounts.bulk-import') }}" class="shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">İçe Aktar</a>
                 @endif
             </div>
+
+            @if ($importBlockReasons !== [])
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                    <h4 class="font-semibold">İçe aktarma kapalı</h4>
+                    <p class="mt-1">Bu apartmanda daha önce girilmiş şu kayıtlar var.</p>
+                    <ul role="list" class="mt-2 flex flex-wrap gap-2">
+                        @foreach ($importBlockReasons as $reason)
+                            <li class="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold">{{ $reason }}</li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-2">Excel dosyasında aynı işlemler varsa bunları yeniden eklemek bakiyeyi hatalı gösterir.</p>
+                </div>
+            @endif
 
             @if($hasImported)
             <div class="flex items-start justify-between gap-4 border-t border-slate-100 pt-4">

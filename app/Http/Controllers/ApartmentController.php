@@ -114,7 +114,7 @@ class ApartmentController extends Controller
             ...$this->headerData($apartment, true),
             'canManageLateCompensation' => $this->canManageLateCompensation($apartment),
             'hasImported' => AccountTransaction::where('apartment_id', $apartment->id)->where('is_imported', true)->exists(),
-            'importBlockReason' => $guard->reason($apartment),
+            'importBlockReasons' => $guard->findings($apartment),
             'importDeleteReason' => $guard->deleteReason($apartment),
         ]);
     }
