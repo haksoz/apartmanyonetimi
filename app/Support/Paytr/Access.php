@@ -18,7 +18,7 @@ class Access
             return false;
         }
         if (app()->environment('production')) {
-            return config('paytr.test_accounts_only') && ! config('registration.enabled') && $this->isTestAccount($user);
+            return config('paytr.test_accounts_only') && ! \App\Models\SystemSetting::registrationEnabled() && $this->isTestAccount($user);
         }
 
         return app()->environment(['local', 'testing', 'staging'])

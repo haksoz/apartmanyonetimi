@@ -417,6 +417,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
     Route::get('settings', [AdminSettingsController::class, 'index'])->name('settings.index');
     Route::patch('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
+    Route::patch('settings/registration', [AdminSettingsController::class, 'updateRegistration'])->name('settings.registration.update');
 
     Route::resource('admin-users', AdminUserController::class)
         ->except(['show'])

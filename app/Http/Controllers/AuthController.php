@@ -57,7 +57,7 @@ class AuthController extends Controller
 
     public function showRegister($package = null)
     {
-        if (! config('registration.enabled')) {
+        if (! \App\Models\SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
         if (! session()->has('register_challenge')) {
@@ -74,7 +74,7 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        if (! config('registration.enabled')) {
+        if (! \App\Models\SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
         $emailRules = ['bail', 'required', 'string', 'max:100', 'email', 'ascii'];
