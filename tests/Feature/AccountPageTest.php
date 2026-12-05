@@ -187,6 +187,7 @@ class AccountPageTest extends TestCase
             ->assertRedirect(route('accounts.index'));
 
         $account = Account::where('name', 'Elektrik Firması')->firstOrFail();
+        $this->assertSame('+905551112233', $account->phone);
 
         $this->assertDatabaseHas('accounts', [
             'apartment_id' => $apartment->id,
@@ -297,6 +298,45 @@ class AccountPageTest extends TestCase
         $this->assertDatabaseMissing('account_transactions', [
             'account_id' => $account->id,
         ]);
+    }
+
+    public function test_account_update_validates_turkish_phone_numbers(): void
+    {
+        $user = User::factory()->create();
+        $apartment = Apartment::factory()->forUser($user)->create();
+        $apartment->members()->attach($user->id, ['role' => 'owner']);
+        $account = Account::create([
+            'apartment_id' => $apartment->id,
+            'type' => Account::TYPE_SUPPLIER,
+            'name' => 'Tedarikçi',
+            'phone' => '0212 123 45 67',
+        ]);
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+        $url = route('accounts.update', $account);
+        $details = ['name' => $account->name, 'account_opening_date' => '2026-05-04', 'is_active' => '1'];
+
+        foreach (['053212345678', '+44 532 123 45 67', '53212345ab', ['05321234567']] as $phone) {
+            $this->put($url, $details + ['phone' => $phone])->assertSessionHasErrors('phone');
+            $this->assertSame('0212 123 45 67', $account->fresh()->phone);
+        }
+
+        foreach ([
+            ['(532)1234567', '+905321234567'],
+            ['+90 (532) 123 45 67', '+905321234567'],
+            ['0212 123 45 67', '+902121234567'],
+            ['444 12 34', '4441234'],
+            [null, null],
+        ] as [$phone, $storedPhone]) {
+            $this->put($url, $details + ['phone' => $phone])
+                ->assertRedirect(route('accounts.show', $account))
+                ->assertSessionHasNoErrors();
+            $this->assertSame($storedPhone, $account->fresh()->phone);
+        }
+
+        $account->update(['phone' => '+905321234567']);
+        $this->get(route('accounts.edit', $account))
+            ->assertOk()
+            ->assertSee('value="(532)1234567"', false);
     }
 
     public function test_updating_opening_date_moves_opening_balance_transaction(): void

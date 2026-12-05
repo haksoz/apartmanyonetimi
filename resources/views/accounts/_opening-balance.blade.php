@@ -1,4 +1,4 @@
-<section id="opening-balance" class="mt-6 rounded-2xl bg-white p-4 shadow-sm md:p-6" aria-labelledby="opening-balance-heading">
+<section id="opening-balance" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="opening-balance-heading">
     <h3 id="opening-balance-heading" class="text-base font-semibold text-slate-900">Açılış Bakiyesi</h3>
     <p class="mt-1 text-sm text-slate-500">Hesap açılış tarihindeki borç veya alacaktır. Kasayı etkilemez; hesap bilgilerinden ayrı kaydedilir.</p>
     @if ($errors->openingBalance->any())

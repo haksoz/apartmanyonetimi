@@ -5,41 +5,47 @@
 @section('content')
     @include('accounts._page_heading', ['account' => $account, 'active' => 'edit'])
 
-    @include('accounts.form', [
-        'action' => route('accounts.update', $account),
-        'method' => 'PUT',
-        'account' => $account,
-        'units' => $units,
-        'buttonText' => 'Hesabı Güncelle',
-        'formTitle' => 'Hesap Düzenle',
-    ])
+    <div class="grid min-w-0 items-start gap-4 xl:grid-cols-5">
+        <div class="min-w-0 xl:col-span-3">
+            @include('accounts.form', [
+                'action' => route('accounts.update', $account),
+                'method' => 'PUT',
+                'account' => $account,
+                'units' => $units,
+                'buttonText' => 'Değişiklikleri Kaydet',
+                'formTitle' => 'Hesap Bilgilerini Düzenle',
+            ])
+        </div>
 
-    @include('accounts._opening-balance')
+        <div class="min-w-0 space-y-4 xl:col-span-2">
+            @include('accounts._opening-balance')
 
-    {{-- Tehlikeli İşlemler --}}
-    <div class="mt-6 rounded-2xl border border-red-200 bg-red-50/40 p-4 md:p-6">
-        <h3 class="text-sm font-semibold text-red-700 mb-1">Tehlikeli İşlemler</h3>
-        <p class="text-sm text-red-600/80 mb-4">Bu işlemler geri alınamaz veya hesabın durumunu kalıcı olarak değiştirir.</p>
-        <div class="flex flex-wrap gap-2">
-            @if ($account->type === App\Models\Account::TYPE_OWNER)
-                <button type="button" onclick="openTerminateModal('owner', {{ $account->id }}, '{{ $account->name }}')" 
-                    class="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">
-                    Malikliği Sonlandır
-                </button>
-            @endif
-            @if ($account->type === App\Models\Account::TYPE_TENANT && ! $account->activeTenantAssignment?->move_out_date)
-                <button type="button" onclick="openTerminateModal('tenant', {{ $account->id }}, '{{ $account->name }}')" 
-                    class="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600">
-                    Kiralamayı Sonlandır
-                </button>
-            @endif
-            <form method="POST" action="{{ route('accounts.destroy', $account) }}" class="inline" onsubmit="return confirm('Bu hesabı silmek istediğinize emin misiniz? Hesapta hareket varsa silinemez.')">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
-                    Hesabı Sil
-                </button>
-            </form>
+            {{-- Tehlikeli İşlemler --}}
+            <details class="rounded-xl border border-red-200 bg-white p-4">
+                <summary class="cursor-pointer text-sm font-semibold text-red-700">Hesabı Sonlandırma ve Silme</summary>
+                <p class="mt-2 text-sm text-slate-600">Bu işlemler hesabın durumunu kalıcı olarak değiştirir.</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @if ($account->type === App\Models\Account::TYPE_OWNER)
+                        <button type="button" onclick="openTerminateModal('owner', {{ $account->id }}, @js($account->name))"
+                            class="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">
+                            Malikliği Sonlandır
+                        </button>
+                    @endif
+                    @if ($account->type === App\Models\Account::TYPE_TENANT && ! $account->activeTenantAssignment?->move_out_date)
+                        <button type="button" onclick="openTerminateModal('tenant', {{ $account->id }}, @js($account->name))"
+                            class="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600">
+                            Kiralamayı Sonlandır
+                        </button>
+                    @endif
+                    <form method="POST" action="{{ route('accounts.destroy', $account) }}" class="inline" onsubmit="return confirm('Bu hesabı silmek istediğinize emin misiniz? Hesapta hareket varsa silinemez.')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
+                            Hesabı Sil
+                        </button>
+                    </form>
+                </div>
+            </details>
         </div>
     </div>
 

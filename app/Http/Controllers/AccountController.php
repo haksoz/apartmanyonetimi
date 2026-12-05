@@ -233,7 +233,7 @@ class AccountController extends Controller
                     ->where('apartment_id', $apartment->id)
                     ->whereNull('deleted_at')),
             ],
-            'phone' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', \App\Support\TurkishPhone::RULE],
             'email' => ['nullable', 'email', 'max:255'],
             'balance' => ['nullable', 'numeric', 'min:0'],
             'opening_side' => [
@@ -257,6 +257,8 @@ class AccountController extends Controller
             'unit_id.required_if' => 'Kat maliki ve kiracı hesapları için daire seçimi zorunludur.',
             'name.required'        => 'Ad Soyad / Ünvan zorunludur.',
             'name.unique'          => 'Bu isimde bir hesap zaten mevcut.',
+            'phone.regex' => \App\Support\TurkishPhone::MESSAGE,
+            'phone.string' => \App\Support\TurkishPhone::MESSAGE,
             'balance.min'          => 'Açılış bakiyesi sıfır veya daha büyük olmalıdır. Yönü borç veya alacak olarak seçin.',
             'opening_side.required' => 'Açılış bakiyesi için borç veya alacak seçin.',
             'opening_side.in'      => 'Açılış bakiyesi için borç veya alacak seçin.',
@@ -335,7 +337,7 @@ class AccountController extends Controller
                 'unit_id' => in_array($validated['type'], [Account::TYPE_OWNER, Account::TYPE_TENANT], true) ? ($validated['unit_id'] ?? null) : null,
                 'type' => $validated['type'],
                 'name' => $validated['name'],
-                'phone' => $validated['phone'] ?? null,
+                'phone' => \App\Support\TurkishPhone::forStorage($validated['phone'] ?? null),
                 'email' => $validated['email'] ?? null,
                 'balance' => 0,
                 'account_opening_date' => $validated['account_opening_date'] ?? null,
@@ -1014,7 +1016,7 @@ class AccountController extends Controller
                 Rule::exists('units', 'id')->where('apartment_id', $account->apartment_id),
             ],
             'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', \App\Support\TurkishPhone::RULE],
             'email' => ['nullable', 'email', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
             'move_in_date' => ['nullable', 'date'],
@@ -1050,6 +1052,8 @@ class AccountController extends Controller
         ], [
             'unit_id.required_if' => 'Kat maliki ve kiracı hesapları için daire seçimi zorunludur.',
             'name.required'        => 'Ad Soyad / Ünvan zorunludur.',
+            'phone.regex' => \App\Support\TurkishPhone::MESSAGE,
+            'phone.string' => \App\Support\TurkishPhone::MESSAGE,
             'balance.in' => 'Açılış bakiyesini ayrı Açılış Bakiyesi bölümünden kaydedin.',
             'opening_side.prohibited' => 'Açılış bakiyesini ayrı Açılış Bakiyesi bölümünden kaydedin.',
             'account_opening_date.required' => 'Açılış bakiyesi bulunan hesabın açılış tarihi boş bırakılamaz.',
@@ -1131,7 +1135,7 @@ class AccountController extends Controller
             ];
 
             $updateData['name']  = $validated['name'];
-            $updateData['phone'] = $validated['phone'] ?? null;
+            $updateData['phone'] = \App\Support\TurkishPhone::forStorage($validated['phone'] ?? null);
             $updateData['email'] = $validated['email'] ?? null;
 
             $account->update($updateData);

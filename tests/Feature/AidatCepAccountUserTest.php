@@ -31,6 +31,9 @@ class AidatCepAccountUserTest extends TestCase
 
         $this->assertNull($account->fresh()->user_id);
         $this->assertSame(1, User::query()->count());
+
+        $this->get(route('accounts.edit', $account))->assertOk()
+            ->assertSee('Portal daveti için e-posta ekleyin.');
     }
 
     public function test_the_same_email_links_the_existing_user_without_changing_their_name(): void
@@ -116,7 +119,7 @@ class AidatCepAccountUserTest extends TestCase
         [$manager, $apartment, $account] = $this->ownerAccount([
             'email' => 'davet@example.com',
             'name' => 'Eski Ad',
-            'phone' => '5551',
+            'phone' => '+905551234561',
         ]);
 
         $this->actingAs($manager)
@@ -133,7 +136,7 @@ class AidatCepAccountUserTest extends TestCase
                 'type' => Account::TYPE_OWNER,
                 'unit_id' => $account->unit_id,
                 'name' => 'Yeni Unvan',
-                'phone' => '5552',
+                'phone' => '5551234562',
                 'email' => 'baska@example.com',
                 'is_active' => '1',
             ])
@@ -144,6 +147,10 @@ class AidatCepAccountUserTest extends TestCase
         $this->assertSame('davet@example.com', $account->email);
         $this->assertSame('Eski Ad', $account->name);
         $this->assertSame('davet@example.com', $user->fresh()->email);
+
+        $this->get(route('accounts.edit', $account))->assertOk()
+            ->assertSee('>Açık</span>', false)
+            ->assertSee('Portal işlemlerine git');
     }
 
     public function test_changing_the_email_invalidates_the_pending_invitation_without_creating_a_user(): void
@@ -151,7 +158,7 @@ class AidatCepAccountUserTest extends TestCase
         [$manager, $apartment, $account] = $this->ownerAccount([
             'email' => 'eski@example.com',
             'name' => 'Hesap Adi',
-            'phone' => '5551',
+            'phone' => '+905551234561',
         ]);
 
         $this->actingAs($manager)
@@ -164,7 +171,7 @@ class AidatCepAccountUserTest extends TestCase
                 'type' => Account::TYPE_OWNER,
                 'unit_id' => $account->unit_id,
                 'name' => 'Hesap Adi',
-                'phone' => '5551',
+                'phone' => '5551234561',
                 'email' => 'yeni@example.com',
                 'account_opening_date' => '2026-01-01',
                 'is_active' => '1',
@@ -241,6 +248,7 @@ class AidatCepAccountUserTest extends TestCase
             'password' => 'yeni-parola',
             'password_confirmation' => 'yeni-parola',
             'accept_privacy' => '1',
+            'accept_membership' => '1',
         ])->assertRedirect();
     }
 
@@ -269,16 +277,32 @@ class AidatCepAccountUserTest extends TestCase
             ->post(route('accounts.user.store', $account))->assertRedirect(route('accounts.show', $account));
         $firstUrl = session('invite_url');
         $firstToken = basename(parse_url($firstUrl, PHP_URL_PATH));
+        $whatsAppText = rawurlencode("Merhaba, AidatCep’te apartman hesabınıza erişmek için davet bağlantınız:\n\n".$firstUrl);
+        $invitation = $account->portalInvitations()->sole();
+        $this->assertNotSame($firstToken, $invitation->getRawOriginal('shareable_token'));
+        $this->assertArrayNotHasKey('shareable_token', $invitation->toArray());
 
         $this->get(route('accounts.show', $account))->assertOk()
             ->assertSee('Kabul bekliyor')->assertSee('Kopyala')
+            ->assertSee('WhatsApp’ta Paylaş')
+            ->assertSee('https://wa.me/905550000000?text='.$whatsAppText, false)
             ->assertSee('value="'.$firstUrl.'"', false)
-            ->assertSee('Yeni davet bağlantısı oluştur');
+            ->assertSee($invitation->expires_at->copy()->timezone('Europe/Istanbul')->format('d.m.Y H:i'))
+            ->assertSee('Bağlantıyı yenile');
 
+        $account->update(['phone' => null]);
         $this->get(route('accounts.show', $account))->assertOk()
-            ->assertDontSee($firstUrl, false)
-            ->assertSee('Yeni davet bağlantısı oluştur');
+            ->assertSee('value="'.$firstUrl.'"', false)
+            ->assertSee('https://wa.me/?text='.$whatsAppText, false)
+            ->assertSee('Bağlantıyı yenile');
         $this->assertNotNull(UserInvitation::findValid($firstToken));
+
+        $this->get(route('accounts.edit', $account))->assertOk()
+            ->assertSee('Daveti görüntüle')
+            ->assertSee(route('accounts.show', $account).'#portal-erisim', false)
+            ->assertSee($invitation->expires_at->copy()->timezone('Europe/Istanbul')->format('d.m.Y H:i'))
+            ->assertDontSee($firstUrl, false)
+            ->assertDontSee('WhatsApp’ta Paylaş');
 
         $this->post(route('accounts.user.invite', $account))->assertRedirect(route('accounts.show', $account));
         $secondUrl = session('invite_url');
@@ -302,9 +326,18 @@ class AidatCepAccountUserTest extends TestCase
         $invite = $account->portalInvitations()->firstOrFail();
         $invite->update(['expires_at' => now()->subMinute()]);
         $this->assertNull(UserInvitation::findValid($second));
+        $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSee('Davet süresi doldu')
+            ->assertDontSee('WhatsApp’ta Paylaş')
+            ->assertDontSee(route('invite.show', $second), false);
+        $this->get(route('accounts.edit', $account))->assertOk()
+            ->assertSee('Davet süresi doldu')
+            ->assertSee('Portal işlemlerine git')
+            ->assertDontSee('Son geçerlilik');
         $this->post(route('accounts.user.invite', $account));
         $token = basename(parse_url(session('invite_url'), PHP_URL_PATH));
         $this->acceptPendingInvite();
+        $this->assertNull($account->portalInvitations()->sole()->getRawOriginal('shareable_token'));
         $user = $account->fresh()->user;
         $this->assertNotNull($user->activated_at);
         $this->post(route('invite.accept', $token), [
@@ -328,7 +361,10 @@ class AidatCepAccountUserTest extends TestCase
             'password' => 'yeni-parola', 'password_confirmation' => 'yeni-parola', 'accept_privacy' => '1',
         ])->assertSessionHasErrors('token');
         $this->assertNull($account->fresh()->user_id);
-        $this->actingAs($existing)->post(route('invite.accept', $token), ['accept_privacy' => '1'])->assertRedirect();
+        $this->actingAs($existing)->get(route('invite.show', $token))->assertOk()
+            ->assertSee($existing->email)
+            ->assertDontSee('name="accept_membership"', false);
+        $this->post(route('invite.accept', $token), ['accept_privacy' => '1'])->assertRedirect();
         $this->assertSame($existing->id, $account->fresh()->user_id);
         $this->assertTrue(Hash::check('mevcut-parola', $existing->fresh()->password));
     }
@@ -348,6 +384,7 @@ class AidatCepAccountUserTest extends TestCase
         $this->assertSame($account->id, UserInvitation::findValid($token)->account_id);
         $this->post(route('invite.accept', $token), [
             'password' => 'yeni-parola', 'password_confirmation' => 'yeni-parola', 'accept_privacy' => '1',
+            'accept_membership' => '1',
         ])->assertRedirect();
         $this->assertNotNull($account->fresh()->user_id);
     }

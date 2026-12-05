@@ -70,19 +70,36 @@ class UserInvitationTest extends TestCase
         $token = $this->tokenFrom($url);
         $this->get(route('invite.show', $token))
             ->assertOk()
-            ->assertSee('Hesabınızı açın')
+            ->assertSee('Apartman hesabınız için davet')
+            ->assertSee($apartment->name)
+            ->assertSeeText($apartment->name.' yöneticisi '.$manager->name.' sizi AidatCep’e davet etti.')
+            ->assertSee('güncel borç veya alacak durumunuzu')
+            ->assertSee('Daveti kabul etmek için ödeme yapmanız gerekmez.')
+            ->assertSeeInOrder(['Hesabınızı açın', 'davet@example.com', 'kullanıcısı için bir parola belirleyin.'])
+            ->assertDontSee('Davet edilen e-posta')
+            ->assertSee('data-consent-open="membership-dialog"', false)
+            ->assertSee('data-consent-open="privacy-dialog"', false)
+            ->assertSee('Üyelik sözleşmesini okudum, kabul ediyorum.')
             ->assertSee('Gizlilik ve KVKK aydınlatmasını okudum, kabul ediyorum.');
 
         $this->post(route('invite.accept', $token), [
             'password' => 'yeni-parola',
             'password_confirmation' => 'yeni-parola',
-        ])->assertSessionHasErrors('accept_privacy');
+        ])->assertSessionHasErrors(['accept_membership', 'accept_privacy']);
         $this->assertDatabaseMissing('users', ['email' => 'davet@example.com']);
 
         $this->post(route('invite.accept', $token), [
             'password' => 'yeni-parola',
             'password_confirmation' => 'yeni-parola',
             'accept_privacy' => '1',
+        ])->assertSessionHasErrors('accept_membership');
+        $this->assertDatabaseMissing('users', ['email' => 'davet@example.com']);
+
+        $this->post(route('invite.accept', $token), [
+            'password' => 'yeni-parola',
+            'password_confirmation' => 'yeni-parola',
+            'accept_privacy' => '1',
+            'accept_membership' => '1',
         ])->assertRedirect(route('subscriber.dashboard'));
 
         $invited = User::query()->where('email', 'davet@example.com')->firstOrFail();
@@ -96,7 +113,7 @@ class UserInvitationTest extends TestCase
             'user_id' => $invited->id,
             'document_key' => LegalConsent::PRIVACY,
         ]);
-        $this->assertDatabaseMissing('legal_acceptances', [
+        $this->assertDatabaseHas('legal_acceptances', [
             'user_id' => $invited->id,
             'document_key' => LegalConsent::MEMBERSHIP,
         ]);
