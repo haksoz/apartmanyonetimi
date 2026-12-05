@@ -32,7 +32,7 @@
         $details[] = ['Taksit', $installment->sequence.' / '.$assessmentPlan->installment_count];
     }
     if ($consumptionPeriod) {
-        $consumptionType = \App\Models\ConsumptionSetting::TYPES[$consumptionPeriod->consumption_type] ?? $consumptionPeriod->consumption_type;
+        $consumptionType = \App\Models\ConsumptionSetting::labelFor($consumptionPeriod->apartment_id, $consumptionPeriod->consumption_type);
         $details[] = ['Tüketim dönemi', $consumptionType.' · '.$consumptionPeriod->start_date->format('d.m.Y').' – '.$consumptionPeriod->end_date->format('d.m.Y'),
             route('meters.history.detail', $consumptionPeriod)];
         $details[] = ['Ölçüm yöntemi', \App\Models\ConsumptionSetting::METHODS[$consumptionPeriod->method] ?? $consumptionPeriod->method];

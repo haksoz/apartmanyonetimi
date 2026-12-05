@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UnitConsumption extends Model
 {
-    protected $fillable = ['apartment_id', 'unit_id', 'consumption_type', 'consumption_period_id', 'measurement_unit', 'method', 'value', 'previous_value', 'consumption'];
+    protected $fillable = ['apartment_id', 'unit_id', 'consumption_type', 'consumption_period_id', 'measurement_unit', 'method', 'value', 'previous_value', 'consumption', 'expense_amount'];
 
-    protected $casts = ['value' => 'decimal:4', 'previous_value' => 'decimal:4', 'consumption' => 'decimal:4'];
+    protected $casts = ['value' => 'decimal:4', 'previous_value' => 'decimal:4', 'consumption' => 'decimal:4', 'expense_amount' => 'decimal:2'];
 
     public function readingPeriod(): BelongsTo
     {

@@ -217,6 +217,13 @@ Route::middleware(['auth', 'apartment'])->group(function () {
             Route::get('history/{period}', 'historyDetail')->name('history.detail');
         });
 
+        Route::prefix('meters/types')->name('meters.types.')->middleware('building.panel')->controller(\App\Http\Controllers\ConsumptionTypeController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('{type}', 'updateStatus')->name('status');
+            Route::delete('{type}', 'destroy')->name('destroy');
+        });
+
         // Bulk account import from Excel - MUST be before resource route
         Route::get('accounts/bulk-import', [AccountController::class, 'bulkImportForm'])->name('accounts.bulk-import');
         Route::get('accounts/bulk-import/sample', [AccountController::class, 'bulkImportSample'])->name('accounts.bulk-import-sample');

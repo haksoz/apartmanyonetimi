@@ -235,7 +235,7 @@
             </div>
 
             <div id="consumption-fields" class="mb-4 hidden grid gap-3 sm:grid-cols-2">
-                <label class="text-sm font-medium text-slate-600">Tüketim Türü<select name="consumption_type" id="consumption-type" class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3">@foreach(\App\Models\ConsumptionSetting::TYPES as $key => $label)<option value="{{ $key }}" @selected(old('consumption_type', 'cold_water') === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label class="text-sm font-medium text-slate-600">Tüketim Türü<select name="consumption_type" id="consumption-type" class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3">@foreach($consumptionLabels as $key => $label)<option value="{{ $key }}" @selected(old('consumption_type', 'cold_water') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label class="text-sm font-medium text-slate-600">Okuma Dönemi<select name="consumption_period_id" id="consumption-period" class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3"><option value="">Dönem seçin</option>@foreach($consumptionPeriods as $readingPeriod)<option value="{{ $readingPeriod->id }}" data-type="{{ $readingPeriod->consumption_type }}" @selected(old('consumption_period_id') == $readingPeriod->id)>{{ $readingPeriod->start_date->format('d.m.Y') }} – {{ $readingPeriod->end_date->format('d.m.Y') }}</option>@endforeach</select></label>
                 <p class="text-xs text-slate-500 sm:col-span-2">Yalnızca borçlandırılmamış dönemler listelenir. Dairelerin tutarları sonraki adımda ayrı önizlemede gösterilir.</p>
                 @error('consumption_type')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
@@ -379,6 +379,17 @@
             const updateCalculation = () => {
                 const selectedSource = document.querySelector('input[name="source_type"]:checked').value;
                 const consumptionMode = document.getElementById('distribution_type').value === 'consumption' && ['manual', 'expenses'].includes(selectedSource);
+                const heatingOption = consumptionType.querySelector('option[value="heating"]');
+                if (heatingOption) {
+                    heatingOption.disabled = heatingOption.hidden = selectedSource !== 'manual';
+                    if (heatingOption.disabled && heatingOption.selected) consumptionType.value = 'cold_water';
+                }
+                filterConsumptionPeriods();
+                const usesSavedAmounts = consumptionMode && consumptionType.value === 'heating';
+                manualAmountField.classList.toggle('hidden', selectedSource !== 'manual' || usesSavedAmounts);
+                sourceAmount.disabled = usesSavedAmounts;
+                roundToInteger.disabled = usesSavedAmounts;
+                roundToInteger.parentElement.classList.toggle('hidden', usesSavedAmounts);
                 document.getElementById('consumption-fields').classList.toggle('hidden', !consumptionMode);
                 for (const id of ['consumption-type', 'consumption-period']) {
                     document.getElementById(id).disabled = !consumptionMode;
@@ -714,7 +725,7 @@
                     if (!visible && option.selected) consumptionPeriod.value = '';
                 }
             };
-            consumptionType.addEventListener('change', filterConsumptionPeriods);
+            consumptionType.addEventListener('change', updateCalculation);
             filterConsumptionPeriods();
 
             // Initialize

@@ -302,8 +302,17 @@ class DueController extends Controller
             $expensesByCategory[$category->id] = $categoryExpenses;
         }
 
-        $consumptionPeriods = \App\Models\ConsumptionPeriod::where('apartment_id', $apartment->id)->unused()->orderByDesc('end_date')->get();
-        return view('dues.batch-create', compact('apartment', 'dueTypes', 'categories', 'expenseCategories', 'units', 'unitsData', 'expensesByPeriod', 'expensesByCategory', 'selectedDueType', 'consumptionPeriods'));
+        $consumptionPeriods = \App\Models\ConsumptionPeriod::where('apartment_id', $apartment->id)->unused()->billable($apartment->id)->orderByDesc('end_date')->get();
+        $consumptionLabels = array_filter(\App\Models\ConsumptionSetting::TYPES, [\App\Models\ConsumptionSetting::class, 'enabledFor'], ARRAY_FILTER_USE_KEY);
+        $legacyElectricity = $consumptionPeriods->contains('consumption_type', 'electricity');
+        if (! $legacyElectricity) {
+            unset($consumptionLabels['electricity']);
+        } else {
+            $consumptionLabels['electricity'] = 'Elektrik (Geçmiş Dönemler)';
+        }
+        $consumptionLabels += \App\Models\ConsumptionSetting::customTypes($apartment->id)
+            ->where('is_active', true)->orderBy('name')->pluck('name', 'consumption_type')->all();
+        return view('dues.batch-create', compact('apartment', 'dueTypes', 'categories', 'expenseCategories', 'units', 'unitsData', 'expensesByPeriod', 'expensesByCategory', 'selectedDueType', 'consumptionPeriods', 'consumptionLabels'));
     }
 
     public function getExpensesForPeriod(Request $request, CurrentApartment $currentApartment)
@@ -356,6 +365,12 @@ class DueController extends Controller
             abort(403, 'Bu işlem için yönetici yetkisi gereklidir.');
         }
 
+        $heating = $request->input('distribution_type') === DueBatch::DISTRIBUTION_CONSUMPTION
+            && $request->input('consumption_type') === 'heating';
+        if ($heating) {
+            abort_unless(\App\Models\ConsumptionSetting::enabledFor('heating'), 403);
+        }
+
         $validated = $request->validate([
             'source_type' => ['required', Rule::in([DueBatch::SOURCE_EXPENSES, DueBatch::SOURCE_MANUAL, DueBatch::SOURCE_INDIVIDUAL, DueBatch::SOURCE_FIXED])],
             'distribution_type' => ['required', Rule::in([DueBatch::DISTRIBUTION_EQUAL, DueBatch::DISTRIBUTION_INDIVIDUAL, DueBatch::DISTRIBUTION_SQUARE_METERS, DueBatch::DISTRIBUTION_SHARE_COEFFICIENT, DueBatch::DISTRIBUTION_CONSUMPTION])],
@@ -369,7 +384,7 @@ class DueController extends Controller
             'source_period' => ['required_if:source_type,'.DueBatch::SOURCE_EXPENSES, 'required_with:source_period_end', 'nullable', 'date_format:Y-m'],
             'source_period_end' => ['nullable', 'date_format:Y-m', 'after_or_equal:source_period'],
             'selected_expense_ids' => ['nullable', 'string'],
-            'source_amount' => ['required_if:source_type,'.DueBatch::SOURCE_MANUAL, 'nullable', 'numeric', 'min:0.01'],
+            'source_amount' => $heating ? ['exclude'] : ['required_if:source_type,'.DueBatch::SOURCE_MANUAL, 'nullable', 'numeric', 'min:0.01'],
             'fixed_amount'  => ['required_if:source_type,'.DueBatch::SOURCE_FIXED,  'nullable', 'numeric', 'min:0.01'],
             'account_id' => [
                 'required_if:source_type,'.DueBatch::SOURCE_INDIVIDUAL,
@@ -385,7 +400,7 @@ class DueController extends Controller
             ],
             'individual_amount' => ['required_if:source_type,'.DueBatch::SOURCE_INDIVIDUAL, 'nullable', 'numeric', 'min:0.01'],
             'round_to_integer' => ['nullable', 'boolean'],
-            'consumption_type' => ['required_if:distribution_type,consumption', 'nullable', Rule::in(array_keys(\App\Models\ConsumptionSetting::TYPES))],
+            'consumption_type' => ['required_if:distribution_type,consumption', 'nullable', Rule::in(array_keys(\App\Models\ConsumptionSetting::labelsFor($apartment->id)))],
             'consumption_period_id' => ['required_if:distribution_type,consumption', 'nullable', 'integer', Rule::exists('consumption_periods', 'id')->where('apartment_id', $apartment->id)],
         ], [
             'account_id.exists' => 'Aktif bir kiracı veya kat maliki hesabı seçin. Kat Maliki Borcu yalnızca kat maliki hesabına yazılabilir.',
@@ -394,6 +409,10 @@ class DueController extends Controller
         if ($validated['distribution_type'] === DueBatch::DISTRIBUTION_CONSUMPTION
             && ! in_array($validated['source_type'], [DueBatch::SOURCE_MANUAL, DueBatch::SOURCE_EXPENSES], true)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['distribution_type' => 'Tüketime göre dağıtım toplam tutar veya dönem gideri üzerinden yapılır.']);
+        }
+
+        if ($heating && $validated['source_type'] !== DueBatch::SOURCE_MANUAL) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['source_type' => 'Isınma için Tutardan Hesapla seçeneğini kullanın.']);
         }
 
         // Period formdan gönderilmemişse oluşturulma tarihinden otomatik belirle
@@ -420,19 +439,19 @@ class DueController extends Controller
             return back()->withErrors(['distribution_type' => 'Birebir dağıtım yalnızca birebir borçlandırma kaynağıyla kullanılabilir.'])->withInput();
         }
 
-        $selectedExpenseIds = collect(explode(',', $request->input('selected_expense_ids', '')))
+        $selectedExpenseIds = collect(explode(',', $heating ? '' : $request->input('selected_expense_ids', '')))
             ->filter()
             ->map(fn ($id) => (int) $id)
             ->values()
             ->all();
-        $sourceAmount = $this->sourceAmount($apartment->id, $validated, $selectedExpenseIds);
+        $sourceAmount = $heating ? 0.0 : $this->sourceAmount($apartment->id, $validated, $selectedExpenseIds);
 
         $roundToInteger = filter_var($validated['round_to_integer'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if ($roundToInteger && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION) {
             $sourceAmount = ceil($sourceAmount);
         }
 
-        if ($sourceAmount <= 0) {
+        if (! $heating && $sourceAmount <= 0) {
             return back()->withErrors(['source_amount' => 'Borçlandırılacak toplam tutar sıfırdan büyük olmalıdır.'])->withInput();
         }
 
@@ -617,7 +636,7 @@ class DueController extends Controller
             }
             $batch = DueBatch::create(['apartment_id' => $apartment->id, 'due_type' => $input['due_type'], 'source_type' => $input['source_type'],
                 'distribution_type' => DueBatch::DISTRIBUTION_CONSUMPTION, 'consumption_period_id' => $summary['period_id'],
-                'assessment_date' => $input['created_at_manual'], 'source_period' => isset($input['source_period']) ? $input['source_period'].'-01' : null,
+                'assessment_date' => $input['created_at_manual'], 'source_period' => ! $summary['is_amount'] && isset($input['source_period']) ? $input['source_period'].'-01' : null,
                 'source_period_end' => $input['source_type'] === DueBatch::SOURCE_EXPENSES ? ($input['source_period_end'] ?? $input['source_period']).'-01' : null,
                 'source_amount' => $summary['billed_cents'] / 100, 'category_filter_ids' => $expenseIds, 'distribution_snapshot' => [...$summary, 'debt_fields' => [
                     'category_id' => $input['category_id'], 'due_date' => $input['due_date'],
@@ -636,7 +655,8 @@ class DueController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['consumption_period_id' => 'Borçlandırma tutarları değişti. Önizlemeyi yeniden oluşturun.']);
             }
             $request->session()->forget('consumption_confirmation');
-            return redirect()->route('dues.index', ['batch_id' => $batch->id])->with('status', 'Tüketime göre borçlandırma oluşturuldu.');
+            $status = $summary['is_amount'] ? 'Kayıtlı gider paylaşım tutarları borçlandırıldı.' : 'Tüketime göre borçlandırma oluşturuldu.';
+            return redirect()->route('dues.index', ['batch_id' => $batch->id])->with('status', $status);
         });
     }
 
@@ -648,6 +668,7 @@ class DueController extends Controller
         $periodId = DB::transaction(function () use ($apartment, $batch) {
             Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $batch = DueBatch::where('apartment_id', $apartment->id)->whereNotNull('consumption_period_id')->lockForUpdate()->findOrFail($batch);
+            abort_unless(\App\Models\ConsumptionSetting::enabledFor($batch->consumptionPeriod->consumption_type), 403);
             $dues = $batch->dues()->lockForUpdate()->get();
             foreach ($dues as $due) {
                 if ($due->allocations()->exists() || in_array($due->status, ['paid', 'partial'], true)) {

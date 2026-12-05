@@ -82,6 +82,110 @@ class ConsumptionBillingTest extends TestCase
         $this->post(route('dues.store'), $input)->assertSessionHasErrors('consumption_period_id');
     }
 
+    public function test_custom_and_legacy_electricity_periods_use_shared_billing(): void
+    {
+        [$apartment, $electricity, $input] = $this->setupCase();
+        $electricity->update(['consumption_type' => 'electricity']);
+        UnitConsumption::where('consumption_period_id', $electricity->id)->update(['consumption_type' => 'electricity']);
+        $this->post(route('meters.types.store'), ['name' => 'Araç Şarj Tüketimi', 'measurement_unit' => 'kWh', 'method' => 'direct'])->assertSessionHasNoErrors();
+        $type = \App\Models\ConsumptionSetting::customTypes($apartment->id)->sole()->consumption_type;
+        $units = Unit::where('apartment_id', $apartment->id)->orderBy('id')->pluck('id')->all();
+        $this->post(route('meters.readings.store'), [
+            'consumption_type' => $type, 'start_date' => '2026-10-23', 'end_date' => '2026-11-20',
+            'measurement_unit' => 'kWh', 'method' => 'direct', 'values' => array_combine($units, ['1', '2', '0']),
+        ])->assertSessionHasNoErrors();
+        $period = ConsumptionPeriod::where('consumption_type', $type)->sole();
+        $customInput = [...$input, 'consumption_type' => $type, 'consumption_period_id' => $period->id];
+        $legacyInput = [...$input, 'consumption_type' => 'electricity', 'consumption_period_id' => $electricity->id];
+        $this->batchPage()->assertOk()->assertSee('Araç Şarj Tüketimi')->assertSee('Elektrik (Geçmiş Dönemler)');
+        $this->get(route('meters.history.detail', $electricity))->assertOk()->assertSee('Elektrik');
+        $this->post(route('dues.store'), $legacyInput)->assertOk()->assertSee('Elektrik');
+
+        $preview = $this->post(route('dues.store'), $customInput)->assertOk()->assertSee('Araç Şarj Tüketimi');
+        $this->assertSame([3333, 6667, 0], array_column($preview->viewData('summary')['rows'], 'amount_cents'));
+        $this->patch(route('meters.types.status', $type), ['is_active' => 0])->assertSessionHasNoErrors();
+        $this->batchPage()->assertOk()->assertDontSee('Araç Şarj Tüketimi');
+        $this->confirm($preview->viewData('token'))->assertSessionHasErrors('consumption_period_id');
+        $this->assertDatabaseCount('due_batches', 0);
+        $this->patch(route('meters.types.status', $type), ['is_active' => 1])->assertSessionHasNoErrors();
+
+        $preview = $this->post(route('dues.store'), $customInput)->assertOk();
+        $this->confirm($preview->viewData('token'))->assertSessionHasNoErrors();
+        $batch = DueBatch::sole();
+        $this->assertEquals($period->id, $batch->consumption_period_id);
+        $due = $batch->dues()->orderBy('id')->firstOrFail();
+        $this->assertSame('33.33', $due->amount);
+        $this->post(route('dues.store'), $customInput)->assertSessionHasErrors('consumption_period_id');
+        $this->delete(route('dues.destroy', $due))->assertSessionHasNoErrors();
+        $repair = $this->post(route('dues.consumption.repair-preview', $batch))->assertOk();
+        $this->post(route('dues.consumption.repair-confirm'), ['confirmation_token' => $repair->viewData('token')])->assertSessionHasNoErrors();
+        $this->assertSame('33.33', $batch->dues()->where('unit_id', $due->unit_id)->sole()->amount);
+        $this->post(route('dues.consumption.cancel', $batch))->assertSessionHasNoErrors();
+        $this->post(route('dues.store'), $customInput)->assertOk();
+        $this->assertDatabaseHas('consumption_periods', ['id' => $electricity->id, 'consumption_type' => 'electricity']);
+    }
+
+    public function test_heating_uses_saved_amounts_and_preserves_the_batch_lifecycle(): void
+    {
+        [$apartment, $legacyPeriod, $input] = $this->setupCase();
+        $legacyPeriod->update(['consumption_type' => 'heating']);
+        $period = ConsumptionPeriod::create([
+            'apartment_id' => $apartment->id, 'consumption_type' => 'heating', 'method' => 'amount',
+            'measurement_unit' => 'TL', 'start_date' => '2026-11-12', 'end_date' => '2026-12-01',
+        ]);
+        foreach (Unit::where('apartment_id', $apartment->id)->orderBy('id')->get() as $index => $unit) {
+            UnitConsumption::create([
+                'apartment_id' => $apartment->id, 'unit_id' => $unit->id, 'consumption_type' => 'heating',
+                'consumption_period_id' => $period->id, 'measurement_unit' => 'TL', 'method' => 'amount',
+                'value' => 0, 'consumption' => 0, 'expense_amount' => ['5.01', '86.27', '0.00'][$index],
+            ]);
+        }
+        $input['consumption_type'] = 'heating';
+        $input['consumption_period_id'] = $period->id;
+        $input['round_to_integer'] = 1;
+        unset($input['source_amount']);
+
+        $this->batchPage()->assertOk()->assertDontSee('<option value="heating"', false);
+        $this->post(route('dues.store'), $input)->assertForbidden();
+        config(['meters.heating_enabled' => true]);
+        $page = $this->batchPage()->assertOk()->assertSee('<option value="heating"', false);
+        $this->assertTrue($page->viewData('consumptionPeriods')->contains('id', $period->id));
+        $this->assertFalse($page->viewData('consumptionPeriods')->contains('id', $legacyPeriod->id));
+        $this->post(route('dues.store'), [...$input, 'consumption_period_id' => $legacyPeriod->id])
+            ->assertSessionHasErrors('consumption_period_id');
+
+        $preview = $this->post(route('dues.store'), $input)->assertOk()->assertDontSee('Toplam Tüketim');
+        $summary = $preview->viewData('summary');
+        $this->assertSame([501, 8627, 0], array_column($summary['rows'], 'amount_cents'));
+        $this->assertSame(9128, $summary['billed_cents']);
+        $this->assertDatabaseCount('dues', 0);
+        config(['meters.heating_enabled' => false]);
+        $this->confirm($preview->viewData('token'))->assertForbidden();
+        config(['meters.heating_enabled' => true]);
+        $preview = $this->post(route('dues.store'), $input)->assertOk();
+        $this->confirm($preview->viewData('token'))->assertRedirect()->assertSessionHasNoErrors();
+        $batch = DueBatch::sole();
+        $due = $batch->dues()->orderBy('id')->firstOrFail();
+        $this->assertSame('5.01', $due->amount);
+        $this->assertEquals(91.28, AccountTransaction::sum('amount'));
+        $this->post(route('dues.store'), $input)->assertSessionHasErrors('consumption_period_id');
+
+        $this->delete(route('dues.destroy', $due))->assertRedirect()->assertSessionHasNoErrors();
+        $repairRoute = route('dues.consumption.repair-preview', $batch->id);
+        $cancelRoute = route('dues.consumption.cancel', $batch->id);
+        config(['meters.heating_enabled' => false]);
+        $this->post($repairRoute)->assertForbidden();
+        $this->post($cancelRoute)->assertForbidden();
+        config(['meters.heating_enabled' => true]);
+        $repair = $this->post($repairRoute)->assertOk();
+        $this->post(route('dues.consumption.repair-confirm'), ['confirmation_token' => $repair->viewData('token')])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('5.01', $batch->dues()->where('unit_id', $due->unit_id)->sole()->amount);
+        $this->post($cancelRoute)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('account_transactions', 0);
+        $this->post(route('dues.store'), $input)->assertOk();
+    }
+
     public function test_consumption_creation_and_repair_use_the_current_apartment_policy(): void
     {
         [$apartment, , $input] = $this->setupCase();
@@ -164,7 +268,7 @@ class ConsumptionBillingTest extends TestCase
         [$other, $foreign, $foreignInput] = $this->setupCase();
         [$apartment, $period, $input] = $this->setupCase();
         $this->post(route('dues.store'), [...$input, 'consumption_period_id' => $foreign->id])->assertSessionHasErrors('consumption_period_id');
-        $this->post(route('dues.store'), [...$input, 'consumption_type' => 'heating'])->assertNotFound();
+        $this->post(route('dues.store'), [...$input, 'consumption_type' => 'heating'])->assertForbidden();
         $preview = $this->post(route('dues.store'), $input)->assertOk();
         $this->post(route('dues.consumption.confirm'), ['confirmation_token' => $preview->viewData('token'), 'source_amount' => 1, 'consumption_period_id' => $foreign->id])->assertRedirect();
         $this->assertEquals(100, Due::sum('amount'));
