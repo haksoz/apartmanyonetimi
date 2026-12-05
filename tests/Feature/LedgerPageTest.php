@@ -31,6 +31,15 @@ class LedgerPageTest extends TestCase
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $this->apartment->id]);
     }
 
+    public function test_ledger_sidebar_link_is_visible_only_to_test_customers(): void
+    {
+        $label = '<span class="sidebar-text">Muhasebe</span>';
+        $this->get(route('accounts.index'))->assertOk()->assertDontSee($label, false);
+
+        auth()->user()->forceFill(['is_test_customer' => true])->save();
+        $this->get(route('accounts.index'))->assertOk()->assertSee($label, false);
+    }
+
     private function payment(?Account $account, bool $posted = true, float $unallocated = 250): Payment
     {
         $payment = Payment::create(['apartment_id' => $this->apartment->id, 'account_id' => $account?->id,
