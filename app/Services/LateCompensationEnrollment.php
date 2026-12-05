@@ -74,7 +74,15 @@ class LateCompensationEnrollment
         return ! Payment::where('apartment_id', $apartment->id)->exists()
             && ! Due::where('apartment_id', $apartment->id)->exists()
             && ! AccountTransaction::where('apartment_id', $apartment->id)->exists()
-            && ! CashTransaction::where('apartment_id', $apartment->id)->exists()
+            && ! CashTransaction::where('apartment_id', $apartment->id)
+                ->where(function ($query) {
+                    $query->whereNull('description')
+                        ->orWhere('description', '!=', 'Açılış bakiyesi')
+                        ->orWhereNotNull('account_id')
+                        ->orWhereNotNull('payment_id')
+                        ->orWhereNotNull('expense_id');
+                })
+                ->exists()
             && ! Expense::where('apartment_id', $apartment->id)->exists();
     }
 

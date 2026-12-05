@@ -687,6 +687,35 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertTrue($policy->is_active);
     }
 
+    public function test_cash_opening_balance_alone_allows_activation_from_apartment_opening(): void
+    {
+        [$apartment, , $cash] = $this->setUpCollection();
+        $apartment->lateCompensationPolicies()->delete();
+        $apartment->update(['late_compensation_starts_on' => null, 'account_opening_date' => '2026-09-20']);
+        $settings = route('apartments.late-compensation');
+        $update = route('apartments.late-compensation.update', $apartment);
+        $input = ['late_compensation' => ['is_active' => 1, 'monthly_rate' => 15, 'starts_on' => '2026-09-20']];
+        $cashEntry = CashTransaction::create([
+            'apartment_id' => $apartment->id,
+            'cash_box_id' => $cash->id,
+            'type' => 'income',
+            'amount' => 500,
+            'transaction_date' => '2026-09-20',
+            'is_active' => true,
+        ]);
+
+        $this->get($settings)->assertOk()
+            ->assertSee('name="late_compensation[starts_on]" min="2026-11-20"', false);
+        $this->from($settings)->put($update, $input)->assertSessionHasErrors('late_compensation.starts_on');
+
+        $cashEntry->update(['description' => 'Açılış bakiyesi']);
+        $this->get($settings)->assertOk()
+            ->assertSee('name="late_compensation[starts_on]" min="2026-09-20"', false);
+        $this->assertSame('2026-09-20', app(LateCompensationEnrollment::class)->initialBoundary($apartment)['earliest']);
+        $this->from($settings)->put($update, $input)->assertSessionHasNoErrors();
+        $this->assertSame('2026-09-20', $apartment->lateCompensationPolicies()->sole()->effective_from->toDateString());
+    }
+
     public function test_initial_backdated_enrollment_protects_closed_partial_and_unallocated_payment_records(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
