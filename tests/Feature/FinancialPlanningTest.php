@@ -1496,13 +1496,23 @@ class FinancialPlanningTest extends TestCase
             ->assertDontSee('id="year"', false)
             ->assertDontSee('history.back()', false);
         $this->get(route('due-plans.index', ['year' => 2026]))->assertOk()
-            ->assertSee('Plan Bilgileri')->assertDontSee('id="monthly_amount"', false);
+            ->assertSee('aria-labelledby="aidat-plan-info-title"', false)
+            ->assertSeeInOrder(['Plan Bilgileri', 'Aylık Dağıtılacak Tutar', '1.000,00 ₺', 'Dağıtım Yöntemi', 'Oluşturma', 'Son Ödeme', 'Plan Ayları'])
+            ->assertDontSee('id="monthly_amount"', false);
         $this->get(route('due-plans.index', ['year' => 2026, 'edit' => 1]))->assertOk()
             ->assertSee('id="monthly_amount"', false)->assertSee('İptal')
+            ->assertDontSee('Borçlanacak Kişiler')
             ->assertSeeTextInOrder([
-                'Borçlanacak Kişiler',
-                'Daire Sakinleri',
-                'İlgili dönemde dairede kiracı varsa borç kiracıya, yoksa kat malikine yazılır.',
+                'İşlem Bilgileri',
+                'Dağıtım Önizlemesi',
+                'Oluşturma ve Durum',
+                'Oluşacak Aidat Açıklaması',
+                'Aidat kime yazılır?',
+                'Aidat, dönemde kiracı varsa kiracıya, yoksa kat malikine yazılır.',
+                'Aidat ne zaman oluşturulur?',
+                'Aktif planın aidatları her ay belirlediğiniz oluşturma gününde otomatik oluşturulur.',
+                'Kayıt Öncesi Özeti İncele',
+                '2026 Dönemlerini İncele',
             ]);
         $this->assertTrue(DuePlan::where('plan_year', 2025)->firstOrFail()->is_active);
 

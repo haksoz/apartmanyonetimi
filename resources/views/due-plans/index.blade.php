@@ -10,7 +10,9 @@
                 <span class="inline-block"><a href="{{ route('financial-plans.index') }}" class="hover:text-slate-600">Finansal Planlama</a><span class="font-normal text-slate-400"> / </span></span>
                 <span class="block text-lg font-semibold text-slate-800 sm:inline">{{ $plan->exists ? 'Aidat Planı · '.$selectedYear : 'Aidat Planı Oluştur' }}</span>
             </h1>
-            <p class="mt-1 text-sm text-slate-500">Aylık aidat tutarı, dağıtım ve vade bilgileri.</p>
+            @if ($editing)
+                <p class="mt-1 text-sm text-slate-600">{{ $plan->exists ? 'Değişiklikler bundan sonra oluşturulacak aidatlara uygulanır. Mevcut borçların tutarı ve vadesi korunur.' : 'Aylık aidat tutarını, dağıtım yöntemini ve ödeme takvimini belirleyin.' }}</p>
+            @endif
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
             @if (! $editing && ! $planLocked)
@@ -32,14 +34,11 @@
     @endif
 
     @if ($editing)
-        @if ($plan->exists)
-            <p class="mb-4 rounded-xl bg-white px-4 py-3 text-sm text-slate-700">Değişiklikler bundan sonra bu planla oluşturulacak aidatlara uygulanır. Mevcut borçların tutarı ve vadesi korunur.</p>
-        @endif
         <form method="POST" action="{{ route('due-plans.store') }}" class="space-y-4">
             @csrf
             @include('due-plans._form', ['plan' => $plan, 'selectedYear' => $selectedYear ?? now()->year])
 
-            <div class="flex flex-wrap items-center justify-end gap-3">
+            <div class="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
                 <p class="mr-auto text-xs text-slate-500">Son onayınıza kadar kayıt yapılmaz.</p>
                 @if ($plan->exists)
                     <a href="{{ route('due-plans.index', $plan->pageParameters()) }}" class="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">İptal</a>
@@ -47,7 +46,7 @@
                     <a href="{{ route('financial-plans.index') }}" class="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">İptal</a>
                 @endif
                 <button type="submit" class="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition-colors">
-                    Kaydet
+                    Kayıt Öncesi Özeti İncele
                 </button>
             </div>
         </form>
@@ -80,8 +79,14 @@
     @endif
 
     @if ($plan->exists && ! empty($periods))
+        @if ($editing)
+            <details class="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+                <summary class="cursor-pointer text-sm font-semibold text-slate-800">{{ $plan->plan_year }} Dönemlerini İncele</summary>
+        @endif
         <div class="mt-8">
-            <h2 class="text-base font-semibold text-slate-900 mb-3">Plan Ayları — {{ $plan->plan_year }}</h2>
+            @unless ($editing)
+                <h2 class="text-base font-semibold text-slate-900 mb-3">Plan Ayları — {{ $plan->plan_year }}</h2>
+            @endunless
 
             <div class="hidden md:block rounded-2xl bg-white shadow-sm overflow-x-auto">
                 <table class="min-w-full text-sm">
@@ -164,5 +169,8 @@
                 @endforeach
             </div>
         </div>
+        @if ($editing)
+            </details>
+        @endif
     @endif
 @endsection
