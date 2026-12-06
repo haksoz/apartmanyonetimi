@@ -34,12 +34,34 @@ class AidatPlanSummary
         return [...$reconciliation, 'snapshot' => $snapshot, 'source_amount' => array_sum($snapshot)];
     }
 
+    public function distributionPreview(DuePlan $plan, ?array $calculation = null): array
+    {
+        $period = $this->previewPeriod($plan);
+        $calculation ??= $this->period($plan, $period);
+
+        return [
+            'label' => Carbon::parse($period.'-01')->locale('tr')->isoFormat('MMMM YYYY'),
+            'total' => $calculation['source_amount'],
+            'groups' => $calculation['target_accounts']->map(fn (array $item) => [
+                'weight' => $item['weight'],
+                'amount' => $calculation['snapshot'][$item['unit']->id],
+            ])->groupBy(fn (array $share) => $share['weight'].':'.(int) round($share['amount'] * 100))
+                ->map(fn ($shares) => [...$shares->first(), 'count' => $shares->count()])
+                ->sortBy(['weight', 'amount'])->values()->all(),
+        ];
+    }
+
+    private function previewPeriod(DuePlan $plan): string
+    {
+        return min(max(now()->format('Y-m'), $plan->plan_year.'-01'), $plan->plan_year.'-12');
+    }
+
     public function build(DuePlan $plan, bool $includePast, ?string $currentAction = null): array
     {
         $rows = [];
         $created = 0;
         $amount = 0;
-        $previewPeriod = min(max(now()->format('Y-m'), $plan->plan_year.'-01'), $plan->plan_year.'-12');
+        $previewPeriod = $this->previewPeriod($plan);
         $distributionPreview = null;
         $current = ['eligible' => false, 'action' => null, 'count' => 0, 'amount' => 0];
         $past = ['eligible' => false, 'included' => $includePast, 'months' => 0, 'count' => 0, 'amount' => 0];
@@ -48,16 +70,7 @@ class AidatPlanSummary
             $period = $date->format('Y-m');
             $calculation = $this->period($plan, $period);
             if ($period === $previewPeriod) {
-                $distributionPreview = [
-                    'label' => $date->locale('tr')->isoFormat('MMMM YYYY'),
-                    'total' => $calculation['source_amount'],
-                    'groups' => $calculation['target_accounts']->map(fn (array $item) => [
-                        'weight' => $item['weight'],
-                        'amount' => $calculation['snapshot'][$item['unit']->id],
-                    ])->groupBy(fn (array $share) => $share['weight'].':'.(int) round($share['amount'] * 100))
-                        ->map(fn ($shares) => [...$shares->first(), 'count' => $shares->count()])
-                        ->sortBy(['weight', 'amount'])->values()->all(),
-                ];
+                $distributionPreview = $this->distributionPreview($plan, $calculation);
             }
             $status = ! $plan->is_active ? 'Pasif plan'
                 : ($period < now()->format('Y-m') ? ($includePast ? 'Oluşturulacak' : 'Geçmiş dönem hariç') : 'Zamanı gelince');

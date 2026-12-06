@@ -377,24 +377,30 @@ class FinancialPlanningTest extends TestCase
         );
 
         $this->get(route('assessment-plans.show', $plan))->assertOk()
-            ->assertSee('Plan Bilgileri')->assertSee('Düzenle')
+            ->assertSee('aria-labelledby="assessment-plan-info-title"', false)
+            ->assertSeeInOrder(['Finansal Planlama', 'Taksitli Borç Planı · Çatı Yenileme', 'Bu planın tüm taksitlerine ait borçlar oluşturuldu.',
+                'Plan Bilgileri', 'Toplam Tutar', '1.000,00 ₺', '2 taksit · Eşit dağıtım', 'Toplu oluşturma', 'Vade Aralığı',
+                'Daire Başına Plan Payı', 'Tüm taksitlerin toplamı', '2 daire', '500,00 ₺'])
+            ->assertSeeTextInOrder(['Borç kime yazılır?', 'Borç kat malikine yazılır.', 'Borç Türü', 'Kat Maliki Borcu', 'Kategori', 'Malik Payı'])
+            ->assertDontSee('Daire Payları')
+            ->assertDontSee(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))
             ->assertDontSee('name="name"', false);
         $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))
-            ->assertOk()->assertSee('name="name"', false)->assertSee('İptal');
+            ->assertOk()->assertSee('Bu planın tüm taksitlerine ait borçlar oluşturuldu.')->assertDontSee('name="name"', false);
         $this->saveAssessmentPlanUpdate($plan, [
             'name' => 'Çatı Bakımı',
             'description' => 'Güncel açıklama',
             'generate_day' => 5,
             'is_active' => 0,
             'total_amount' => 9999,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('assessment-plans.show', $plan));
-        $this->assertSame('Çatı Bakımı', $plan->fresh()->name);
+        ])->assertRedirect(route('assessment-plans.show', $plan))->assertSessionHas('error');
+        $this->assertSame('Çatı Yenileme', $plan->fresh()->name);
         $this->assertSame(['malik_payi'], Due::where('apartment_id', $apartment->id)->distinct()->pluck('due_type')->map(fn ($type) => $type->value)->all());
-        $this->assertFalse($plan->fresh()->is_active);
+        $this->assertTrue($plan->fresh()->is_active);
         $this->assertSame('1000.00', $plan->fresh()->total_amount);
         $this->assertEquals(1000.0, (float) $plan->installmentLines()->sum('amount'));
         $this->get(route('assessment-plans.show', $plan))->assertOk()
-            ->assertSee('Çatı Bakımı')->assertDontSee('name="name"', false);
+            ->assertSee('Çatı Yenileme')->assertDontSee('name="name"', false);
 
         $otherApartment = Apartment::create(['user_id' => $user->id, 'name' => 'Diğer Apartman', 'unit_count' => 1]);
         $otherApartment->members()->attach($user->id, ['role' => 'owner']);
@@ -442,7 +448,7 @@ class FinancialPlanningTest extends TestCase
             ->actingAs($user)
             ->get(route('assessment-plans.create'))
             ->assertOk()
-            ->assertSeeTextInOrder(['Borçlanacak Kişiler', 'Kat Malikleri', 'Borç yalnızca kat maliklerine yazılır.'])
+            ->assertSeeTextInOrder(['Borç kime yazılır?', 'Borç yalnızca kat maliklerine yazılır.'])
             ->assertDontSee('name="target_audience"', false);
 
         $preview = $this->post(route('assessment-plans.store'), [
@@ -539,7 +545,7 @@ class FinancialPlanningTest extends TestCase
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $this->get(route('assessment-plans.create'))->assertOk()
             ->assertSee('<option value="aidat"', false)->assertSee('Daire Sakini Borcu')
-            ->assertSee('<strong class="block text-sm text-slate-900">Daire Sakinleri</strong>', false)
+            ->assertSee('Borç kime yazılır?')
             ->assertSeeText('İlgili dönemde dairede kiracı varsa borç kiracıya, yoksa kat malikine yazılır.')
             ->assertDontSee('<option value="masraf_yansitma"', false)
             ->assertSee('<option value="malik_payi"', false);
@@ -556,8 +562,9 @@ class FinancialPlanningTest extends TestCase
         [$user, $apartment] = $this->setupApartment();
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $this->get(route('assessment-plans.create'))->assertOk()->assertSeeTextInOrder([
-            'Plan Bilgileri', 'İşlem Bilgileri', 'Dağıtım Önizlemesi', 'Takvim',
-            'Oluşturma ve Durum', 'Oluşacak Borç Açıklaması', 'Borçlanacak Kişiler', 'Kayıt Öncesi Özeti İncele',
+            'İşlem Bilgileri', 'Dağıtılacak Toplam Tutar', 'Dağıtım Önizlemesi', 'Taksit Takvimi',
+            'Oluşturma ve Durum', 'Plan aktif', 'Oluşacak Borç Açıklaması', 'Borç kime yazılır?',
+            'Borç ne zaman oluşturulur?', 'Kayıt Öncesi Özeti İncele',
         ]);
         $payload = $this->assessmentPayload();
         $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk()->assertViewIs('assessment-plans.confirm')
@@ -583,7 +590,11 @@ class FinancialPlanningTest extends TestCase
         $this->assertEquals(1000.01, (float) Due::sum('amount'));
         $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $token])->assertStatus(419);
         $this->assertSame(1, AssessmentPlan::count());
-        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('Borç / Daire:')->assertDontSee('Planı Durdur');
+        $this->get(route('assessment-plans.show', $plan))->assertOk()
+            ->assertSeeInOrder(['Taksitler', 'Taksit', 'Durum', 'Planlanan Oluşturma', 'Son Ödeme', 'Borç / Daire', 'Taksit Tutarı', 'İşlem', 'Tamamlandı'])
+            ->assertDontSee('Planı Durdur');
+        $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))
+            ->assertOk()->assertDontSee('Gelecek Taksitleri İptal Et');
         $this->travelBack();
     }
 
@@ -606,6 +617,11 @@ class FinancialPlanningTest extends TestCase
         $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $updated->viewData('token')])->assertRedirect();
         $plan = AssessmentPlan::firstOrFail();
         $this->assertSame(['2026-10'], $plan->skipped_periods);
+        $this->get(route('assessment-plans.show', $plan))->assertOk()
+            ->assertSeeInOrder(['3. Taksit', 'Planlandı', '05.11.2026', '10.11.2026', '0 / 2']);
+        $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))
+            ->assertOk()->assertSee('Plan aktif')->assertSee('Pasif planda taksit borcu oluşturulmaz.')
+            ->assertDontSee('Gelecek Taksitleri İptal Et');
         $this->assertSame(2, Due::count());
         $this->assertSame(0, Due::where(\Illuminate\Support\Facades\DB::raw('SUBSTR(COALESCE(created_at_manual, created_at), 1, 7)'), '>', '2026-09')->count());
         $this->artisan('financial-plans:auto-generate')->assertExitCode(0);
@@ -698,7 +714,6 @@ class FinancialPlanningTest extends TestCase
         $plan = AssessmentPlan::firstOrFail();
         $preview = $this->put(route('assessment-plans.update', $plan), [
             'name' => 'Güncel Plan', 'generate_day' => 5, 'is_active' => 1,
-            'total_amount' => 1, 'distribution_type' => 'square_meters', 'installment_count' => 1,
         ])->assertOk();
         $this->assertSame('Çatı Yenileme', $plan->fresh()->name);
         $this->assertFalse($plan->fresh()->is_active);
@@ -714,36 +729,95 @@ class FinancialPlanningTest extends TestCase
         $this->assertSame(3, $plan->installment_count);
         $this->assertSame(2, Due::count());
         $this->assertEquals(1000.01, (float) $plan->installmentLines()->sum('amount'));
-        $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))->assertOk()->assertSee('Değiştirilemez')->assertSee('Kaydet');
+        $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))->assertOk()
+            ->assertSee('Tutar, taksit sayısı ve dağıtım yöntemi plan oluşturulurken belirlenir.')
+            ->assertSeeInOrder(['İşlem Bilgileri', 'Kaydedilen Dağıtım', 'Oluşturma ve Durum', 'Borç kime yazılır?',
+                'Borç ne zaman oluşturulur?', 'Kayıt Öncesi Özeti İncele', 'Taksitleri İncele'])
+            ->assertDontSee('name="total_amount"', false);
+        $preview = $this->put(route('assessment-plans.update', $plan), [
+            'name' => 'Onay bekleyen değişiklik', 'generate_day' => 7, 'is_active' => 1,
+        ])->assertOk();
+        $plan->installments()->where('status', AssessmentInstallment::STATUS_PENDING)
+            ->update(['status' => AssessmentInstallment::STATUS_CANCELLED]);
+        $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $preview->viewData('token')])
+            ->assertRedirect(route('assessment-plans.show', $plan))->assertSessionHas('error');
+        $this->assertSame('Güncel Plan', $plan->fresh()->name);
         $this->travelBack();
     }
 
-    public function test_assessment_edit_summary_rechecks_deleted_dues_and_recreates_only_missing_ones(): void
+    public function test_assessment_completed_plan_repairs_missing_debts_from_installment_details(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-08-01'));
         [$user, $apartment] = $this->setupApartment();
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $this->saveAssessmentPlan(route('assessment-plans.store'), $this->assessmentPayload())->assertRedirect();
         $plan = AssessmentPlan::firstOrFail();
-        $lines = $plan->installments()->firstOrFail()->lines()->with('due')->get();
+        $installment = $plan->installments()->firstOrFail();
+        $lines = $installment->lines()->with('due')->get();
         $preserved = $lines[1]->due->getAttributes();
-        $preview = $this->put(route('assessment-plans.update', $plan), [
-            'name' => $plan->name, 'generate_day' => 5, 'is_active' => 1,
-        ])->assertOk();
-        $this->assertSame(0, $preview->viewData('summary')['count']);
         $lines[0]->due->transactions()->delete();
         $lines[0]->due->delete();
-        $updated = $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $preview->viewData('token')])->assertOk();
-        $summary = $updated->viewData('summary');
-        $this->assertTrue($updated->viewData('changed'));
-        $this->assertSame(1, $summary['count']);
-        $this->assertSame(5, $summary['existing']);
-        $this->assertSame('Oluşturulacak', $summary['rows'][0]['status']);
-        $this->assertEquals((float) $lines[0]->amount, $summary['amount']);
-        $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $updated->viewData('token')])->assertRedirect();
+        $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))
+            ->assertOk()->assertSee('Oluşturulmayı bekleyen taksit kalmadı.')
+            ->assertDontSee('Bu planın tüm taksitlerine ait borçlar oluşturuldu.')->assertDontSee('name="name"', false);
+        $this->get(route('assessment-plans.installment-detail', [$plan, $installment]))
+            ->assertOk()->assertSee('Eksik Borçları Oluştur');
+        $this->post(route('assessment-plans.regenerate-installment', [$plan, $installment]))
+            ->assertRedirect(route('assessment-plans.show', $plan));
         $this->assertSame(6, Due::count());
+        $this->assertEquals((float) $lines[0]->amount, (float) $lines[0]->fresh()->due->amount);
         $this->assertSame($preserved, $lines[1]->fresh()->due->getAttributes());
         $this->assertNotEquals($lines[0]->due_id, $lines[0]->fresh()->due_id);
+        $this->travelBack();
+    }
+
+    public function test_assessment_pending_plan_can_revise_distribution_and_calendar_until_first_debt_is_created(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-07 12:00:00'));
+        [$user, $apartment, $units] = $this->setupApartment();
+        $apartment->update(['account_opening_date' => '2026-12-01']);
+        $units[0]->update(['square_meters' => 25]);
+        $units[1]->update(['square_meters' => 75]);
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+        $payload = $this->assessmentPayload(['start_period' => '2027-01', 'generation_mode' => 'on_schedule']);
+        $this->saveAssessmentPlan(route('assessment-plans.store'), $payload)->assertRedirect();
+        $plan = AssessmentPlan::firstOrFail();
+        $edit = route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]);
+        $update = route('assessment-plans.update', $plan);
+        $confirm = route('assessment-plans.confirm');
+
+        $this->get($edit)->assertOk()
+            ->assertSee('name="total_amount"', false)->assertSee('value="1000.01"', false)
+            ->assertSee('id="assessment-start-period-dialog"', false)->assertSee('value="2027-01"', false)
+            ->assertSee('Dağıtım Önizlemesi');
+        $originalInstallments = $plan->installments()->pluck('assessment_installments.id')->all();
+        $unchanged = $this->put($update, $payload)->assertOk();
+        $this->post($confirm, ['confirmation_token' => $unchanged->viewData('token')])->assertRedirect();
+        $this->assertSame($originalInstallments, $plan->installments()->pluck('assessment_installments.id')->all());
+
+        $changed = [...$payload, 'total_amount' => 2000, 'distribution_type' => 'square_meters',
+            'installment_count' => 2, 'start_period' => '2027-02', 'due_interval_months' => 2, 'due_day' => 20];
+        $this->from($edit)->put($update, [...$changed, 'start_period' => '2026-11'])->assertSessionHasErrors('start_period');
+        $preview = $this->put($update, $changed)->assertOk();
+        $this->assertSame('1000.01', $plan->fresh()->total_amount);
+        $this->assertSame(['2027-02-20', '2027-04-20'], array_column($preview->viewData('summary')['rows'], 'due_date'));
+        $this->assertSame([500.0, 1500.0], array_column($preview->viewData('summary')['shares'], 'amount'));
+        $this->post($confirm, ['confirmation_token' => $preview->viewData('token')])->assertRedirect(route('assessment-plans.show', $plan));
+        $this->assertSame('2000.00', $plan->fresh()->total_amount);
+        $this->assertEquals(['500.00', '1500.00'], $plan->unitShares()->orderBy('unit_id')->pluck('share_amount')->all());
+        $this->assertSame(['2027-02-20', '2027-04-20'], $plan->installments()->get()->map(fn ($installment) => $installment->due_date->toDateString())->all());
+        $this->assertSame(4, $plan->installmentLines()->count());
+        $this->assertSame(0, Due::count());
+
+        $preview = $this->put($update, [...$changed, 'total_amount' => 2400])->assertOk();
+        $first = $plan->installments()->firstOrFail();
+        app(AssessmentPlanGenerator::class)->generateInstallment($plan->fresh(), $first);
+        $this->post($confirm, ['confirmation_token' => $preview->viewData('token')])
+            ->assertRedirect(route('assessment-plans.show', $plan))->assertSessionHas('error');
+        $this->put($update, $changed)->assertRedirect(route('assessment-plans.show', $plan))->assertSessionHas('error');
+        $this->get($edit)->assertOk()->assertDontSee('name="total_amount"', false)->assertSee('Kaydedilen Dağıtım');
+        $this->assertSame('2000.00', $plan->fresh()->total_amount);
+        $this->assertSame(2, Due::count());
         $this->travelBack();
     }
 
@@ -1556,7 +1630,10 @@ class FinancialPlanningTest extends TestCase
             ->assertDontSee('history.back()', false);
         $this->get(route('due-plans.index', ['year' => 2026]))->assertOk()
             ->assertSee('aria-labelledby="aidat-plan-info-title"', false)
-            ->assertSeeInOrder(['Plan Bilgileri', 'Aylık Dağıtılacak Tutar', '1.000,00 ₺', 'Dağıtım Yöntemi', 'Oluşturma', 'Son Ödeme', 'Plan Ayları'])
+            ->assertSeeInOrder(['Plan Bilgileri', 'Aylık Dağıtılacak Tutar', '1.000,00 ₺', 'Dağıtım Yöntemi', 'Oluşturma', 'Son Ödeme',
+                'Daire Başına Aylık Aidat', 'Örnek hesap · Aralık 2026', '2 daire', '500,00 ₺', 'Plan Ayları',
+                'Dönem', 'Durum', 'Planlanan Oluşturma', 'Borç / Daire', 'İşlem'])
+            ->assertSeeTextInOrder(['Borç kime yazılır?', 'Dönemde kiracı varsa borç kiracıya, yoksa kat malikine yazılır.', 'Borç Türü', 'Daire Sakini Borcu', 'Kategori', 'Genel Aidat'])
             ->assertDontSee('id="monthly_amount"', false);
         $this->get(route('due-plans.index', ['year' => 2026, 'edit' => 1]))->assertOk()
             ->assertSee('id="monthly_amount"', false)->assertSee('İptal')

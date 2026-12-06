@@ -91,6 +91,8 @@ class DuePlanController extends Controller
         $currentPeriod = now()->format('Y-m');
         $planLocked = $plan->exists && ! $this->hasEditablePeriod($periods, $currentPeriod);
         $planComplete = $periods !== [] && collect($periods)->every(fn (array $period) => $period['status'] === 'complete');
+        $editing = ! $planLocked && (! $plan->exists || $request->boolean('edit') || $request->session()->get('errors')?->any());
+        $distributionPreview = $editing ? null : app(AidatPlanSummary::class)->distributionPreview($plan);
         $shouldPromptGenerate = session('prompt_generate_period') === $currentPeriod
             && $plan->exists
             && $plan->is_active
@@ -104,6 +106,8 @@ class DuePlanController extends Controller
             'periods',
             'planComplete',
             'planLocked',
+            'editing',
+            'distributionPreview',
             'currentPeriod',
             'shouldPromptGenerate',
             'selectedYear',

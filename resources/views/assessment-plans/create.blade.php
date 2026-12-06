@@ -8,11 +8,5 @@
         @csrf
         @include('assessment-plans._form')
     </form>
-    @include('components.period-picker', [
-        'periodPickerId' => 'assessment-start',
-        'periodPickerTitle' => 'Başlangıç Ayını Seç',
-        'periodPickerMinimum' => $minimumStartPeriod,
-        'periodPickerAllowClear' => false,
-        'periodPickerReplaceMonthInput' => true,
-    ])
+    @include('assessment-plans._start-period-picker')
 @endsection

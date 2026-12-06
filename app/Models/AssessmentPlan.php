@@ -90,6 +90,41 @@ class AssessmentPlan extends Model
         return $this->generation_mode === self::GENERATION_ON_SCHEDULE;
     }
 
+    public function hasPendingInstallments(): bool
+    {
+        if ($this->relationLoaded('installments')) {
+            return $this->installments->contains('status', AssessmentInstallment::STATUS_PENDING);
+        }
+
+        return $this->installments()->where('status', AssessmentInstallment::STATUS_PENDING)->exists();
+    }
+
+    public function canReviseDistribution(): bool
+    {
+        $this->loadMissing('installments.lines');
+
+        return $this->installments->isNotEmpty() && $this->installments->every(fn (AssessmentInstallment $installment) =>
+            $installment->status === AssessmentInstallment::STATUS_PENDING
+            && $installment->generated_at === null && $installment->due_batch_id === null
+            && $installment->lines->every(fn (AssessmentInstallmentLine $line) => $line->due_id === null));
+    }
+
+    public function scheduleSettings(): array
+    {
+        $first = $this->installments->first()?->due_date;
+        $second = $this->installments->get(1)?->due_date;
+
+        return [
+            'total_amount' => (float) $this->total_amount,
+            'distribution_type' => $this->distribution_type,
+            'installment_count' => $this->installment_count,
+            'start_period' => $first?->format('Y-m'),
+            'due_day' => $first?->day,
+            'due_interval_months' => $first && $second ? (int) $first->copy()->startOfMonth()->diffInMonths($second->copy()->startOfMonth()) : 1,
+            'generation_mode' => $this->generation_mode,
+        ];
+    }
+
     public function installmentDescription(int $sequence): string
     {
         return $this->name.' '.$sequence.'/'.$this->installment_count;

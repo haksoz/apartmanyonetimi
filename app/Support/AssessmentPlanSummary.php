@@ -11,17 +11,21 @@ class AssessmentPlanSummary
 {
     public function __construct(private readonly AssessmentPlanGenerator $generator, private readonly AidatPeriodReconciliation $accounts) {}
 
-    public function build(AssessmentPlan $plan, array $input, bool $includePast = false, ?string $currentAction = null): array
+    public function build(AssessmentPlan $plan, array $input, bool $includePast = false, ?string $currentAction = null, bool $rebuildDistribution = false): array
     {
         $snapshot = [];
         $specs = [];
         if ($plan->exists) {
             $installments = $plan->installments()->with(['lines.unit', 'lines.due.account'])->get();
+            foreach ($installments as $installment) {
+                $snapshot[] = [$installment->getAttributes(), $installment->lines->map(fn ($line) => [$line->getAttributes(), $line->due?->getAttributes()])->all()];
+            }
+        }
+        if ($plan->exists && ! $rebuildDistribution) {
             $shares = $plan->unitShares()->with('unit')->get()->map(fn ($share) => [
                 'unit' => $share->unit, 'share_amount' => $share->share_amount,
             ])->all();
             foreach ($installments as $installment) {
-                $snapshot[] = [$installment->getAttributes(), $installment->lines->map(fn ($line) => [$line->getAttributes(), $line->due?->getAttributes()])->all()];
                 $specs[] = [
                     'id' => $installment->id, 'sequence' => $installment->sequence,
                     'due_date' => $installment->due_date, 'status' => $installment->status,

@@ -3,7 +3,6 @@
 @section('content_width', 'max-w-none')
 
 @section('content')
-    @php $editing = ! $planLocked && (! $plan->exists || request()->boolean('edit') || $errors->any()); @endphp
     <div class="mb-6 flex min-w-0 flex-row items-start justify-between gap-3 sm:items-center">
         <div class="min-w-0 flex-1">
             <h1 class="text-2xl font-bold text-slate-950">
@@ -83,89 +82,43 @@
             <details class="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
                 <summary class="cursor-pointer text-sm font-semibold text-slate-800">{{ $plan->plan_year }} Dönemlerini İncele</summary>
         @endif
-        <div class="mt-8">
+        <div class="{{ $editing ? 'mt-4' : 'mt-6' }}">
             @unless ($editing)
-                <h2 class="text-base font-semibold text-slate-900 mb-3">Plan Ayları — {{ $plan->plan_year }}</h2>
+                <h2 class="mb-3 text-base font-semibold text-slate-900">Plan Ayları — {{ $plan->plan_year }}</h2>
             @endunless
 
-            <div class="hidden md:block rounded-2xl bg-white shadow-sm overflow-x-auto">
+            <div class="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
                 <table class="min-w-full text-sm">
-                    <thead class="bg-slate-50 text-left">
-                        <tr>
-                            <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Dönem</th>
-                            <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                            <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Planlanan Oluşturma</th>
-                            <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Aidat / Daire</th>
-                            <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlem</th>
-                        </tr>
-                    </thead>
+                    @include('financial-plans._schedule-table-head', ['rowLabel' => 'Dönem'])
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($periods as $p)
                             <tr class="hover:bg-slate-50">
-                                <td class="px-5 py-3 font-medium text-slate-900">{{ $p['label'] }}</td>
-                                <td class="px-5 py-3">
-                                    @if ($p['status'] === 'complete')
-                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">Tamamlandı</span>
-                                    @elseif ($p['status'] === 'incomplete')
-                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">Eksik</span>
-                                        <span class="ml-1 text-xs text-slate-500">{{ $p['active_count'] }} / {{ $p['expected_count'] }}</span>
-                                    @elseif (in_array($p['status'], ['stopped', 'skipped'], true))
-                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">{{ $p['status'] === 'skipped' ? 'Atlandı' : 'Durduruldu' }}</span>
-                                    @else
-                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Oluşturulmadı</span>
-                                    @endif
-                                </td>
-                                <td class="px-5 py-3">@include('due-plans._schedule')</td>
-                                <td class="px-5 py-3 text-right text-slate-500 tabular-nums">
-                                    @if (! in_array($p['status'], ['not_generated', 'stopped', 'skipped'], true))
-                                        {{ $p['active_count'] }} / {{ $p['expected_count'] }}
-                                    @else
-                                        –
-                                    @endif
-                                </td>
-                                <td class="px-5 py-3 text-right">
-                                    @include('due-plans._period-actions')
-                                </td>
+                                <th scope="row" class="whitespace-nowrap px-5 py-3 text-left font-medium text-slate-900">{{ $p['label'] }}</th>
+                                <td class="px-5 py-3">@include('due-plans._period-status')</td>
+                                <td class="px-5 py-3">@include('financial-plans._scheduled-date', ['scheduledFor' => $p['scheduled_for']])</td>
+                                <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums text-slate-600">{{ $p['expected_count'] ? $p['active_count'].' / '.$p['expected_count'] : '—' }}</td>
+                                <td class="px-5 py-3 text-right">@include('due-plans._period-actions')</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
 
-            <div class="md:hidden space-y-2">
+            <div class="space-y-2 md:hidden">
                 @foreach ($periods as $p)
-                    <div class="rounded-xl bg-white p-3 shadow-sm border border-slate-200">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="font-medium text-slate-900 text-sm">{{ $p['label'] }}</div>
-                            <div class="shrink-0 text-right">
-                                @if ($p['status'] === 'complete')
-                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Tamamlandı</span>
-                                @elseif ($p['status'] === 'incomplete')
-                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">Eksik</span>
-                                @elseif (in_array($p['status'], ['stopped', 'skipped'], true))
-                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ $p['status'] === 'skipped' ? 'Atlandı' : 'Durduruldu' }}</span>
-                                @else
-                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Oluşturulmadı</span>
-                                @endif
-                            </div>
+                    <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <h3 class="text-sm font-medium text-slate-900">{{ $p['label'] }}</h3>
+                            @include('due-plans._period-status')
                         </div>
-                        @if ($p['scheduled_for'])
-                            <div class="mt-2">@include('due-plans._schedule')</div>
-                        @endif
-                        <div class="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
-                            <span>Aidat / Daire</span>
-                            <span class="tabular-nums">
-                                @if (! in_array($p['status'], ['not_generated', 'stopped', 'skipped'], true))
-                                    {{ $p['active_count'] }} / {{ $p['expected_count'] }}
-                                @else
-                                    –
-                                @endif
-                            </span>
-                        </div>
-                        <div class="mt-2 flex justify-end">
-                            @include('due-plans._period-actions')
-                        </div>
-                    </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
+                            @if ($p['scheduled_for'])
+                                <div><dt>Planlanan Oluşturma</dt><dd class="mt-0.5">@include('financial-plans._scheduled-date', ['scheduledFor' => $p['scheduled_for']])</dd></div>
+                            @endif
+                            <div><dt>Borç / Daire</dt><dd class="mt-0.5 font-medium tabular-nums">{{ $p['expected_count'] ? $p['active_count'].' / '.$p['expected_count'] : '—' }}</dd></div>
+                        </dl>
+                        <div class="mt-2 flex justify-end">@include('due-plans._period-actions')</div>
+                    </article>
                 @endforeach
             </div>
         </div>
