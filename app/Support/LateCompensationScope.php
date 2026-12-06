@@ -55,7 +55,7 @@ class LateCompensationScope
         return [
             'production_source' => $source->value,
             'late_compensation_applies' => $active,
-            'late_compensation_starts_on' => $active ? now('Europe/Istanbul')->toDateString() : null,
+            'late_compensation_starts_on' => $active ? $apartment->late_compensation_starts_on->toDateString() : null,
         ];
     }
 }

@@ -83,6 +83,23 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame(52500, app(\App\Services\DueCollection::class)->quote($second->fresh(), '2026-11-20'));
     }
 
+    public function test_backdated_planned_debts_accrue_from_each_due_date_within_the_apartment_policy(): void
+    {
+        [$apartment, $account] = $this->setUpCollection();
+        $attributes = app(\App\Support\LateCompensationScope::class)->dueAttributes(
+            $apartment, \App\Support\DueProductionSource::AidatPlan, 'aidat',
+        );
+        $this->assertTrue($attributes['late_compensation_applies']);
+        $this->assertSame('2026-11-01', $attributes['late_compensation_starts_on']);
+
+        $calculator = app(LateCompensationCalculator::class);
+        foreach (['2026-10-25' => 5000, '2026-11-10' => 2500, '2026-11-15' => 1250] as $dueDate => $expected) {
+            $due = $this->debt($apartment, $account, true, $dueDate, '2026-11-20');
+            $due->update($attributes);
+            $this->assertSame($expected, $calculator->balance($due, '2026-11-20')['remaining_compensation']);
+        }
+    }
+
     public function test_partial_payment_resumes_accrual_on_only_the_remaining_principal(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
