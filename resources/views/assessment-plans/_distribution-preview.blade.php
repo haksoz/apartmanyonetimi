@@ -1,13 +1,13 @@
-<div class="overflow-hidden rounded-xl border border-slate-200" aria-labelledby="assessment-preview-title">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <h3 id="assessment-preview-title" class="text-xs font-semibold text-slate-600">Dağıtım Önizlemesi</h3>
-        <span id="assessment-preview-total" class="text-xs text-slate-500"></span>
+<div class="overflow-hidden rounded-xl border border-emerald-200" aria-labelledby="assessment-preview-title">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5">
+        <h3 id="assessment-preview-title" class="text-sm font-semibold text-emerald-950">Dağıtım Önizlemesi</h3>
+        <span id="assessment-preview-total" class="text-xs text-emerald-900"></span>
     </div>
     <p id="assessment-preview-status" role="status" class="px-4 py-3 text-sm text-slate-500">Tutar ve taksit sayısını girin.</p>
     <p id="assessment-preview-warning" class="hidden border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800"></p>
-    <div id="assessment-preview-groups" class="divide-y divide-slate-100"></div>
+    <div id="assessment-preview-groups" class="max-h-72 divide-y divide-slate-100 overflow-auto"></div>
     <p id="assessment-preview-rounding" class="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Yuvarlama farkları toplam tutar korunarak dağıtılır. Aynı tipteki dairelerin payları veya son taksitleri farklı olabilir.</p>
-    <p class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Tutarlar daire başınadır. Dairelerin tek tek dökümü Kaydet sonrası işlem özetinde gösterilir.</p>
+    <p class="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">Tutarlar daire başınadır. Daire bazındaki dökümü kayıt öncesi özette inceleyebilirsiniz.</p>
 </div>
 <script>
     (() => {

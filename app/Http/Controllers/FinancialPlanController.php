@@ -101,7 +101,7 @@ class FinancialPlanController extends Controller
         ));
     }
 
-    public function create(CurrentApartment $currentApartment)
+    public function create(CurrentApartment $currentApartment, Request $request)
     {
         $apartment = $this->resolveApartment($currentApartment);
         if ($apartment instanceof \Illuminate\Http\RedirectResponse) {
@@ -116,12 +116,15 @@ class FinancialPlanController extends Controller
             abort(403);
         }
 
-        $canCreateAidatPlan = ($canAidat || auth()->user()?->isAdmin())
+        $hasAidatAccess = $canAidat || auth()->user()?->isAdmin();
+        $canCreateAidatPlan = $hasAidatAccess
             && $this->availableAidatPlanYear($apartment->id) !== null;
 
-        return view('financial-plans.create', compact(
-            'apartment', 'canExpense', 'canAssessment', 'canCreateAidatPlan',
-        ));
+        $view = $request->boolean('dialog') ? 'financial-plans._type-picker' : 'financial-plans.create';
+
+        return view($view, compact(
+            'apartment', 'canExpense', 'canAssessment', 'hasAidatAccess', 'canCreateAidatPlan',
+        ) + ['inDialog' => $request->boolean('dialog')]);
     }
 
     public function selectType(Request $request, CurrentApartment $currentApartment)

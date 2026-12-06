@@ -8,7 +8,7 @@
             <h1 class="text-2xl font-bold text-slate-900">Finansal Planlama</h1>
             <p class="mt-1 text-sm text-slate-500">Aidat, gider ve taksitli borç planlarını buradan yönetin.</p>
         </div>
-        <a href="{{ route('financial-plans.create') }}"
+        <a id="open-plan-type-picker" href="{{ route('financial-plans.create') }}" aria-haspopup="dialog"
            class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
             Yeni Plan Oluştur
         </a>
@@ -123,4 +123,54 @@
             </table>
         @endif
     </div>
+    <dialog id="plan-type-picker" aria-label="Yeni Plan Oluştur" class="relative m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-xl overflow-auto rounded-2xl bg-white p-5 shadow-xl backdrop:bg-slate-950/50 sm:p-6">
+        <button type="button" data-close-plan-picker aria-label="Kapat" class="absolute right-3 top-3 rounded-lg px-2.5 py-1.5 text-slate-600 hover:bg-slate-100">×</button>
+        <div data-picker-content></div>
+        <p data-picker-loading role="status" class="text-sm text-slate-600" hidden>Plan türleri yükleniyor…</p>
+        <div data-picker-error hidden>
+            <p role="status" class="text-sm text-slate-700">Plan türleri yüklenemedi.</p>
+            <a href="{{ route('financial-plans.create') }}" class="mt-3 inline-block text-sm font-semibold text-emerald-800 underline">Plan türü seçim sayfasını aç</a>
+        </div>
+    </dialog>
+    <script>
+        (() => {
+            const trigger = document.getElementById('open-plan-type-picker');
+            const dialog = document.getElementById('plan-type-picker');
+            const content = dialog.querySelector('[data-picker-content]');
+            const loading = dialog.querySelector('[data-picker-loading]');
+            const error = dialog.querySelector('[data-picker-error]');
+            if (typeof dialog.showModal !== 'function') return;
+
+            trigger.addEventListener('click', async event => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+                event.preventDefault();
+                dialog.showModal();
+                if (!loading.hidden) return;
+
+                content.replaceChildren();
+                error.hidden = true;
+                loading.hidden = false;
+                const url = new URL(trigger.href);
+                url.searchParams.set('dialog', '1');
+
+                try {
+                    const response = await fetch(url, { cache: 'no-store' });
+                    if (!response.ok || response.redirected) throw new Error('Plan türleri yüklenemedi.');
+                    content.innerHTML = await response.text();
+                    if (dialog.open) content.querySelector('input:checked, [data-close-plan-picker]')?.focus();
+                } catch {
+                    error.hidden = false;
+                    if (dialog.open) error.querySelector('a').focus();
+                } finally {
+                    loading.hidden = true;
+                }
+            });
+
+            dialog.addEventListener('click', event => {
+                if (event.target.closest('[data-close-plan-picker]')) dialog.close();
+            });
+            dialog.addEventListener('close', () => trigger.focus());
+        })();
+    </script>
 @endsection

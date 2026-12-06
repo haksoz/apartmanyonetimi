@@ -21,7 +21,7 @@
         </div>
         <div class="flex shrink-0 items-center justify-end gap-2">
             @if ($hasChoices)
-                <button id="refresh-plan-summary" type="submit" form="aidat-plan-confirm" name="update_summary" value="1" formnovalidate class="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">Özeti Güncelle</button>
+                <button data-preview-refresh type="submit" form="aidat-plan-confirm" name="update_summary" value="1" formnovalidate class="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">Özeti Güncelle</button>
             @endif
             <button type="submit" form="aidat-plan-confirm" name="return_to_form" value="1" formnovalidate aria-label="Forma geri dön" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-3 text-sm font-semibold text-slate-700 sm:px-4">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m7 7-7-7 7-7" /></svg>
@@ -209,33 +209,10 @@
             <button id="confirm-plan-button" type="submit" @disabled($summary['current']['eligible'] && $summary['current']['action'] === null) class="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{{ $createsDues ? 'Onayla ve Kaydet' : 'Planı Kaydet' }}</button>
         </div>
     </form>
-    <p id="plan-summary-progress" role="status" class="fixed bottom-4 right-4 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-lg" hidden></p>
+    <p data-preview-progress role="status" class="fixed bottom-4 right-4 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-lg" hidden></p>
     @include('due-plans._summary-accounts-dialog')
-    <script>
-        (() => {
-            const form = document.getElementById('aidat-plan-confirm');
-            const refresh = document.getElementById('refresh-plan-summary');
-            const progress = document.getElementById('plan-summary-progress');
-            if (!refresh || typeof form.requestSubmit !== 'function') return;
-
-            refresh.hidden = true;
-            form.querySelectorAll('input[name="current_month_action"], #include_past_periods').forEach(input => {
-                input.addEventListener('change', () => form.requestSubmit(refresh));
-            });
-
-            form.addEventListener('submit', event => {
-                if (event.submitter !== refresh) return;
-
-                form.inert = true;
-                progress.hidden = false;
-                progress.textContent = 'İşlem özeti güncelleniyor…';
-            });
-
-            window.addEventListener('pageshow', () => {
-                form.inert = false;
-                progress.hidden = true;
-                progress.textContent = '';
-            });
-        })();
-    </script>
+    @include('financial-plans._auto-refresh-preview', [
+        'previewFormId' => 'aidat-plan-confirm',
+        'previewDecisionSelector' => 'input[name="current_month_action"], #include_past_periods',
+    ])
 @endsection

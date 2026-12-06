@@ -555,9 +555,14 @@ class FinancialPlanningTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2026-10-22 12:00:00'));
         [$user, $apartment] = $this->setupApartment();
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
-        $this->get(route('assessment-plans.create'))->assertOk()->assertSee('Borçlanacak Kişi')->assertSee('Kaydet');
+        $this->get(route('assessment-plans.create'))->assertOk()->assertSeeTextInOrder([
+            'Plan Bilgileri', 'İşlem Bilgileri', 'Dağıtım Önizlemesi', 'Takvim',
+            'Oluşturma ve Durum', 'Oluşacak Borç Açıklaması', 'Borçlanacak Kişiler', 'Kayıt Öncesi Özeti İncele',
+        ]);
         $payload = $this->assessmentPayload();
-        $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk()->assertViewIs('assessment-plans.confirm');
+        $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk()->assertViewIs('assessment-plans.confirm')
+            ->assertSeeInOrder(['Kayıt Öncesi Özet', 'Plan Toplamı', 'Dağıtım Önizlemesi', '500,00 ₺ / daire', '500,01 ₺ / daire', 'Geçmiş Aylar', 'Planlanan Oluşturma'])
+            ->assertSee('value="1" data-preview-refresh', false);
         $this->assertSame(0, AssessmentPlan::count());
         $this->assertSame(0, AssessmentInstallment::count());
         $this->assertDatabaseCount('assessment_unit_shares', 0);
@@ -621,7 +626,7 @@ class FinancialPlanningTest extends TestCase
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $preview = $this->post(route('assessment-plans.store'), $this->assessmentPayload(['generation_mode' => 'on_schedule']))->assertOk();
         $updated = $this->post(route('assessment-plans.confirm'), [
-            'confirmation_token' => $preview->viewData('token'), 'current_month_action' => 'create',
+            'confirmation_token' => $preview->viewData('token'), 'current_month_action' => 'create', 'include_past_installments' => 0,
         ])->assertOk();
         $this->assertSame(2, $updated->viewData('summary')['count']);
         $this->assertSame(0, Due::count());
@@ -631,6 +636,36 @@ class FinancialPlanningTest extends TestCase
         $this->assertSame(2, Due::where(\Illuminate\Support\Facades\DB::raw('SUBSTR(COALESCE(created_at_manual, created_at), 1, 7)'), '2026-10')->count());
         $this->assertSame(0, Due::where(\Illuminate\Support\Facades\DB::raw('SUBSTR(COALESCE(created_at_manual, created_at), 1, 7)'), '<', '2026-10')->count());
         $this->assertSame(0, Due::where(\Illuminate\Support\Facades\DB::raw('SUBSTR(COALESCE(created_at_manual, created_at), 1, 7)'), '>', '2026-10')->count());
+        $this->travelBack();
+    }
+
+    public function test_assessment_modes_distinguish_all_past_and_mixed_schedules(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+        [$user, $apartment] = $this->setupApartment();
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+        $store = route('assessment-plans.store');
+        $confirm = route('assessment-plans.confirm');
+        $payload = $this->assessmentPayload(['generation_mode' => 'on_schedule', 'installment_count' => 5, 'generate_day' => 15]);
+
+        $past = $this->post($store, [...$payload, 'start_period' => '2026-06'])->assertOk()
+            ->assertSee('Tüm taksitler geçmiş aylara ait.')
+            ->assertDontSee('name="include_past_installments" value="0"', false);
+        $this->assertSame('create_all_now', $past->viewData('proposed')->generation_mode);
+        $this->assertSame(10, $past->viewData('summary')['count']);
+        $this->assertSame(0, Due::count());
+        $this->post($confirm, ['confirmation_token' => $past->viewData('token'), 'include_past_installments' => 0])->assertRedirect();
+        $this->assertSame(10, Due::count());
+
+        $mixed = $this->post($store, [...$payload, 'start_period' => '2026-11', 'name' => 'Cephe Yenileme'])->assertOk();
+        $summary = $mixed->viewData('summary');
+        $this->assertSame('on_schedule', $mixed->viewData('proposed')->generation_mode);
+        $this->assertTrue($summary['include_past']);
+        $this->assertSame(['Oluşturulacak', 'Zamanı bekleniyor', 'Zamanı bekleniyor', 'Zamanı bekleniyor', 'Zamanı bekleniyor'], array_column($summary['rows'], 'status'));
+        $this->assertSame(2, $summary['count']);
+        $this->post($confirm, ['confirmation_token' => $mixed->viewData('token')])->assertRedirect();
+        $this->assertSame(2, Due::query()->whereBetween('due_date', ['2026-11-01', '2026-11-30'])->count());
+        $this->assertSame(0, Due::query()->whereDate('due_date', '>=', '2026-12-01')->count());
         $this->travelBack();
     }
 
@@ -868,7 +903,7 @@ class FinancialPlanningTest extends TestCase
             ->assertOk()
             ->assertSee('data-usages="malik_payi"', false)
             ->assertDontSee('data-usages="masraf_yansitma"', false)
-            ->assertSee('Yalnızca seçilen borç türünde kullanılabilen aktif kategoriler gösterilir.')
+            ->assertSee('Seçilen borç türüne uygun aktif kategoriler listelenir.')
             ->assertSee("includes(dueType?.value)", false);
 
         $malikPayload = $this->assessmentPayload([
@@ -889,7 +924,13 @@ class FinancialPlanningTest extends TestCase
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-10-22 12:00:00'));
         [$user, $apartment] = $this->setupApartment();
+        $apartment->update(['account_opening_date' => '2026-12-17']);
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
+        $this->get(route('assessment-plans.create'))->assertOk()
+            ->assertSee('id="assessment-start-period-dialog"', false)
+            ->assertSee('id="assessment-start-period" type="month" name="start_period" value="2026-12"', false)
+            ->assertSee('min="2026-12"', false)
+            ->assertSee('En erken Aralık 2026 seçilebilir.');
         $payload = $this->assessmentPayload([
             'start_period' => '2027-01', 'generate_day' => 2, 'due_day' => 28,
             'installment_count' => 3, 'due_interval_months' => 2,
@@ -898,6 +939,16 @@ class FinancialPlanningTest extends TestCase
             $this->post(route('assessment-plans.store'), [...$payload, 'due_day' => $invalidDay])->assertSessionHasErrors('due_day');
         }
         $this->post(route('assessment-plans.store'), [...$payload, 'start_period' => '2027-13'])->assertSessionHasErrors('start_period');
+        $this->post(route('assessment-plans.store'), [...$payload, 'start_period' => '2026-11'])->assertSessionHasErrors([
+            'start_period' => 'Başlangıç ayı, apartmanın açılış ayından önce olamaz.',
+        ]);
+        $this->post(route('assessment-plans.store'), [...$payload, 'start_period' => '2026-12'])->assertOk();
+        $this->post(route('assessment-plans.store'), [...$payload, 'generation_mode' => 'on_schedule'])
+            ->assertOk()
+            ->assertSeeInOrder(['Bugün borç oluşturulmayacak.', '02.01.2027', 'Planlanan Oluşturma', '28.01.2027', '02.01.2027'])
+            ->assertDontSee('value="1" data-preview-refresh', false)
+            ->assertDontSee('Geçmiş Aylar')
+            ->assertSee('Planı Kaydet');
         $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk();
         $this->assertSame(['2027-01-28', '2027-03-28', '2027-05-28'], array_column($preview->viewData('summary')['rows'], 'due_date'));
         $this->assertSame(['02.01.2027', '02.03.2027', '02.05.2027'], array_column($preview->viewData('summary')['rows'], 'scheduled_date'));
@@ -997,7 +1048,15 @@ class FinancialPlanningTest extends TestCase
             ->actingAs($user)
             ->get(route('financial-plans.index'))
             ->assertOk()
-            ->assertSee('Finansal Planlama');
+            ->assertSee('Finansal Planlama')
+            ->assertSee('<dialog id="plan-type-picker"', false);
+
+        $this->get(route('financial-plans.create', ['dialog' => 1]))
+            ->assertOk()
+            ->assertViewIs('financial-plans._type-picker')
+            ->assertSee('name="type" value="aidat"', false)
+            ->assertSee('data-close-plan-picker', false)
+            ->assertDontSee('<html', false);
     }
 
     public function test_aidat_plan_only_creates_approved_past_and_current_periods(): void
@@ -1558,12 +1617,19 @@ class FinancialPlanningTest extends TestCase
 
         $this->get($hub)->assertOk()->assertDontSee($form);
         $this->get($picker)->assertOk()->assertDontSee('name="type" value="aidat"', false);
+        $dialogPicker = route('financial-plans.create', ['dialog' => 1]);
+        $this->get($dialogPicker)->assertOk()
+            ->assertSee('name="type" value="aidat" disabled', false)
+            ->assertSee('Plan açılabilecek yıllar için zaten aktif bir aidat planı var.');
         $this->post($select, ['type' => 'aidat'])->assertRedirect($picker)->assertSessionHasErrors('type');
 
         $this->travelTo(\Carbon\Carbon::parse('2026-12-01 00:01:00', 'Europe/Istanbul'));
         $this->get($hub)->assertOk()->assertSee($picker)->assertDontSee($form);
         $this->get($picker)->assertOk()->assertDontSee('2026 Aidat Planı')
             ->assertDontSee('2027 Aidat Planı')->assertSee('Yıllık aidat planı ve aylık borç üretimi');
+        $this->get($dialogPicker)->assertOk()
+            ->assertSee('name="type" value="aidat"', false)
+            ->assertDontSee('name="type" value="aidat" disabled', false);
         $this->post($select, ['type' => 'aidat'])->assertRedirect($form);
         $this->get($form)->assertOk()->assertViewHas('selectedYear', 2027)
             ->assertViewHas('availableYears', [2027])

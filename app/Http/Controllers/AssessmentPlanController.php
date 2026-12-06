@@ -13,6 +13,7 @@ use App\Support\AssessmentPlanSummary;
 use App\Support\AssessmentWorkCategory;
 use App\Support\CurrentApartment;
 use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,9 @@ class AssessmentPlanController extends Controller
         $categoryNames = Category::withTrashed()->where('apartment_id', $apartment->id)
             ->get(['id', 'name', 'is_active', 'deleted_at', 'allow_malik_payi', 'allow_aidat']);
 
-        return view('assessment-plans.create', compact('apartment', 'categories', 'categoryNames'));
+        $minimumStartPeriod = $apartment->account_opening_date?->format('Y-m');
+
+        return view('assessment-plans.create', compact('apartment', 'categories', 'categoryNames', 'minimumStartPeriod'));
     }
 
     public function previewDistribution(Request $request, CurrentApartment $currentApartment)
@@ -72,6 +75,7 @@ class AssessmentPlanController extends Controller
         if (is_string($request->input('category_name'))) {
             $request->merge(['category_name' => trim($request->input('category_name'))]);
         }
+        $minimumStartPeriod = $apartment->account_opening_date?->format('Y-m');
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'due_type' => ['required', Rule::in(array_column(AssessmentPlan::debtTypes(), 'value'))],
@@ -87,7 +91,7 @@ class AssessmentPlanController extends Controller
                 Rule::exists('categories', 'id')->where('apartment_id', $apartment->id)
                     ->where(DueType::tryFrom((string) $request->input('due_type'))?->categoryPermission() ?? 'allow_malik_payi', true)->where('is_active', true)->whereNull('deleted_at')],
             'installment_count' => ['required', 'integer', 'min:1', 'max:60'],
-            'start_period' => ['required', 'date_format:Y-m'],
+            'start_period' => ['bail', 'required', 'date_format:Y-m', ...($minimumStartPeriod ? ['after_or_equal:'.$minimumStartPeriod] : [])],
             'due_day' => ['required', 'integer', 'min:1', 'max:28'],
             'due_interval_months' => ['required', 'integer', 'min:1', 'max:12'],
             'generation_mode' => ['required', Rule::in([
@@ -97,6 +101,8 @@ class AssessmentPlanController extends Controller
             'generate_day' => ['required', 'integer', 'min:1', 'max:28'],
             'include_past_installments' => ['nullable', 'boolean'],
             'is_active' => ['boolean'],
+        ], [
+            'start_period.after_or_equal' => 'Başlangıç ayı, apartmanın açılış ayından önce olamaz.',
         ]);
 
 
@@ -189,8 +195,28 @@ class AssessmentPlanController extends Controller
             'apartment_id' => $apartment->id, 'user_id' => auth()->id(), 'plan_id' => $plan?->id,
             'input' => $input, 'include_past' => false, 'current_action' => null,
         ];
+        if ($plan === null) {
+            $pending['include_past'] = $input['generation_mode'] === AssessmentPlan::GENERATION_ON_SCHEDULE
+                && $input['start_period'] < now()->format('Y-m');
+            $pending = $this->applyPastSchedule($pending);
+        }
 
         return $this->confirmationView($request, $pending, $plan);
+    }
+
+    private function applyPastSchedule(array $pending): array
+    {
+        $input = $pending['input'];
+        $lastPeriod = CarbonImmutable::createFromFormat('!Y-m', $input['start_period'])
+            ->addMonthsNoOverflow(((int) $input['installment_count'] - 1) * (int) $input['due_interval_months']);
+
+        if ($lastPeriod->lt(now()->startOfMonth())) {
+            $pending['input']['generation_mode'] = AssessmentPlan::GENERATION_CREATE_ALL_NOW;
+            $pending['include_past'] = true;
+            $pending['past_required'] = true;
+        }
+
+        return $pending;
     }
 
     private function confirmationView(Request $request, array $pending, ?AssessmentPlan $plan, bool $changed = false)
@@ -205,6 +231,7 @@ class AssessmentPlanController extends Controller
 
         return view('assessment-plans.confirm', [
             'proposed' => $proposed, 'summary' => $summary, 'changed' => $changed, 'token' => $pending['token'],
+            'pastRequired' => $pending['past_required'] ?? false,
         ]);
     }
 
@@ -232,6 +259,9 @@ class AssessmentPlanController extends Controller
         ]);
         $pending['include_past'] = (bool) ($decisions['include_past_installments'] ?? $pending['include_past']);
         $pending['current_action'] = $decisions['current_month_action'] ?? $pending['current_action'];
+        if ($plan === null) {
+            $pending = $this->applyPastSchedule($pending);
+        }
 
         return DB::transaction(function () use ($request, $apartment, $pending, $plan) {
             $apartment = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
