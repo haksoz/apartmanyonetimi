@@ -177,6 +177,23 @@ class LateCompensationCollectionTest extends TestCase
             ->assertDontSee('İlk Borç')->assertDontSeeText('Ana Para');
     }
 
+    public function test_payment_amount_suggestion_includes_unpaid_compensation_at_the_payment_date(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $due = $this->debt($apartment, $account);
+
+        $this->get(route('payments.create', ['account_id' => $account->id]))->assertOk()
+            ->assertSee('value="525.00" required', false)->assertSee('525,00 TL');
+        $this->getJson(route('payments.amount-suggestion', ['account_id' => $account->id, 'payment_date' => '2026-11-10']))
+            ->assertOk()->assertJsonPath('amount', '500.00');
+        $this->getJson(route('payments.amount-suggestion', ['account_id' => $account->id, 'payment_date' => '2026-11-15']))
+            ->assertOk()->assertJsonPath('amount', '512.50');
+
+        $this->post(route('dues.payment.store', $due), $this->input($cash, '100.00'))->assertSessionHasNoErrors();
+        $this->getJson(route('payments.amount-suggestion', ['account_id' => $account->id, 'payment_date' => '2026-11-15']))
+            ->assertOk()->assertJsonPath('amount', '412.50');
+    }
+
     public function test_full_payment_closes_ledger_with_one_payment_and_one_cash_entry(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();

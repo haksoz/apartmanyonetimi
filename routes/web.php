@@ -258,6 +258,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::post('categories/reorder', [CategoryController::class, 'reorder'])->name('categories.reorder');
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
+        Route::get('payments/amount-suggestion', [PaymentController::class, 'amountSuggestion'])->name('payments.amount-suggestion');
         Route::get('payments/preview-allocations', [PaymentController::class, 'previewAllocations'])->name('payments.preview-allocations');
         Route::post('payments/discounted-settlement', [PaymentController::class, 'discountedSettlement'])->name('payments.discounted-settlement');
         Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');

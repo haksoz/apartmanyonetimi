@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Account;
 use App\Models\AccountTransaction;
+use App\Models\Apartment;
 use App\Models\CashBox;
 use App\Models\CashTransaction;
 use App\Models\Due;
@@ -13,6 +14,7 @@ use App\Services\DiscountedDueSettlement;
 use App\Services\DueCollection;
 use App\Services\DueCollectionGuard;
 use App\Services\DueCollectionReplay;
+use App\Services\LateCompensationBalances;
 use App\Services\LateCompensationCalculator;
 use App\Support\CurrentApartment;
 use App\Support\ExpensePaymentGuard;
@@ -75,15 +77,44 @@ class PaymentController extends Controller
             ->get();
 
         $selectedAccountId = $request->query('account_id');
+        $selectedAccount = $accounts->find((int) $request->old('account_id', $selectedAccountId));
+        $oldDate = $request->old('payment_date');
+        $date = validator(['date' => $oldDate], ['date' => 'required|date_format:Y-m-d'])->passes()
+            ? $oldDate
+            : now('Europe/Istanbul')->toDateString();
+        $suggestedDebt = $selectedAccount ? $this->suggestedDebt($apartment, $selectedAccount, $date) : '0.00';
 
-        $accountDebts = AccountTransaction::query()
-            ->selectRaw('account_id, SUM(CASE WHEN type = ? THEN amount ELSE -amount END) as debt', ['debit'])
-            ->whereIn('account_id', $accounts->pluck('id'))
-            ->groupBy('account_id')
-            ->pluck('debt', 'account_id')
-            ->map(fn ($debt) => max(0, round((float) $debt, 2)));
+        return view('payments.create', compact('accounts', 'cashBoxes', 'selectedAccountId', 'suggestedDebt', 'date'));
+    }
 
-        return view('payments.create', compact('accounts', 'cashBoxes', 'selectedAccountId', 'accountDebts'));
+    public function amountSuggestion(Request $request, CurrentApartment $currentApartment)
+    {
+        $apartment = $currentApartment->getFor($request->user()) ?? abort(403);
+        $input = $request->validate([
+            'account_id' => ['required', 'integer'],
+            'payment_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $account = Account::where('apartment_id', $apartment->id)
+            ->where('is_active', true)
+            ->whereIn('type', [Account::TYPE_OWNER, Account::TYPE_TENANT, Account::TYPE_SUPPLIER])
+            ->findOrFail($input['account_id']);
+
+        return response()->json(['amount' => $this->suggestedDebt($apartment, $account, $input['payment_date'])]);
+    }
+
+    private function suggestedDebt(Apartment $apartment, Account $account, string $date): string
+    {
+        $debt = $account->transactions()
+            ->selectRaw('COALESCE(SUM(CASE WHEN type = ? THEN amount ELSE -amount END), 0) as debt', ['debit'])
+            ->first()->debt;
+        $compensation = 0;
+        if ($account->type !== Account::TYPE_SUPPLIER) {
+            $dues = $account->dues()->where('late_compensation_applies', true)->get();
+            $compensation = app(LateCompensationBalances::class)->forDues($apartment, $dues, $date)
+                ->sum('remaining_compensation');
+        }
+
+        return LateCompensationCalculator::money(max(0, LateCompensationCalculator::cents((string) $debt) + $compensation));
     }
 
     public function store(Request $request, CurrentApartment $currentApartment)
