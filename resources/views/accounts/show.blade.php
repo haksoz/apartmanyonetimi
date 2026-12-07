@@ -290,8 +290,8 @@
                                     <td class="px-5 py-4 text-right">
 
                                         <button type="button" id="open-due-payment-{{ $due->id }}"
-                                                onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
-                                                class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                                @include('dues._payment_modal_trigger')
+                                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                             Tahsil Et
                                         </button>
 
@@ -356,8 +356,8 @@
                                     <td class="px-5 py-4 text-right">
 
                                         <button type="button" id="open-due-payment-{{ $due->id }}"
-                                                onclick="if (@json((bool) $due->late_compensation_applies)) { window.location.assign(@js(route('dues.payment.create', $due))); return; } openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
-                                                class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                                @include('dues._payment_modal_trigger')
+                                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                             Tahsil Et
                                         </button>
 
@@ -383,7 +383,7 @@
                                 };
                             @endphp
                             <div class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50"
-                                 onclick="window.location.href='{{ route('dues.show', $due) }}'">
+                                 onclick="if (!event.target.closest('button')) window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
                                            @include('accounts._open-due-selection-data')
@@ -398,6 +398,10 @@
                                 <div class="shrink-0 text-right text-sm">
                                     @include('accounts._open-due-balance')
                                     <div class="text-xs {{ $due->status === 'partial' ? 'text-amber-500' : 'text-amber-600' }}">{{ $statusLabel }}</div>
+                                    <button type="button" @include('dues._payment_modal_trigger')
+                                            class="mt-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                        Tahsil Et
+                                    </button>
                                 </div>
                             </div>
                         @endforeach
@@ -412,7 +416,7 @@
                                 };
                             @endphp
                             <div class="imported-due-row-mobile hidden flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-blue-100/40 bg-blue-50/40"
-                                 onclick="window.location.href='{{ route('dues.show', $due) }}'">
+                                 onclick="if (!event.target.closest('button')) window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
                                            @include('accounts._open-due-selection-data')
@@ -428,6 +432,10 @@
                                 <div class="shrink-0 text-right text-sm">
                                     @include('accounts._open-due-balance')
                                     <div class="text-xs text-amber-600">{{ $statusLabel }}</div>
+                                    <button type="button" @include('dues._payment_modal_trigger')
+                                            class="mt-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                        Tahsil Et
+                                    </button>
                                 </div>
                             </div>
                         @endforeach
@@ -535,6 +543,7 @@
         </div>
 
         @include('dues._payment_modal', ['cashBoxes' => $cashBoxes])
+        @include('dues._payment_modal_script')
 
     @endif
 
@@ -1559,35 +1568,6 @@
             });
 
         })();
-
-        // Tekli aidat tahsilatı popup
-        function openDuePaymentModal(dueId, amount, description, accountName, unitNo) {
-            const modal = document.getElementById('due-payment-modal');
-            const form = document.getElementById('due-payment-form');
-            if (!modal || !form) return;
-
-            form.action = (form.dataset.baseUrl || '').replace('__DUE_ID__', dueId);
-            document.getElementById('due-payment-due-id').value = dueId;
-            document.getElementById('due-payment-amount-input').value = amount;
-            document.getElementById('due-payment-description').textContent = description || 'Aidat';
-            document.getElementById('due-payment-amount').textContent = amount.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
-            document.getElementById('due-payment-account').textContent = 'No:' + (unitNo || '-') + ' ' + (accountName || '-');
-
-            const descInput = document.getElementById('due-payment-description-input');
-            if (descInput) {
-                descInput.value = (description ? description + ' Tahsilatı' : 'Aidat Tahsilatı');
-            }
-
-            modal.classList.remove('hidden');
-        }
-
-        function closeDuePaymentModal() {
-            document.getElementById('due-payment-modal')?.classList.add('hidden');
-        }
-
-        document.getElementById('due-payment-modal')?.addEventListener('click', function(e) {
-            if (e.target === this) closeDuePaymentModal();
-        });
 
         // Gider ödemesi popup
         const expenseMonthNames = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];

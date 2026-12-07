@@ -966,27 +966,20 @@ class DueController extends Controller
             return $response;
         }
 
-        $cashBoxes = CashBox::query()
-            ->where('apartment_id', $due->apartment_id)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
+        if (! $request->expectsJson()) {
+            return redirect()->route('dues.show', $due);
+        }
 
         $date = $request->validate(['payment_date' => ['nullable', 'date_format:Y-m-d']])['payment_date']
             ?? now('Europe/Istanbul')->toDateString();
         $tracked = app(DueCollectionGuard::class)->tracked($due);
         $quote = app(DueCollection::class)->quoteBreakdown($due, $date);
-        $payable = LateCompensationCalculator::money($quote['total']);
-        if ($request->expectsJson()) {
-            return response()->json([
-                'amount' => $payable,
-                'principal' => LateCompensationCalculator::money($quote['principal']),
-                'compensation' => LateCompensationCalculator::money($quote['compensation']),
-                'tracked' => $tracked,
-            ]);
-        }
-
-        return view('dues.payment', compact('due', 'cashBoxes', 'payable', 'tracked', 'quote', 'date'));
+        return response()->json([
+            'amount' => LateCompensationCalculator::money($quote['total']),
+            'principal' => LateCompensationCalculator::money($quote['principal']),
+            'compensation' => LateCompensationCalculator::money($quote['compensation']),
+            'tracked' => $tracked,
+        ]);
     }
 
     public function storePayment(Request $request, CurrentApartment $currentApartment, Due $due)

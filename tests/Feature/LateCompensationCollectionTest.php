@@ -108,7 +108,7 @@ class LateCompensationCollectionTest extends TestCase
             ->assertOk()->assertJsonPath('amount', '512.50')->assertJsonPath('principal', '500.00')
             ->assertJsonPath('compensation', '12.50');
         $this->get(route('dues.payment.create', [$due, 'payment_date' => '2026-11-15']))
-            ->assertOk()->assertSee('Kalan ana para')->assertSee('12,50 TL')->assertSee('512,50 TL');
+            ->assertRedirect(route('dues.show', $due));
         $this->getJson(route('dues.payment.create', [$due, 'payment_date' => '2026-11-10']))
             ->assertOk()->assertJsonPath('compensation', '0.00')->assertJsonPath('amount', '500.00');
         $this->post(route('dues.payment.store', $due), $this->input($cash, '500.00'))->assertSessionHasNoErrors();
@@ -138,15 +138,16 @@ class LateCompensationCollectionTest extends TestCase
             ->assertSeeTextInOrder(['512,56 TL', 'Gecikme 12,56 TL', '12,56 TL']);
     }
 
-    public function test_payment_screen_without_compensation_only_shows_the_payable_total(): void
+    public function test_payment_quote_without_compensation_returns_the_principal_only(): void
     {
         [$apartment, $account] = $this->setUpCollection();
         $due = $this->debt($apartment, $account, false);
-        $this->get(route('dues.payment.create', $due))->assertOk()
-            ->assertSee('Ödenecek tutar')->assertSee('500,00 TL')->assertDontSee('due-payment-breakdown', false);
+        $this->getJson(route('dues.payment.create', $due))->assertOk()
+            ->assertJsonPath('amount', '500.00')->assertJsonPath('principal', '500.00')
+            ->assertJsonPath('compensation', '0.00')->assertJsonPath('tracked', false);
     }
 
-    public function test_debt_list_and_details_open_the_shared_payment_modal_for_tracked_debts(): void
+    public function test_account_debt_list_and_debt_details_use_the_shared_payment_modal(): void
     {
         [$apartment, $account] = $this->setUpCollection();
         $tracked = $this->debt($apartment, $account);
@@ -158,6 +159,11 @@ class LateCompensationCollectionTest extends TestCase
             ->assertSee($trackedUrl, false)->assertDontSee($ordinaryUrl, false)
             ->assertSee('Gecikme 25,00 TL')->assertSee('Kalan 525,00 TL')->assertDontSee('Ana Para 500,00 TL')
             ->assertSee('onclick="openDuePaymentModal(this)"', false)->assertDontSee('window.location.assign(', false);
+        $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSee($trackedUrl, false)->assertDontSee($ordinaryUrl, false)
+            ->assertSee('onclick="openDuePaymentModal(this)"', false)
+            ->assertSee('window.openDuePaymentModal = trigger', false)
+            ->assertDontSee('function openDuePaymentModal(dueId', false);
         $this->get(route('dues.show', $tracked))->assertOk()
             ->assertSee($trackedUrl, false)->assertSee('onclick="openDuePaymentModal(this)"', false)
             ->assertSeeInOrder(['Tutar', '525,00 TL', 'Ana Para', '500,00 TL', 'Gecikme Tazminatı', '25,00 TL',
