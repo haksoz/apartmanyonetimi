@@ -605,10 +605,10 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame('100.00', $later->cashTransactions()->sole()->amount);
     }
 
-    public function test_debt_and_linked_cash_corrections_replay_at_the_new_principal_vade_and_date(): void
+    public function test_debt_and_linked_cash_corrections_replay_at_the_new_principal_and_payment_date(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
-        $due = $this->debt($apartment, $account);
+        $due = $this->debt($apartment, $account, vade: '2026-11-12');
         $category = \App\Models\Category::create([
             'apartment_id' => $apartment->id, 'name' => 'General', 'allow_aidat' => true, 'is_active' => true,
         ]);
@@ -630,6 +630,50 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame('456.00', $payment->fresh()->amount);
         $this->assertSame('456.00', $payment->cashTransactions()->sole()->amount);
         $this->assertSame('1.50', $payment->fresh()->unallocated_amount);
+    }
+
+    public function test_date_edits_are_locked_only_for_paid_or_allocated_compensation_dues(): void
+    {
+        [$apartment, $account, $cash] = $this->setUpCollection();
+        $category = \App\Models\Category::create([
+            'apartment_id' => $apartment->id, 'name' => 'General', 'allow_aidat' => true, 'is_active' => true,
+        ]);
+
+        foreach ([true, false] as $eligible) {
+            $due = $this->debt($apartment, $account, eligible: $eligible);
+            $due->update(['category_id' => $category->id, 'created_at_manual' => '2026-11-01']);
+            $this->post(route('dues.payment.store', $due), $this->input($cash, '100.00'))->assertSessionHasNoErrors();
+            $this->assertSame('partial', $due->fresh()->status);
+
+            $form = $this->get(route('dues.edit', $due))->assertOk();
+            $payload = [
+                'amount' => '500.00', 'category_id' => $category->id, 'description' => 'Düzeltilen açıklama',
+                'created_at_manual' => '2026-11-02', 'due_date' => '2026-11-12',
+            ];
+            $allocation = $due->allocations()->sole();
+            $update = $this->patch(route('dues.update', $due), $payload);
+
+            if ($eligible) {
+                $form->assertSee('Tarihleri düzeltmek için önce ödeme tahsislerini geri alın.')
+                    ->assertSee('name="created_at_manual" type="date" readonly', false)
+                    ->assertSee('name="due_date" type="date" readonly', false);
+                $update->assertSessionHasErrors(['created_at_manual', 'due_date']);
+                $this->assertSame('2026-11-01', $due->fresh()->record_date->toDateString());
+                $this->assertSame('2026-11-10', $due->fresh()->due_date->toDateString());
+
+                $this->patch(route('dues.update', $due), array_replace($payload, [
+                    'created_at_manual' => '2026-11-01', 'due_date' => '2026-11-10',
+                ]))->assertSessionHasNoErrors();
+                $this->assertSame($allocation->id, $due->allocations()->sole()->id);
+            } else {
+                $form->assertDontSee('name="due_date" type="date" readonly', false);
+                $update->assertSessionHasNoErrors();
+                $this->assertSame('2026-11-02', $due->fresh()->record_date->toDateString());
+                $this->assertSame('2026-11-12', $due->fresh()->due_date->toDateString());
+            }
+
+            $this->assertSame('Düzeltilen açıklama', $due->fresh()->description);
+        }
     }
 
     public function test_transfer_preserves_unpaid_accrual_and_excludes_debt_from_earlier_target_fifo(): void

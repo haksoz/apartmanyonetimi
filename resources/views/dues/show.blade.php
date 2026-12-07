@@ -193,7 +193,7 @@
 
     @include('late-compensation._waiver')
 
-    <div class="rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
+    <div id="payment-allocations" class="rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
 
         <h2 class="text-lg font-semibold text-slate-950 mb-4">{{ $due->is_opening ? 'Açılış Borcu İçin Yapılan Tahsilatlar' : 'Aidat İçin Yapılan Tahsilatlar' }}</h2>
 
@@ -300,9 +300,19 @@
                         </p>
 
                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 mb-4">
-                            <div class="text-xs text-slate-500 mb-1">{{ $due->is_opening ? 'BU AÇILIŞ BORCUNA TAHSİS EDİLEN' : 'BU AİDATA TAHŞİS EDİLEN' }}</div>
+                            <div class="text-xs text-slate-500 mb-1">{{ $due->is_opening ? 'BU AÇILIŞ BORCUNA TAHSİS EDİLEN' : 'BU AİDATA TAHSİS EDİLEN' }}</div>
                             <div class="text-sm font-semibold text-slate-900">{{ number_format($allocation->amount, 2, ',', '.') }} TL</div>
                         </div>
+
+                        @unless ($canDeletePayment)
+                            <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                                @if ($allocation->payment->is_opening)
+                                    <strong>Tahsilatı Sil</strong> seçeneği açılış alacakları için kapalıdır.
+                                @else
+                                    <strong>Tahsilatı Sil</strong> seçeneği, ödemenin tamamı tek tahsisle bu borca bağlandığında kullanılabilir.
+                                @endif
+                            </p>
+                        @endunless
 
                         <div class="flex flex-col gap-3">
                             @unless ($canDeletePayment)
@@ -311,7 +321,7 @@
                                     @method('DELETE')
                                     <input type="hidden" name="redirect_to" value="{{ route('dues.show', $due) }}">
                                     <button type="submit" class="w-full rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">
-                                        Geri Al (Tahsilat Hesapta Kalır)
+                                        Tahsisi Geri Al (Tahsilat Hesapta Kalır)
                                     </button>
                                 </form>
                             @endunless
@@ -325,10 +335,6 @@
                                     Tahsilatı Sil
                                 </button>
                             </form>
-
-                            @unless ($canDeletePayment)
-                                <p class="text-xs text-amber-600">{{ $allocation->payment->is_opening ? 'Açılış alacağı buradan silinemez; yalnızca eşleştirmeyi geri alabilirsiniz.' : ($due->is_opening ? 'Bu tahsilat bu açılış borcunu birebir kapatmadığından silinemez; yalnızca kapamayı geri alabilirsiniz.' : 'Bu tahsilat bu aidatı birebir kapatmadığından silinemez; yalnızca aidat kapamayı geri alabilirsiniz.') }}</p>
-                            @endunless
 
                             <button type="button" onclick="document.getElementById('revert-allocation-modal-{{ $allocation->id }}').classList.add('hidden')"
                                     class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">

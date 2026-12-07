@@ -833,19 +833,38 @@ class DueController extends Controller
                     'account_id' => 'Bu borcu taşımak için borç devir işlemini kullanın.',
                 ]);
             }
+            $datesLocked = $due->late_compensation_applies && ($due->status === 'paid' || $due->allocations()->exists());
+            $dueDateChanged = $due->due_date?->toDateString() !== LateCompensationCalculator::day($validated['due_date'])->toDateString();
+            $recordDate = $datesLocked ? $due->record_date : $due->created_at_manual;
+            $recordDateChanged = $recordDate?->toDateString() !== LateCompensationCalculator::day($validated['created_at_manual'])->toDateString();
+
+            if ($datesLocked && ($dueDateChanged || $recordDateChanged)) {
+                $errors = [];
+                if ($recordDateChanged) {
+                    $errors['created_at_manual'] = 'Gecikme tazminatı kapsamındaki tahsisli borcun oluşturulma tarihi değiştirilemez.';
+                }
+                if ($dueDateChanged) {
+                    $errors['due_date'] = 'Gecikme tazminatı kapsamındaki tahsisli borcun son ödeme tarihi değiştirilemez.';
+                }
+                throw \Illuminate\Validation\ValidationException::withMessages($errors);
+            }
+
             $financialChange = LateCompensationCalculator::cents($due->amount) !== LateCompensationCalculator::cents($validated['amount'])
-                || $due->due_date?->toDateString() !== LateCompensationCalculator::day($validated['due_date'])->toDateString()
-                || $due->created_at_manual?->toDateString() !== LateCompensationCalculator::day($validated['created_at_manual'])->toDateString();
-            $change = function () use ($due, $validated) {
+                || $dueDateChanged || $recordDateChanged;
+            $change = function () use ($due, $validated, $datesLocked) {
                 $due->refresh();
                 $paid = LateCompensationCalculator::cents($due->amount) - LateCompensationCalculator::cents($due->remaining_amount);
                 $remaining = max(0, LateCompensationCalculator::cents($validated['amount']) - $paid);
-                $due->update(collect($validated)->except('period')->all() + [
+                $attributes = collect($validated)->except('period');
+                if ($datesLocked) {
+                    $attributes = $attributes->except(['due_date', 'created_at_manual']);
+                }
+                $due->update($attributes->all() + [
                     'remaining_amount' => LateCompensationCalculator::money($remaining),
                 ]);
                 $due->transactions()->first()?->update([
                     'amount' => $validated['amount'],
-                    'transaction_date' => $validated['created_at_manual'],
+                    ...($datesLocked ? [] : ['transaction_date' => $validated['created_at_manual']]),
                     'description' => $validated['description'] ?? $due->category?->name.' borçlandırması',
                 ]);
             };
