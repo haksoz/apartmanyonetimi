@@ -68,6 +68,7 @@
         $totalCompensation = $paidCompensation + $remainingCompensation;
         $showCompensation = ($summary['accrued_compensation'] ?? 0) > 0 || $paidCompensation > 0 || $remainingCompensation > 0
             || ($summary['waived_compensation'] ?? 0) > 0;
+        $breakdownClasses = 'mt-1 border-t pt-px text-xs leading-4 sm:text-[11px] lg:text-xs';
         $paidPrincipal = $due->amount - $due->remaining_amount;
         $paidAmount = $paidPrincipal + $paidCompensation;
         $remainingAmount = $showCompensation ? $summary['total'] / 100 : $due->remaining_amount;
@@ -137,8 +138,16 @@
                         <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-slate-950 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($due->amount + $totalCompensation, 2, ',', '.') }} TL</p>
                     </div>
                     @if ($showCompensation)
-                        <div class="mt-1 text-xs text-slate-700">Ana Para <span class="whitespace-nowrap">{{ number_format($due->amount, 2, ',', '.') }} TL</span></div>
-                        <div class="mt-0.5 text-xs text-slate-700">Gecikme Tazminatı <span class="whitespace-nowrap">{{ number_format($totalCompensation, 2, ',', '.') }} TL</span></div>
+                        <dl class="{{ $breakdownClasses }} border-slate-200 text-slate-700">
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Ana Para</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($due->amount, 2, ',', '.') }} TL</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Gecikme Tazminatı</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($totalCompensation, 2, ',', '.') }} TL</dd>
+                            </div>
+                        </dl>
                     @endif
                 </div>
                 <div class="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 sm:p-4">
@@ -147,8 +156,16 @@
                         <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-emerald-700 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($paidAmount, 2, ',', '.') }} TL</p>
                     </div>
                     @if ($showCompensation)
-                        <div class="mt-1 text-xs text-emerald-700">Ana Tahsilat <span class="whitespace-nowrap">{{ number_format($paidPrincipal, 2, ',', '.') }} TL</span></div>
-                        <div class="mt-0.5 text-xs text-emerald-700">Gecikme Tahsilatı <span class="whitespace-nowrap">{{ number_format($paidCompensation, 2, ',', '.') }} TL</span></div>
+                        <dl class="{{ $breakdownClasses }} border-emerald-200/70 text-emerald-700">
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Ana Tahsilat</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($paidPrincipal, 2, ',', '.') }} TL</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Gecikme Tahsilatı</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($paidCompensation, 2, ',', '.') }} TL</dd>
+                            </div>
+                        </dl>
                     @endif
                 </div>
                 <div class="min-w-0 rounded-xl border p-3.5 sm:p-4 {{ $remainingAmount > 0 ? 'border-amber-200 bg-amber-100/70' : 'border-slate-200 bg-slate-50' }}">
@@ -157,8 +174,16 @@
                         <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:mt-1.5 md:text-2xl {{ $remainingAmount > 0 ? 'text-amber-900' : 'text-slate-900' }}">{{ number_format($remainingAmount, 2, ',', '.') }} TL</p>
                     </div>
                     @if ($showCompensation)
-                        <div class="mt-1 text-xs text-slate-700">Ana Para <span class="whitespace-nowrap">{{ number_format($summary['remaining_principal'] / 100, 2, ',', '.') }} TL</span></div>
-                        <div class="mt-0.5 text-xs text-slate-700">Gecikme Tazminatı <span class="whitespace-nowrap">{{ number_format($remainingCompensation, 2, ',', '.') }} TL</span></div>
+                        <dl class="{{ $breakdownClasses }} {{ $remainingAmount > 0 ? 'border-amber-200/70' : 'border-slate-200' }} text-slate-700">
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Ana Para</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($summary['remaining_principal'] / 100, 2, ',', '.') }} TL</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Gecikme Tazminatı</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($remainingCompensation, 2, ',', '.') }} TL</dd>
+                            </div>
+                        </dl>
                     @endif
                 </div>
             </div>
