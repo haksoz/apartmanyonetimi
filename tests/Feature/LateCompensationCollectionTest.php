@@ -527,6 +527,34 @@ class LateCompensationCollectionTest extends TestCase
         $this->assertSame(1, PaymentAllocationInstruction::all()->pluck('operation_group')->unique()->count());
     }
 
+    public function test_single_and_multi_allocation_keep_kurus_from_preview_to_save(): void
+    {
+        foreach ([false, true] as $multi) {
+            [$apartment, $account, $cash] = $this->setUpCollection();
+            $due = $this->debt($apartment, $account);
+            $this->post(route('payments.store'), $this->input($cash, '100.33') + [
+                'account_id' => $account->id, 'action' => 'save',
+            ])->assertSessionHasNoErrors();
+            $payment = Payment::where('account_id', $account->id)->sole();
+            $preview = $this->postJson(route('accounts.payments.multi-allocate.preview', $account), [
+                'payment_ids' => [(string) $payment->id],
+                'allocations' => [['due_id' => (string) $due->id, 'amount' => '100.33']],
+            ])->assertOk()
+                ->assertJsonPath('payments.0.amount', 10033)
+                ->assertJsonPath('payments.0.principal', 8783)
+                ->assertJsonPath('payments.0.compensation', 1250);
+            $url = $multi ? route('accounts.payments.multi-allocate.store', $account) : route('payments.allocations.store', $payment);
+            $this->post($url, [
+                'payment_ids' => (string) $payment->id,
+                'allocations' => [['due_id' => (string) $due->id, 'amount' => '100.33']],
+                'preview_hash' => $preview->json('hash'),
+            ])->assertSessionHasNoErrors();
+
+            $this->assertSame('100.33', $payment->allocations()->sole()->amount);
+            $this->assertSame('0.00', $payment->fresh()->unallocated_amount);
+        }
+    }
+
     public function test_full_apartment_wipe_removes_linked_debits_before_allocations(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();

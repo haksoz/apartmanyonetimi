@@ -79,12 +79,7 @@ class PaymentAllocationController extends Controller
         ]);
 
         $allocations = collect($validated['allocations'])
-            ->filter(fn ($allocation) => isset($allocation['amount']) && $allocation['amount'] > 0)
-            ->map(fn ($allocation) => [
-                'due_id' => (int) $allocation['due_id'],
-                'amount' => (float) $allocation['amount'],
-            ])
-            ->values();
+            ->filter(fn ($allocation) => isset($allocation['amount']) && $allocation['amount'] > 0);
 
         if ($allocations->isEmpty()) {
             return back()->withErrors(['allocations' => 'Lütfen en az bir borç için geçerli bir tutar girin.']);
@@ -358,7 +353,7 @@ class PaymentAllocationController extends Controller
     {
         return collect($rows)->map(fn ($row) => [
             'due_id' => (int) $row['due_id'],
-            'amount' => LateCompensationCalculator::money(LateCompensationCalculator::cents($row['amount'])),
+            'amount' => LateCompensationCalculator::money(LateCompensationCalculator::cents((string) $row['amount'])),
         ])->values()->all();
     }
 
@@ -379,9 +374,7 @@ class PaymentAllocationController extends Controller
         $paymentIds = array_filter(explode(',', $validated['payment_ids']));
 
         $allocations = collect($validated['allocations'])
-            ->filter(fn ($a) => isset($a['amount']) && $a['amount'] > 0)
-            ->map(fn ($a) => ['due_id' => (int) $a['due_id'], 'amount' => (float) $a['amount']])
-            ->values();
+            ->filter(fn ($allocation) => isset($allocation['amount']) && $allocation['amount'] > 0);
 
         if ($allocations->isEmpty()) {
             return back()->withErrors(['allocations' => 'Lütfen en az bir borç için geçerli bir tutar girin.']);
