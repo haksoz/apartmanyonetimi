@@ -23,7 +23,7 @@ class FinancialPlanController extends Controller
         $canAssessment = FeatureGate::allows($apartment, 'assessment_plans');
 
         if (! $canAidat && ! $canExpense && ! $canAssessment && ! auth()->user()?->isAdmin()) {
-            abort(403, 'Finansal planlama özelliği bu apartman için aktif değil.');
+            abort(403, '“Aidat ve Gider Planla” özelliği bu apartman için aktif değil.');
         }
 
         $rows = collect();

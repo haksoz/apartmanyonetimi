@@ -378,7 +378,7 @@ class FinancialPlanningTest extends TestCase
 
         $this->get(route('assessment-plans.show', $plan))->assertOk()
             ->assertSee('aria-labelledby="assessment-plan-info-title"', false)
-            ->assertSeeInOrder(['Finansal Planlama', 'Taksitli Borç Planı · Çatı Yenileme', 'Bu planın tüm taksitlerine ait borçlar oluşturuldu.',
+            ->assertSeeInOrder(['Aidat ve Gider Planla', 'Taksitli Borç Planı · Çatı Yenileme', 'Bu planın tüm taksitlerine ait borçlar oluşturuldu.',
                 'Plan Bilgileri', 'Toplam Tutar', '1.000,00 ₺', '2 taksit · Eşit dağıtım', 'Toplu oluşturma', 'Vade Aralığı',
                 'Daire Başına Plan Payı', 'Tüm taksitlerin toplamı', '2 daire', '500,00 ₺'])
             ->assertSeeTextInOrder(['Borç kime yazılır?', 'Borç kat malikine yazılır.', 'Borç Türü', 'Kat Maliki Borcu', 'Kategori', 'Malik Payı'])
@@ -1122,7 +1122,8 @@ class FinancialPlanningTest extends TestCase
             ->actingAs($user)
             ->get(route('financial-plans.index'))
             ->assertOk()
-            ->assertSee('Finansal Planlama')
+            ->assertSee('>Aidat ve Gider Planla</h1>', false)
+            ->assertSee('Aidat, gider ve taksitli borç planlarınızı oluşturun ve takip edin.')
             ->assertSee('<dialog id="plan-type-picker"', false);
 
         $this->get(route('financial-plans.create', ['dialog' => 1]))
