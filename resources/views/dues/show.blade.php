@@ -8,26 +8,21 @@
     @php
         $dueTitle = $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: 'Aidat');
         $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : [];
+        $headerButtonClasses = 'inline-flex h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-1 py-2 text-xs font-semibold sm:h-auto sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm';
     @endphp
 
     {{-- Header --}}
-    <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
-        <div class="min-w-0 flex-1">
-            <h1 class="text-2xl font-bold text-slate-950">
-                {{ $due->is_opening ? 'Açılış Borcu' : $due->due_type_label }}
-            </h1>
-        </div>
-
+    <div class="mb-3 flex justify-end">
         <div class="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
             <div class="flex items-center gap-1 sm:gap-2">
                 @if ($due->status !== 'paid')
-                    <button type="button" @include('dues._payment_modal_trigger', ['paymentDescription' => $dueTitle]) class="inline-flex h-11 w-16 items-center justify-center text-center sm:h-auto sm:w-auto rounded-xl bg-emerald-600 px-1 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm font-semibold text-white hover:bg-emerald-700">Tahsil Et</button>
+                    <button type="button" @include('dues._payment_modal_trigger', ['paymentDescription' => $dueTitle]) class="{{ $headerButtonClasses }} border-transparent bg-emerald-600 text-white hover:bg-emerald-700">Tahsil Et</button>
                 @endif
 
 
 
                 <details class="group relative">
-                    <summary class="inline-flex h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
+                    <summary class="{{ $headerButtonClasses }} cursor-pointer list-none border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
                         İşlemler
                         <svg class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                     </summary>
@@ -57,7 +52,7 @@
 
 
 
-            <a href="{{ session('due_return.'.auth()->id().'.'.$due->id, route('dues.index', ['from' => 'menu'])) }}" class="inline-flex h-11 px-3 shrink-0 items-center justify-center sm:h-auto sm:w-auto gap-1 whitespace-nowrap rounded-xl border border-slate-300 px-1 py-2 sm:gap-2 sm:py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-4 sm:text-sm">
+            <a href="{{ session('due_return.'.auth()->id().'.'.$due->id, route('dues.index', ['from' => 'menu'])) }}" class="{{ $headerButtonClasses }} border-slate-300 text-slate-700 hover:bg-slate-50">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h14" />
                 </svg>
@@ -92,7 +87,7 @@
         <div class="p-4 md:p-6 border-b border-slate-100">
 
             <div class="mb-4">
-                <div class="text-xl font-bold text-slate-900">{{ $dueTitle }}</div>
+                <h1 class="text-xl font-bold text-slate-900">{{ $dueTitle }}</h1>
             </div>
 
             <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
