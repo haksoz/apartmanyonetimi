@@ -327,7 +327,19 @@ class LateCompensationCollectionTest extends TestCase
         $input = $this->input($cash, '100.00') + ['account_id' => $account->id, 'action' => 'save'];
         $this->post(route('payments.store'), $input)->assertSessionHasNoErrors();
         $payment = Payment::sole();
-        $this->post(route('payments.allocations.store', $payment), ['allocations' => [['due_id' => $due->id, 'amount' => 100]]])
+        $this->get(route('payments.allocations.create', $payment))
+            ->assertOk()->assertSee('Oluşturulma Tarihi')->assertSee('Son Ödeme 10.11.2026')
+            ->assertSee('<dialog id="allocation-confirmation"', false);
+        $rows = [['due_id' => $due->id, 'amount' => 100]];
+        $preview = $this->postJson(route('accounts.payments.multi-allocate.preview', $account), [
+            'payment_ids' => [$payment->id], 'allocations' => $rows,
+        ])->assertOk()->assertJsonPath('payments.0.compensation', 1250);
+
+        $this->post(route('payments.allocations.store', $payment), [
+            'allocations' => [['due_id' => $due->id, 'amount' => 90]], 'preview_hash' => $preview->json('hash'),
+        ])->assertSessionHasErrors('allocations');
+        $this->assertDatabaseCount('payment_allocations', 0);
+        $this->post(route('payments.allocations.store', $payment), ['allocations' => $rows, 'preview_hash' => $preview->json('hash')])
             ->assertSessionHasNoErrors();
         $this->assertSame('12.50', PaymentAllocation::sole()->late_compensation_amount);
 
@@ -491,7 +503,8 @@ class LateCompensationCollectionTest extends TestCase
         }
         $ids = Payment::orderBy('id')->pluck('id');
         $this->get(route('accounts.payments.multi-allocate', ['account' => $account, 'payment_ids' => $ids->implode(',')]))
-            ->assertOk()->assertSee('Önizle');
+            ->assertOk()->assertSee('Aidat Kapat')->assertSee('<dialog id="allocation-confirmation"', false)
+            ->assertSee('id="save-allocations" disabled', false)->assertDontSee('id="preview-allocations"', false);
         $entries = [['due_id' => $due->id, 'amount' => 500]];
         $preview = $this->postJson(route('accounts.payments.multi-allocate.preview', $account), [
             'payment_ids' => $ids->all(), 'allocations' => $entries,

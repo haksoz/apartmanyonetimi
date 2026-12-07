@@ -52,7 +52,7 @@ class PaymentAllocationController extends Controller
         $dues = $dues->filter(fn (Due $due) => $payable[$due->id] > 0)->values();
         $hasImportedDues = $dues->contains(fn ($due) => $due->is_imported);
 
-        return view('payments.allocations.create', compact('payment', 'dues', 'hasImportedDues', 'payable'));
+        return view('payments.allocations.create', compact('payment', 'dues', 'hasImportedDues', 'payable', 'history'));
     }
 
     public function store(Request $request, CurrentApartment $currentApartment, Payment $payment)
@@ -68,6 +68,7 @@ class PaymentAllocationController extends Controller
         }
 
         $validated = $request->validate([
+            'preview_hash' => ['nullable', 'regex:/^[a-f0-9]{64}$/D'],
             'allocations' => ['required', 'array'],
             'allocations.*.due_id' => [
                 'required',
@@ -89,7 +90,8 @@ class PaymentAllocationController extends Controller
             return back()->withErrors(['allocations' => 'Lütfen en az bir borç için geçerli bir tutar girin.']);
         }
 
-        app(DueCollection::class)->manual($apartment->id, $payment->account_id, [$payment->id], $allocations);
+        $this->saveDueAllocations($apartment->id, $payment->account_id, [$payment->id],
+            $this->previewRows($allocations), $validated['preview_hash'] ?? null);
 
         return redirect()->route('accounts.show', $payment->account_id)->with('status', 'Ödeme başarıyla borçlara tahsis edildi.');
     }
@@ -387,36 +389,44 @@ class PaymentAllocationController extends Controller
 
         $ids = array_values(array_map('intval', $paymentIds));
         $rows = $this->previewRows($allocations);
-        DB::transaction(function () use ($account, $apartment, $ids, $rows, $validated) {
-            $projection = null;
-            if (! empty($validated['preview_hash'])) {
-                app(DueCollectionGuard::class)->lockAccount($apartment->id, $account->id);
-                $projection = app(DueAllocationPreview::class)->project($account, $ids, $rows);
-                if (! hash_equals($projection['hash'], $validated['preview_hash'])) {
+        $this->saveDueAllocations($apartment->id, $account->id, $ids, $rows, $validated['preview_hash'] ?? null);
+
+        return redirect()->route('accounts.show', $account)->with('status', 'Ödemeler başarıyla aidatlara tahsis edildi.');
+    }
+
+    private function saveDueAllocations(int $apartmentId, int $accountId, array $ids, array $rows, ?string $previewHash): void
+    {
+        if (! $previewHash) {
+            app(DueCollection::class)->manual($apartmentId, $accountId, $ids, $rows);
+
+            return;
+        }
+
+        DB::transaction(function () use ($apartmentId, $accountId, $ids, $rows, $previewHash) {
+            app(DueCollectionGuard::class)->lockAccount($apartmentId, $accountId);
+            $account = Account::where('apartment_id', $apartmentId)->findOrFail($accountId);
+            $projection = app(DueAllocationPreview::class)->project($account, $ids, $rows);
+            if (! hash_equals($projection['hash'], $previewHash)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'allocations' => 'Bakiyeler değişti. Tahsis özetini yeniden açın.',
+                ]);
+            }
+
+            $applied = app(DueCollection::class)->manual($apartmentId, $accountId, $ids, $rows);
+            $byPayment = collect($applied)->groupBy('payment_id');
+            $payments = Payment::where('apartment_id', $apartmentId)->where('account_id', $accountId)
+                ->whereIn('id', $ids)->get()->keyBy('id');
+            foreach ($projection['payments'] as $result) {
+                $parts = $byPayment[$result['id']] ?? collect();
+                if ($parts->sum(fn ($row) => LateCompensationCalculator::cents($row->principal_amount)) !== $result['principal']
+                    || $parts->sum(fn ($row) => LateCompensationCalculator::cents($row->late_compensation_amount)) !== $result['compensation']
+                    || LateCompensationCalculator::cents($payments[$result['id']]->unallocated_amount) !== $result['unallocated']) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
-                        'allocations' => 'Bakiyeler değişti. Tahsisi yeniden önizleyin.',
+                        'allocations' => 'Tahsis sonucu özetle uyuşmadı. Tahsis özetini yeniden açın.',
                     ]);
                 }
             }
-            $applied = app(DueCollection::class)->manual($apartment->id, $account->id, $ids, $rows);
-            if ($projection !== null) {
-                $byPayment = collect($applied)->groupBy('payment_id');
-                $payments = Payment::where('apartment_id', $apartment->id)->where('account_id', $account->id)
-                    ->whereIn('id', $ids)->get()->keyBy('id');
-                foreach ($projection['payments'] as $result) {
-                    $parts = $byPayment[$result['id']] ?? collect();
-                    if ($parts->sum(fn ($row) => LateCompensationCalculator::cents($row->principal_amount)) !== $result['principal']
-                        || $parts->sum(fn ($row) => LateCompensationCalculator::cents($row->late_compensation_amount)) !== $result['compensation']
-                        || LateCompensationCalculator::cents($payments[$result['id']]->unallocated_amount) !== $result['unallocated']) {
-                        throw \Illuminate\Validation\ValidationException::withMessages([
-                            'allocations' => 'Önizleme finansal sonuçla uyuşmadı. Tahsisi yeniden önizleyin.',
-                        ]);
-                    }
-                }
-            }
         });
-
-        return redirect()->route('accounts.show', $account)->with('status', 'Ödemeler başarıyla aidatlara tahsis edildi.');
     }
 
     public function destroy(Request $request, CurrentApartment $currentApartment, Payment $payment, PaymentAllocation $allocation)

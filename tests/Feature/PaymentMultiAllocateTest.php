@@ -48,6 +48,7 @@ class PaymentMultiAllocateTest extends TestCase
             'unit_id' => $unit->id,
             'due_type' => \App\Enums\DueType::Aidat,
             'period' => '2025-08',
+            'created_at_manual' => '2025-08-05',
             'amount' => 1000,
             'remaining_amount' => 1000,
             'due_date' => '2025-08-31',
@@ -63,6 +64,7 @@ class PaymentMultiAllocateTest extends TestCase
             ]));
 
         $response->assertStatus(200)
+            ->assertSeeTextInOrder(['Oluşturulma Tarihi', '05.08.2025', 'Son Ödeme 31.08.2025', 'Oluşturulma Tarihi 05.08.2025', 'Son Ödeme 31.08.2025'])
             ->assertSee('Ağustos aidatı')
             ->assertSee('name="allocations[0][due_id]"', false)
             ->assertSee('500,00 TL');
