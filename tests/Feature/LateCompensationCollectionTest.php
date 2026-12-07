@@ -57,9 +57,11 @@ class LateCompensationCollectionTest extends TestCase
             ->assertDontSeeText('Geri Al')
             ->assertDontSee('name="allocation_ids[]"', false)
             ->assertSeeText('Gecikme Tazminatı İndirimi')
+            ->assertSeeText('Toplam indirim')
             ->assertSeeText('30,00 TL')
             ->assertSeeText('Yönetim kararı')
-            ->assertSeeText(auth()->user()->name)
+            ->assertDontSeeText('İşlem tarihi')
+            ->assertDontSeeText('İşlemi yapan')
             ->assertSeeText('Tazminat indirimi 25,00 TL')
             ->assertSeeText('Tazminat indirimi 5,00 TL');
         $this->get(route('dues.show', $first))->assertOk()

@@ -217,20 +217,12 @@
     @if ($discountDecision = $settlementWaivers->first())
         <section class="mb-6 rounded-2xl bg-white p-4 shadow-sm md:p-6">
             <h2 class="text-lg font-semibold text-slate-900">Gecikme Tazminatı İndirimi</h2>
-            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-8">
                 <div>
-                    <dt class="text-slate-500">Vazgeçilen toplam tutar</dt>
-                    <dd class="font-semibold">{{ number_format($discountByDue->sum(), 2, ',', '.') }} TL</dd>
+                    <dt class="text-slate-500">Toplam indirim</dt>
+                    <dd class="font-semibold tabular-nums text-slate-900">{{ number_format($discountByDue->sum(), 2, ',', '.') }} TL</dd>
                 </div>
                 <div>
-                    <dt class="text-slate-500">İşlem tarihi</dt>
-                    <dd>{{ \Illuminate\Support\Carbon::parse($discountDecision->created_at)->format('d.m.Y H:i') }}</dd>
-                </div>
-                <div>
-                    <dt class="text-slate-500">İşlemi yapan</dt>
-                    <dd>{{ $discountDecision->creator_name ?? 'Kullanıcı #'.$discountDecision->created_by }}</dd>
-                </div>
-                <div class="sm:col-span-3">
                     <dt class="text-slate-500">Gerekçe</dt>
                     <dd class="whitespace-pre-wrap break-words">{{ $discountDecision->reason }}</dd>
                 </div>
