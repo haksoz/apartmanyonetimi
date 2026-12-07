@@ -32,9 +32,10 @@
         </div>
 
         <div>
-            <label for="iban" class="mb-2 block text-sm font-semibold text-slate-700">IBAN</label>
-            <input id="iban" name="iban" value="{{ old('iban', $cashBox?->iban) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
-            @error('iban')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
+            <label for="iban" class="mb-2 block text-sm font-semibold text-slate-700">IBAN <span class="font-normal text-slate-500">(isteğe bağlı)</span></label>
+            <input id="iban" name="iban" value="{{ old('iban', $cashBox?->iban) }}" aria-describedby="iban-format iban-error" aria-invalid="{{ $errors->has('iban') ? 'true' : 'false' }}" autocapitalize="characters" spellcheck="false" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+            <p id="iban-format" class="mt-2 text-xs text-slate-500">Türkiye IBAN örneği · TR33 0006 1005 1978 6457 8413 26</p>
+            <p id="iban-error" class="mt-2 text-sm text-red-600 empty:hidden" aria-live="polite">{{ $errors->first('iban') }}</p>
         </div>
 
         @if ($cashBox)
@@ -57,8 +58,11 @@
         @else
             <div class="grid gap-5 md:grid-cols-2">
                 <div>
-                    <label for="opening_balance" class="mb-2 block text-sm font-semibold text-slate-700">Açılış Bakiyesi</label>
-                    <input id="opening_balance" name="opening_balance" type="number" min="0" step="0.01" value="{{ old('opening_balance', 0) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                    <label for="opening_balance" class="mb-2 block text-sm font-semibold text-slate-700">Açılış Bakiyesi <span class="sr-only">(TL)</span></label>
+                    <div class="relative">
+                        <input id="opening_balance" name="opening_balance" type="number" min="0" step="0.01" inputmode="decimal" value="{{ old('opening_balance', 0) }}" class="w-full rounded-xl border border-slate-300 py-3 pl-4 pr-14 text-sm focus:border-slate-950 focus:outline-none">
+                        <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-7 flex items-center text-sm text-slate-500">TL</span>
+                    </div>
                     @error('opening_balance')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
                 <div>
@@ -98,6 +102,38 @@
 
 <script>
     (() => {
+        const ibanInput = document.getElementById('iban');
+        const ibanError = document.getElementById('iban-error');
+
+        const validateIban = () => {
+            const iban = ibanInput.value.replace(/\s+/g, '').toUpperCase();
+            const hasValidFormat = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)
+                && (! iban.startsWith('TR') || iban.length === 26);
+            let isValid = iban === '';
+
+            if (hasValidFormat) {
+                const digits = (iban.slice(4) + iban.slice(0, 4))
+                    .replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+                const remainder = [...digits].reduce((total, digit) => (total * 10 + Number(digit)) % 97, 0);
+                isValid = remainder === 1;
+            }
+
+            ibanError.textContent = isValid ? '' : 'Geçerli bir IBAN girin.';
+            ibanInput.setAttribute('aria-invalid', String(! isValid));
+            return isValid;
+        };
+
+        ibanInput.addEventListener('blur', validateIban);
+        ibanInput.addEventListener('input', () => {
+            if (ibanInput.getAttribute('aria-invalid') === 'true') validateIban();
+        });
+        ibanInput.form.addEventListener('submit', (event) => {
+            if (validateIban()) return;
+
+            event.preventDefault();
+            ibanInput.focus();
+        });
+
         const balanceInput = document.getElementById('opening_balance');
         const openingSide = document.getElementById('cash-opening-side');
         if (! balanceInput || ! openingSide) return;
