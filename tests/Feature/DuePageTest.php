@@ -1443,9 +1443,10 @@ class DuePageTest extends TestCase
                 'category_id' => $category->id,
                 'source_amount' => 500,
             ])
-            ->assertRedirect(route('dues.index'));
+            ->assertSessionHasErrors('category_id')
+            ->assertSessionMissing('status');
 
-        // Yine 1 borç olmalı (ikinci oluşturulmamış)
+        $this->assertDatabaseCount('due_batches', 0);
         $this->assertDatabaseCount('dues', 1);
     }
 
@@ -1703,17 +1704,37 @@ class DuePageTest extends TestCase
             'source_amount' => '1000', 'round_to_integer' => 1, 'category_id' => $apartment->default_aidat_category_id,
             'created_at_manual' => '2026-07-01', 'due_date' => '2026-07-31',
         ];
-        $this->postJson(route('dues.batch.preview-whole-lira'), [...$payload, 'source_amount' => '1000.01'])
+        $this->postJson(route('dues.batch.preview-distribution'), [...$payload, 'source_amount' => '1000.01'])
             ->assertUnprocessable()->assertJsonValidationErrors('source_amount');
-        $this->postJson(route('dues.batch.preview-whole-lira'), $payload)->assertOk()
+        $this->postJson(route('dues.batch.preview-distribution'), $payload)->assertOk()
             ->assertExactJson(['total' => 1000, 'counts' => [333 => 2, 334 => 1]]);
         $this->assertDatabaseCount('due_batches', 0);
         $this->post(route('dues.store'), $payload)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
         $this->assertSame(['334.00', '333.00', '333.00'], Due::orderBy('unit_id')->pluck('amount')->all());
         $this->assertEquals(1000, DueBatch::sole()->source_amount);
 
+        foreach ([0, 1] as $wholeLira) {
+            $duplicate = [...$payload, 'round_to_integer' => $wholeLira];
+            $this->postJson(route('dues.batch.preview-distribution'), [...$duplicate, 'category_id' => null])
+                ->assertUnprocessable()->assertJsonValidationErrors('category_id');
+            $this->postJson(route('dues.batch.preview-distribution'), $duplicate)
+                ->assertUnprocessable()->assertJsonPath('errors.category_id.0', 'Temmuz ayında bir hesapta Genel Aidat borçlandırması olduğu için işlem yapılamaz.');
+            $this->post(route('dues.store'), $duplicate)
+                ->assertSessionHasErrors(['category_id' => 'Temmuz ayında bir hesapta Genel Aidat borçlandırması olduğu için işlem yapılamaz.'])
+                ->assertSessionMissing('status');
+            $this->assertDatabaseCount('due_batches', 1);
+            $this->assertDatabaseCount('dues', 3);
+            $this->assertDatabaseCount('account_transactions', 3);
+        }
+
+        $decimal = [...$payload, 'round_to_integer' => 0, 'source_amount' => '1000.25',
+            'created_at_manual' => '2026-10-01', 'due_date' => '2026-10-31'];
+        $this->postJson(route('dues.batch.preview-distribution'), $decimal)->assertOk()
+            ->assertExactJson(['total' => 1000.25, 'counts' => ['333.42' => 2, '333.41' => 1]]);
+        $this->assertDatabaseCount('due_batches', 1);
+
         $weighted = [...$payload, 'distribution_type' => 'square_meters', 'created_at_manual' => '2026-08-01', 'due_date' => '2026-08-31'];
-        $this->postJson(route('dues.batch.preview-whole-lira'), $weighted)->assertOk()
+        $this->postJson(route('dues.batch.preview-distribution'), $weighted)->assertOk()
             ->assertExactJson(['total' => 1000, 'counts' => [167 => 1, 333 => 1, 500 => 1]]);
         $this->post(route('dues.store'), $weighted)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
         $batch = DueBatch::latest('id')->firstOrFail();
@@ -1723,7 +1744,7 @@ class DuePageTest extends TestCase
         $expense = Expense::create(['apartment_id' => $apartment->id, 'description' => 'Bakım', 'amount' => '1000.25', 'expense_date' => '2026-09-02']);
         $fromExpenses = [...$payload, 'source_type' => 'expenses', 'source_amount' => null, 'source_period' => '2026-09',
             'created_at_manual' => '2026-09-01', 'due_date' => '2026-09-30', 'selected_expense_ids' => (string) $expense->id];
-        $this->postJson(route('dues.batch.preview-whole-lira'), $fromExpenses)->assertOk()
+        $this->postJson(route('dues.batch.preview-distribution'), $fromExpenses)->assertOk()
             ->assertExactJson(['total' => 1001, 'source_total' => 1000.25, 'counts' => [333 => 1, 334 => 2]]);
         $this->assertDatabaseCount('due_batches', 2);
         $this->post(route('dues.store'), $fromExpenses)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
@@ -1731,6 +1752,11 @@ class DuePageTest extends TestCase
         $this->assertSame(['334.00', '334.00', '333.00'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
         $this->assertEquals(1001, $batch->source_amount);
         $this->assertEquals(1000.25, $expense->fresh()->amount);
+
+        $this->post(route('dues.store'), $decimal)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $batch = DueBatch::latest('id')->firstOrFail();
+        $this->assertSame(['333.42', '333.42', '333.41'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1000.25, $batch->source_amount);
     }
 
     public function test_batch_malik_payi_always_targets_owners_and_aidat_uses_tenant_priority(): void
@@ -1769,7 +1795,7 @@ class DuePageTest extends TestCase
             ->assertViewHas('categories', fn ($categories) => $categories->every(fn ($category) => $category->allow_malik_payi));
         $this->get(route('dues.batch.create', ['due_type' => 'aidat']))->assertOk()
             ->assertSee('Apartmanın ortak kullanım ve düzenli giderleri için borçlandırma.')
-            ->assertSee('Kiracı öncelikli: varsa kiracı, yoksa kat maliki borçlandırılır.')
+            ->assertSee('<strong>Kiracı öncelikli</strong>: varsa <strong>kiracı</strong>, yoksa <strong>kat maliki</strong> borçlandırılır.', false)
             ->assertSee('type="hidden" name="due_type" value="aidat"', false)
             ->assertDontSee('type="radio" name="due_type"', false)
             ->assertDontSee('<select id="due_type"', false)

@@ -478,13 +478,18 @@ class DueController extends Controller
         );
 
 
-        if ($request->routeIs('dues.batch.preview-whole-lira')) {
-            abort_unless($wholeLira && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION, 422);
-            $rows = $this->wholeLiraBatchShares($apartment, $validated, (int) $sourceAmount);
+        $usesTotal = in_array($validated['source_type'], [DueBatch::SOURCE_MANUAL, DueBatch::SOURCE_EXPENSES], true);
+        if ($request->routeIs('dues.batch.preview-distribution')) {
+            abort_unless($usesTotal && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION, 422);
+            $rows = $this->batchShares($apartment, $validated, $sourceAmount, $wholeLira);
+            $counts = array_count_values(array_map(
+                fn (array $row) => $wholeLira ? $row['amount'] : number_format($row['amount'], 2, '.', ''),
+                $rows,
+            ));
 
             return response()->json([
-                'total' => (int) $sourceAmount,
-                'counts' => array_count_values(array_column($rows, 'amount')),
+                'total' => $wholeLira ? (int) $sourceAmount : round($sourceAmount, 2),
+                'counts' => $counts,
                 ...($fromExpenses ? ['source_total' => $originalAmount] : []),
             ]);
         }
@@ -493,7 +498,7 @@ class DueController extends Controller
             return $this->consumptionFlow($request, $apartment, $validated, $selectedExpenseIds, $sourceAmount);
         }
 
-        DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $roundToInteger, $wholeLira) {
+        DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $usesTotal, $wholeLira) {
             $apartment = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
             $batch = DueBatch::create([
                 'apartment_id' => $apartment->id,
@@ -509,11 +514,11 @@ class DueController extends Controller
                 'created_by' => auth()->id(),
             ]);
 
-            if ($wholeLira) {
-                foreach ($this->wholeLiraBatchShares($apartment, $validated, (int) $sourceAmount) as $row) {
+            if ($usesTotal) {
+                foreach ($this->batchShares($apartment, $validated, $sourceAmount, $wholeLira) as $row) {
                     $this->createDue($batch, $row['unit'], $row['account'], $row['amount'], $validated);
                 }
-                if ((float) $batch->dues()->sum('amount') !== $sourceAmount) {
+                if (round((float) $batch->dues()->sum('amount'), 2) !== round($sourceAmount, 2)) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'source_amount' => 'Oluşturulan borçların toplamı dağıtılacak tutarla eşleşmedi. Bilgileri kontrol edip yeniden deneyin.',
                     ]);
@@ -525,14 +530,9 @@ class DueController extends Controller
             if ($validated['source_type'] === DueBatch::SOURCE_INDIVIDUAL) {
                 $account = Account::query()->where('apartment_id', $apartment->id)->findOrFail($validated['account_id']);
                 $this->createDue($batch, $account->unit, $account, $sourceAmount, $validated);
-
-                return;
-            }
-
-            if ($validated['source_type'] === DueBatch::SOURCE_FIXED) {
+            } else {
                 $perUnitAmount = (float) $validated['fixed_amount'];
-                $periodStart   = \Carbon\Carbon::parse($validated['period'].'-01')->startOfMonth();
-                $periodEnd     = $periodStart->copy()->endOfMonth();
+                $periodStart = \Carbon\Carbon::parse($validated['period'].'-01')->startOfMonth();
 
                 $units = Unit::query()
                     ->with(['ownerAccount', 'accounts'])
@@ -546,101 +546,19 @@ class DueController extends Controller
                         $this->createDue($batch, $unit, $account, $perUnitAmount, $validated);
                     }
                 }
-
-                return;
             }
 
-            $periodStart = \Carbon\Carbon::parse($validated['period'].'-01')->startOfMonth();
-            $periodEnd = $periodStart->copy()->endOfMonth();
-
-            $units = Unit::query()
-                ->with(['ownerAccount', 'accounts'])
-                ->where('apartment_id', $apartment->id)
-                ->orderBy('unit_no')
-                ->get();
-
-            $unitAccounts = [];
-            foreach ($units as $unit) {
-                $account = app(DueTargeting::class)->accountFor($unit, $periodStart, DueType::from($validated['due_type']));
-                if ($account) {
-                    $unitAccounts[] = ['unit' => $unit, 'account' => $account];
-                }
-            }
-
-            if (empty($unitAccounts)) {
-                return;
-            }
-
-            $distributionType = $validated['distribution_type'];
-            $lastIndex = count($unitAccounts) - 1;
-            $billedTotal = 0.0;
-
-            if ($distributionType === DueBatch::DISTRIBUTION_EQUAL) {
-                $amountPerUnit = $roundToInteger
-                    ? (int) ceil($sourceAmount / count($unitAccounts))
-                    : round($sourceAmount / count($unitAccounts), 2);
-                $allocated = 0;
-                foreach ($unitAccounts as $index => $item) {
-                    $amount = $roundToInteger
-                        ? $amountPerUnit
-                        : ($index === $lastIndex ? round($sourceAmount - $allocated, 2) : $amountPerUnit);
-                    if (! $roundToInteger) {
-                        $allocated += $amount;
-                    }
-                    $billedTotal += $amount;
-                    $this->createDue($batch, $item['unit'], $item['account'], $amount, $validated);
-                }
-            } else {
-                // Ağırlıklı dağıtım (metrekare veya pay çarpanı)
-                $totalWeight = collect($unitAccounts)->sum(function ($item) use ($distributionType) {
-                    return $distributionType === DueBatch::DISTRIBUTION_SQUARE_METERS
-                        ? (float) ($item['unit']->square_meters ?? 0)
-                        : (float) ($item['unit']->share_coefficient ?? 0);
-                });
-
-                if ($totalWeight <= 0) {
-                    // Ağırlık bilgisi yoksa eşit dağıt
-                    $amountPerUnit = $roundToInteger
-                        ? (int) ceil($sourceAmount / count($unitAccounts))
-                        : round($sourceAmount / count($unitAccounts), 2);
-                    $allocated = 0;
-                    foreach ($unitAccounts as $index => $item) {
-                        $amount = $roundToInteger
-                            ? $amountPerUnit
-                            : ($index === $lastIndex ? round($sourceAmount - $allocated, 2) : $amountPerUnit);
-                        if (! $roundToInteger) {
-                            $allocated += $amount;
-                        }
-                        $billedTotal += $amount;
-                        $this->createDue($batch, $item['unit'], $item['account'], $amount, $validated);
-                    }
-                } else {
-                    $allocated = 0;
-                    foreach ($unitAccounts as $index => $item) {
-                        $weight = $distributionType === DueBatch::DISTRIBUTION_SQUARE_METERS
-                            ? (float) ($item['unit']->square_meters ?? 0)
-                            : (float) ($item['unit']->share_coefficient ?? 0);
-                        $amount = $roundToInteger
-                            ? (int) ceil($sourceAmount * $weight / $totalWeight)
-                            : ($index === $lastIndex ? round($sourceAmount - $allocated, 2) : round($sourceAmount * $weight / $totalWeight, 2));
-                        if (! $roundToInteger) {
-                            $allocated += $amount;
-                        }
-                        $billedTotal += $amount;
-                        $this->createDue($batch, $item['unit'], $item['account'], $amount, $validated);
-                    }
-                }
-            }
-
-            if ($roundToInteger) {
-                $batch->update(['source_amount' => $billedTotal]);
+            if (! $batch->dues()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'category_id' => 'Bu bilgilerle borçlandırılabilecek bir hesap bulunamadı.',
+                ]);
             }
         });
 
         return redirect()->route('dues.index')->with('status', 'Borçlandırma oluşturuldu.');
     }
 
-    private function wholeLiraBatchShares(Apartment $apartment, array $input, int $total): array
+    private function batchShares(Apartment $apartment, array $input, float $total, bool $wholeLira): array
     {
         $date = \Carbon\Carbon::parse($input['period'].'-01');
         $type = DueType::from($input['due_type']);
@@ -664,17 +582,33 @@ class DueController extends Controller
         }
 
         $weights = array_column($rows, 'weight');
-        $shares = WholeLiraDistribution::split($total, array_sum($weights) > 0 ? $weights : array_fill(0, count($rows), 1));
+        if (array_sum($weights) <= 0) {
+            $weights = array_fill(0, count($rows), 1);
+        }
+
+        $weightTotal = array_sum($weights);
+        if ($wholeLira) {
+            $shares = WholeLiraDistribution::split((int) $total, $weights);
+        } else {
+            $shares = array_map(fn ($weight) => round($total * $weight / $weightTotal, 2), $weights);
+            $lastIndex = array_key_last($shares);
+            $shares[$lastIndex] = round($total - array_sum(array_slice($shares, 0, -1)), 2);
+            if ($shares[$lastIndex] < 0) {
+                $shares = array_map(fn (int $cents) => $cents / 100,
+                    WholeLiraDistribution::split((int) round($total * 100), $weights));
+            }
+        }
         $aidatCategory = $type === DueType::Aidat ? $this->aidatReconciliation->categoryFor($apartment) : null;
         $result = [];
         foreach ($rows as $index => $row) {
-            if ($shares[$index] === 0) {
+            if ($shares[$index] <= 0) {
                 continue;
             }
             if ($aidatCategory && (int) $input['category_id'] === $aidatCategory->id
                 && $this->aidatReconciliation->hasExistingAidatDue($apartment, $row['account']->id, $input['period'])) {
+                $month = $date->locale('tr')->translatedFormat('F');
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'category_id' => 'Dağıtıma dahil bir hesapta bu ay için Genel Aidat zaten var.',
+                    'category_id' => "{$month} ayında bir hesapta Genel Aidat borçlandırması olduğu için işlem yapılamaz.",
                 ]);
             }
             $result[] = [...$row, 'amount' => $shares[$index]];

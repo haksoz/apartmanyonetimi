@@ -331,7 +331,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
             Route::post('assessment-plans/{assessmentPlan}/cancel-future', [AssessmentPlanController::class, 'cancelFuture'])->name('assessment-plans.cancel-future');
         });
         Route::get('dues/batch/create', [DueController::class, 'createBatch'])->name('dues.batch.create');
-        Route::post('dues/batch/preview-whole-lira', [DueController::class, 'store'])->name('dues.batch.preview-whole-lira');
+        Route::post('dues/batch/preview-distribution', [DueController::class, 'store'])->name('dues.batch.preview-distribution');
         Route::post('dues/consumption/confirm', [DueController::class, 'confirmConsumption'])->name('dues.consumption.confirm');
         Route::post('dues/consumption/{batch}/cancel', [DueController::class, 'cancelConsumptionBatch'])->name('dues.consumption.cancel');
         Route::post('dues/consumption/{batch}/repair-preview', [\App\Http\Controllers\ConsumptionRepairController::class, 'preview'])->name('dues.consumption.repair-preview');
