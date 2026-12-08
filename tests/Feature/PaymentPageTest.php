@@ -105,6 +105,13 @@ class PaymentPageTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
+            ->get(route('payments.show', $payment))
+            ->assertOk()
+            ->assertSeeTextInOrder(['Haziran 2026 - Bakım ödemesi', 'Tam Tahsis', 'Tedarikçi', 'Ödeme Tarihi', '22.06.2026', 'Bağlanan', 'Kalan Bakiye', 'Bağlı Giderler'])
+            ->assertSee('href="'.route('accounts.show', $supplier).'"', false);
+
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->actingAs($user)
             ->delete(route('payments.destroy', $payment))
             ->assertRedirect(route('accounts.show', $supplier->id));
 

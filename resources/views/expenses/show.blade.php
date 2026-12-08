@@ -37,13 +37,7 @@
 
 
     {{-- Header --}}
-    <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
-        <div class="min-w-0 flex-1">
-            <h1 class="text-2xl font-bold text-slate-950">
-                Gider
-            </h1>
-        </div>
-
+    <div class="mb-3 flex justify-end">
         <div class="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
             <div class="flex items-center gap-1 sm:gap-2">
                 @unless ($expense->is_paid)
@@ -99,108 +93,7 @@
     </div>
 
 
-    {{-- Info Card --}}
-
-    <div class="rounded-2xl bg-white shadow-sm mb-6 overflow-hidden">
-
-        <div class="p-4 md:p-6 border-b border-slate-100">
-
-            <div class="mb-4">
-                <div class="text-xl font-bold text-slate-900">{{ $expenseTitle }}</div>
-            </div>
-
-            @php $remaining = $expense->remaining_amount ?? $expense->amount; @endphp
-            <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
-                <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Tutar</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-slate-900 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($expense->amount, 2, ',', '.') }} TL</div>
-                </div>
-                <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
-                    <div class="text-xs font-medium text-emerald-700 sm:text-sm">Ödenen</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($expense->paid_amount ?? 0, 2, ',', '.') }} TL</div>
-                </div>
-                <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $remaining > 0 ? 'bg-amber-50 sm:border-amber-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50' }}">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Kalan</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight {{ $remaining > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($remaining, 2, ',', '.') }} TL</div>
-                </div>
-            </div>
-
-                <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 text-sm">
-                    @if ($expense->account)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500">Hesap / Tedarikçi</div>
-                            <div class="font-semibold text-slate-900 text-right">
-                                <a href="{{ route('accounts.show', $expense->account) }}" class="hover:text-slate-600">{{ $expense->account->name }}</a>
-                            </div>
-                        </div>
-                    @endif
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Kategori</div>
-                        <div class="font-semibold text-slate-900 text-right">{{ $expenseCategory ?? '-' }}</div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-4 bg-white px-4 py-3">
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <div class="text-xs text-slate-500">Gider Tarihi</div>
-                            <div class="font-semibold text-slate-900">{{ $expense->expense_date->format('d.m.Y') }}</div>
-                        </div>
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <div class="text-xs text-slate-500">Son Ödeme</div>
-                            <div class="font-semibold text-slate-900">{{ $expense->due_date?->format('d.m.Y') ?? '-' }}</div>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Durum</div>
-                        <div class="font-semibold text-slate-900">
-                            @if ($expense->is_paid)
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200">Ödendi</span>
-                            @elseif (($expense->paid_amount ?? 0) > 0)
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-amber-50 text-amber-600 border border-amber-200">Kısmen Ödendi</span>
-                            @else
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">Bekliyor</span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Dönem</div>
-                        <div class="font-semibold text-slate-900">{{ $periodText ?? '-' }}</div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Kaynak</div>
-                        <div class="font-semibold text-slate-900 text-right">
-                            @if ($expense->expensePlan)
-                                <a href="{{ route('expense-plans.show', $expense->expensePlan) }}" class="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-100">Gider Planı: {{ $expense->expensePlan->name }}</a>
-                            @elseif ($expense->is_imported)
-                                <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">İçe Aktarma</span>
-                            @else
-                                <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">Manuel</span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Gider Türü</div>
-                        <div class="font-semibold text-slate-900 text-right">{{ $expense->expense_relation->label() }}</div>
-                    </div>
-
-                    @if ($expense->reference_number)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500">Referans</div>
-                            <div class="font-semibold text-slate-900">{{ $expense->reference_number }}</div>
-                        </div>
-                    @endif
-                </div>
-
-        </div>
-
-
-    </div>
-
-
+    @include('expenses._expense-summary')
 
     {{-- Documents Card --}}
     <div class="rounded-2xl bg-white p-6 shadow-sm mb-6">
@@ -238,7 +131,14 @@
 
         @if ($expense->paymentAllocations->isEmpty())
 
-            <div class="py-6 text-sm text-slate-500">Bu gidere henüz herhangi bir ödeme tahsis edilmedi.</div>
+            <div class="flex flex-col items-center gap-3 rounded-xl bg-slate-50 px-4 py-7 text-center sm:flex-row sm:gap-4 sm:px-5 sm:py-5 sm:text-left">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500">
+                    <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 4h12v16l-3-2-3 2-3-2-3 2V4ZM9 8h6m-6 4h6" />
+                    </svg>
+                </span>
+                <p class="text-sm font-medium text-slate-600">Bu gidere henüz herhangi bir ödeme tahsis edilmedi.</p>
+            </div>
 
         @else
 

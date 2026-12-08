@@ -24,26 +24,7 @@
 
     {{-- Header --}}
 
-    <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
-
-        <div class="min-w-0 flex-1">
-
-            <h1 class="text-2xl font-bold text-slate-950">
-                <a href="{{ route('ledger.index') }}" class="hover:text-slate-600">{{ $label }}</a>
-            </h1>
-
-            @if ($payment->account)
-                <div class="mt-1">
-                    <a href="{{ route('accounts.show', $payment->account) }}" class="text-base font-semibold text-slate-800 hover:text-emerald-600">
-                        {{ $payment->account->name }}
-                        @if ($payment->account->unit)
-                            - Daire {{ str_pad($payment->account->unit->unit_no, 2, '0', STR_PAD_LEFT) }}
-                        @endif
-                    </a>
-                </div>
-            @endif
-
-        </div>
+    <div class="mb-3 flex min-w-0 items-center gap-2 sm:gap-3 justify-end">
 
         <div class="flex items-center justify-end gap-2 shrink-0">
         {{-- Masaüstü butonlar --}}
@@ -132,87 +113,7 @@
 
     @php $cashTx = $payment->cashTransactions->first(); @endphp
 
-    <div class="rounded-2xl bg-white shadow-sm mb-6 overflow-hidden">
-
-        <div class="p-4 md:p-6 border-b border-slate-100">
-
-            <div class="mb-4">
-                <div class="text-xl font-bold text-slate-900">{{ $payment->description ?: '-' }}</div>
-            </div>
-
-            <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
-                <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Tutar</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-slate-900 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($payment->amount, 2, ',', '.') }} TL</div>
-                </div>
-                <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
-                    <div class="text-xs font-medium text-emerald-700 sm:text-sm">Bağlanan</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($payment->allocated_amount, 2, ',', '.') }} TL</div>
-                </div>
-                <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $payment->unallocated_amount > 0 ? 'bg-amber-50 sm:border-amber-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50' }}">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Kalan Bakiye</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight {{ $payment->unallocated_amount > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($payment->unallocated_amount, 2, ',', '.') }} TL</div>
-                </div>
-            </div>
-
-                <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 text-sm">
-
-                    @if ($payment->account)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500 shrink-0">Hesap</div>
-                            <div class="font-semibold text-slate-900 text-right">
-                                <a href="{{ route('accounts.show', $payment->account) }}" class="hover:text-emerald-600 hover:underline">{{ $payment->account->name }}</a>
-                                @if ($payment->account->unit)
-                                    - Daire {{ str_pad($payment->account->unit->unit_no, 2, '0', STR_PAD_LEFT) }}
-                                @endif
-                            </div>
-                        </div>
-                    @endif
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500 shrink-0">{{ $label }} Tarihi</div>
-                        <div class="font-semibold text-slate-900 text-right">{{ $payment->payment_date?->format('d.m.Y') ?? '-' }}</div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500 shrink-0">Durum</div>
-                        <div class="font-semibold text-slate-900 text-right">
-                            @if ($payment->unallocated_amount <= 0)
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200">Tam Tahsis</span>
-                            @elseif ($payment->allocated_amount > 0)
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-amber-50 text-amber-600 border border-amber-200">Kısmen Tahsis</span>
-                            @else
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">Tahsis Bekliyor</span>
-                            @endif
-                        </div>
-                    </div>
-
-                    @if ($payment->reference_number)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500 shrink-0">Referans</div>
-                            <div class="font-semibold text-slate-900 text-right">{{ $payment->reference_number }}</div>
-                        </div>
-                    @endif
-
-                    @if ($cashTx)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500 shrink-0">Kasa Hareketi</div>
-                            <div class="font-semibold text-slate-900 text-right">
-                                <a href="{{ route('cash.show', $cashTx) }}" class="text-blue-700 hover:text-blue-800 hover:underline">
-                                    {{ $cashTx->reference_number }} — {{ $cashTx->cashBox?->name }}
-                                </a>
-                            </div>
-                        </div>
-                    @endif
-
-                </div>
-
-        </div>
-
-
-    </div>
-
-
+    @include('payments._payment-summary')
 
     @if ($discountDecision = $settlementWaivers->first())
         <section class="mb-6 rounded-2xl bg-white p-4 shadow-sm md:p-6">
@@ -253,7 +154,14 @@
 
         @if ($payment->allocations->isEmpty())
 
-            <div class="py-6 text-sm text-slate-500">Bu {{ $labelLower }} henüz herhangi bir borca tahsis edilmedi.</div>
+            <div class="flex flex-col items-center gap-3 rounded-xl bg-slate-50 px-4 py-7 text-center sm:flex-row sm:gap-4 sm:px-5 sm:py-5 sm:text-left">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500">
+                    <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 4h12v16l-3-2-3 2-3-2-3 2V4ZM9 8h6m-6 4h6" />
+                    </svg>
+                </span>
+                <p class="text-sm font-medium text-slate-600">{{ $isTahsilat ? 'Bu tahsilat henüz herhangi bir borca tahsis edilmedi.' : 'Bu ödeme henüz herhangi bir gidere tahsis edilmedi.' }}</p>
+            </div>
 
         @else
 
