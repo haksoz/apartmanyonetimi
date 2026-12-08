@@ -82,11 +82,6 @@ class DuePlanController extends Controller
             $plan->is_active = true;
         }
 
-        $units = Unit::query()
-            ->where('apartment_id', $apartment->id)
-            ->orderBy('unit_no')
-            ->get(['id', 'unit_no', 'block', 'square_meters', 'share_coefficient']);
-
         $periods = $this->buildPeriodsList($plan);
         $currentPeriod = now()->format('Y-m');
         $planLocked = $plan->exists && ! $this->hasEditablePeriod($periods, $currentPeriod);
@@ -102,7 +97,6 @@ class DuePlanController extends Controller
             'plan',
             'plans',
             'apartment',
-            'units',
             'periods',
             'planComplete',
             'planLocked',
@@ -136,7 +130,9 @@ class DuePlanController extends Controller
             $period = $cursor->format('Y-m');
             $periodDate = $cursor->copy();
             $batch = $plan->batches->firstWhere('period', $period);
-            $reconciliation = $this->aidatReconciliation->reconcile($plan, $period);
+            $reconciliation = $plan->round_to_integer
+                ? app(AidatPlanSummary::class)->period($plan, $period)
+                : $this->aidatReconciliation->reconcile($plan, $period);
             $activeCount = count($reconciliation['completed_account_ids']);
             $expectedCount = $reconciliation['target_accounts']->count();
 
@@ -295,6 +291,37 @@ class DuePlanController extends Controller
             ->with('status', "{$period} dönemi için {$createdCount} eksik aidat oluşturuldu.");
     }
 
+    public function previewDistribution(Request $request, CurrentApartment $currentApartment)
+    {
+        $apartment = $this->resolveApartment($currentApartment);
+        abort_if($apartment instanceof \Illuminate\Http\RedirectResponse, 403);
+        $input = $request->validate([
+            'plan_year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'plan_id' => ['nullable', 'integer', 'min:1'],
+            'monthly_amount' => $this->monthlyAmountRules($request->boolean('round_to_integer')),
+            'distribution_type' => ['required', Rule::in(['equal', 'square_meters', 'share_coefficient'])],
+            'round_to_integer' => ['required', 'boolean'],
+        ], ['monthly_amount.multiple_of' => 'Tam TL dağıtımında aylık toplamı kuruşsuz girin.']);
+        $plan = $request->filled('plan_id')
+            ? DuePlan::where('apartment_id', $apartment->id)->where('plan_year', $input['plan_year'])->findOrFail($input['plan_id'])
+            : new DuePlan(['apartment_id' => $apartment->id, 'plan_year' => $input['plan_year']]);
+        $plan->fill([
+            'amount_type' => 'monthly',
+            'monthly_amount' => $input['monthly_amount'],
+            'distribution_type' => $input['distribution_type'],
+            'round_to_integer' => $input['round_to_integer'],
+        ])->setRelation('apartment', $apartment);
+
+        return response()->json(app(AidatPlanSummary::class)->distributionPreview($plan));
+    }
+
+    private function monthlyAmountRules(bool $wholeLira): array
+    {
+        return $wholeLira
+            ? ['required', 'numeric', 'min:1', 'max:99999999', 'multiple_of:1']
+            : ['required', 'numeric', 'min:0.01'];
+    }
+
     public function store(Request $request, CurrentApartment $currentApartment)
     {
         $apartment = $this->resolveApartment($currentApartment);
@@ -336,7 +363,7 @@ class DuePlanController extends Controller
             'plan_year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'plan_id' => ['nullable', 'integer', Rule::exists('due_plans', 'id')->where('apartment_id', $apartment->id)->where('plan_year', $request->input('plan_year'))],
             'creating_new' => ['sometimes', 'boolean'],
-            'monthly_amount' => ['required', 'numeric', 'min:0.01'],
+            'monthly_amount' => $this->monthlyAmountRules($request->boolean('round_to_integer')),
             'distribution_type' => ['required', Rule::in(['equal', 'square_meters', 'share_coefficient'])],
             'round_to_integer' => ['nullable', 'boolean'],
             'due_day' => ['required', 'integer', 'min:1', 'max:28'],
@@ -345,7 +372,7 @@ class DuePlanController extends Controller
             'current_month_action' => ['nullable', Rule::in(['create', 'skip'])],
             'description' => ['nullable', 'string', 'max:255'],
             'is_active' => ['boolean'],
-        ]);
+        ], ['monthly_amount.multiple_of' => 'Tam TL dağıtımında aylık toplamı kuruşsuz girin.']);
 
         $planYear = (int) $validated['plan_year'];
         $generationMode = DuePlan::GENERATION_ON_SCHEDULE;

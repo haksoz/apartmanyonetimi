@@ -13,6 +13,7 @@ use App\Models\DuePlan;
 use App\Models\Unit;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AssessmentPlanGenerator
 {
@@ -23,9 +24,15 @@ class AssessmentPlanGenerator
      */
     public function distributionShares(AssessmentPlan $plan): array
     {
+        $totalAmount = (int) $plan->total_amount;
+        if ($totalAmount < 1 || (float) $plan->total_amount !== (float) $totalAmount) {
+            throw ValidationException::withMessages(['total_amount' => 'Dağıtılacak toplam tutarı tam TL olarak girin.']);
+        }
+
         $units = Unit::query()
             ->where('apartment_id', $plan->apartment_id)
             ->orderBy('unit_no')
+            ->orderBy('id')
             ->get();
 
         $eligible = [];
@@ -50,26 +57,9 @@ class AssessmentPlanGenerator
             return [];
         }
 
-        $totalAmount = (float) $plan->total_amount;
-        $totalWeight = array_sum(array_column($eligible, 'weight'));
-        $count = count($eligible);
-        $allocated = 0.0;
-        $shares = [];
+        $shares = WholeLiraDistribution::split($totalAmount, array_column($eligible, 'weight'));
 
-        foreach ($eligible as $index => $item) {
-            $isLast = $index === $count - 1;
-            $share = $isLast
-                ? round($totalAmount - $allocated, 2)
-                : round($totalAmount * $item['weight'] / $totalWeight, 2);
-            $allocated += $share;
-            $shares[] = [
-                'unit' => $item['unit'],
-                'share_amount' => $share,
-                'weight' => $item['weight'],
-            ];
-        }
-
-        return $shares;
+        return array_map(fn ($item, $share) => [...$item, 'share_amount' => $share], $eligible, $shares);
     }
 
     public function groupedPreview(AssessmentPlan $plan): array
@@ -78,7 +68,7 @@ class AssessmentPlanGenerator
         $groups = [];
         foreach ($shares as $share) {
             $key = (string) $share['weight'];
-            $amounts = $this->installmentAmounts((float) $share['share_amount'], $plan->installment_count);
+            $amounts = $this->installmentAmounts($share['share_amount'], $plan->installment_count);
             $first = $amounts[0];
             $last = $amounts[count($amounts) - 1];
             if (! isset($groups[$key])) {
@@ -110,15 +100,21 @@ class AssessmentPlanGenerator
         ];
     }
 
-    public function installmentAmounts(float $total, int $count): array
+    public function installmentAmounts(int $total, int $count): array
     {
-        $allocated = 0.0;
-        $amounts = [];
-        for ($i = 0; $i < $count; $i++) {
-            $amount = $i === $count - 1 ? round($total - $allocated, 2) : round($total / $count, 2);
-            $allocated += $amount;
-            $amounts[] = $amount;
+        if ($total < $count) {
+            throw ValidationException::withMessages([
+                'total_amount' => 'Her dairenin her taksidi en az 1 TL olmalıdır. Toplam tutarı artırın veya taksit sayısını azaltın.',
+            ]);
         }
+
+        if ($count === 1) {
+            return [$total];
+        }
+
+        $regular = min((int) round($total / $count), intdiv($total - 1, $count - 1));
+        $amounts = array_fill(0, $count - 1, $regular);
+        $amounts[] = $total - $regular * ($count - 1);
 
         return $amounts;
     }
@@ -154,7 +150,7 @@ class AssessmentPlanGenerator
 
             $installments = $plan->installments()->orderBy('sequence')->get();
             foreach ($shares as $share) {
-                $amounts = $this->installmentAmounts((float) $share['share_amount'], $installmentCount);
+                $amounts = $this->installmentAmounts($share['share_amount'], $installmentCount);
                 foreach ($installments as $idx => $installment) {
                     $amount = $amounts[$idx];
                     AssessmentInstallmentLine::create([

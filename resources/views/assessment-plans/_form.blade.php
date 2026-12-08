@@ -45,7 +45,7 @@
                     <div>
                         <label for="total_amount" class="mb-2 block text-sm font-medium text-slate-600">Dağıtılacak Toplam Tutar</label>
                         <div class="relative">
-                            <input id="total_amount" type="number" name="total_amount" step="0.01" min="0.01" value="{{ old('total_amount', $plan->total_amount ?? '') }}" required placeholder="0,00" class="w-full rounded-xl border border-slate-300 py-2.5 pl-3 pr-10 text-sm font-semibold focus:border-emerald-500 focus:outline-none">
+                            <input id="total_amount" type="number" name="total_amount" step="{{ isset($plan) && fmod((float) $plan->total_amount, 1) !== 0.0 ? '0.01' : '1' }}" min="{{ isset($plan) && (float) $plan->total_amount < 1 ? '0.01' : '1' }}" value="{{ old('total_amount', $plan->total_amount ?? '') }}" required placeholder="0" class="w-full rounded-xl border border-slate-300 py-2.5 pl-3 pr-10 text-sm font-semibold focus:border-emerald-500 focus:outline-none">
                             <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500" aria-hidden="true">₺</span>
                         </div>
                         @error('total_amount')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror

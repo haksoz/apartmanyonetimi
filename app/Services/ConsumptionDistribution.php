@@ -6,6 +6,7 @@ use App\Enums\DueType;
 use App\Models\Apartment;
 use App\Models\ConsumptionPeriod;
 use App\Models\ConsumptionSetting;
+use App\Models\DueBatch;
 use App\Models\Unit;
 use App\Models\UnitConsumption;
 use App\Support\AidatPeriodReconciliation;
@@ -82,30 +83,33 @@ class ConsumptionDistribution
             $field = $isAmount ? 'consumption_period_id' : 'source_amount';
             throw ValidationException::withMessages([$field => 'Toplam tutar 0 ile 9.999.999.999,99 TL arasında olmalı.']);
         }
-        $roundUp = ! $isAmount && (bool) ($input['round_to_integer'] ?? false);
+        $wholeLira = ! $isAmount && (bool) ($input['round_to_integer'] ?? false);
+        $fromExpenses = ($input['source_type'] ?? null) === DueBatch::SOURCE_EXPENSES;
+        if ($wholeLira && ! $fromExpenses && $cents % 100 !== 0) {
+            throw ValidationException::withMessages(['source_amount' => 'Dağıtılacak toplam tutarı tam TL olarak girin.']);
+        }
+        $scale = $wholeLira ? 100 : 1;
+        $distributable = intdiv($cents + ($wholeLira && $fromExpenses ? 99 : 0), $scale);
+        if ($distributable * $scale > 999999999999) {
+            throw ValidationException::withMessages(['source_amount' => 'Tam TL dağıtım toplamı en fazla 9.999.999.999 TL olabilir.']);
+        }
         if ($isAmount) {
             $canConfirm = $canConfirm && $cents > 0;
-        } elseif ($total->isPositive() && $roundUp) {
-            foreach ($rows as &$row) {
-                [$whole, $fraction] = BigInteger::of($row['weight'])->multipliedBy($cents)->quotientAndRemainder($total->multipliedBy(100));
-                $row['amount_cents'] = ($whole->toInt() + ($fraction->isPositive() ? 1 : 0)) * 100;
-            }
-            unset($row);
         } elseif ($total->isPositive()) {
             $remainders = [];
             $allocated = 0;
             foreach ($rows as $index => &$row) {
-                [$part, $remainder] = BigInteger::of($row['weight'])->multipliedBy($cents)->quotientAndRemainder($total);
-                $row['amount_cents'] = $part->toInt();
-                $allocated += $row['amount_cents'];
+                [$part, $remainder] = BigInteger::of($row['weight'])->multipliedBy($distributable)->quotientAndRemainder($total);
+                $allocated += $part->toInt();
+                $row['amount_cents'] = $part->toInt() * $scale;
                 if ($row['weight'] !== '0') {
                     $remainders[] = ['index' => $index, 'remainder' => $remainder];
                 }
             }
             unset($row);
             usort($remainders, fn ($a, $b) => $b['remainder']->compareTo($a['remainder']) ?: $a['index'] <=> $b['index']);
-            for ($i = 0; $i < $cents - $allocated; $i++) {
-                $rows[$remainders[$i]['index']]['amount_cents']++;
+            for ($i = 0; $i < $distributable - $allocated; $i++) {
+                $rows[$remainders[$i]['index']]['amount_cents'] += $scale;
             }
         } else {
             $canConfirm = false;
@@ -116,6 +120,8 @@ class ConsumptionDistribution
             'start_date' => $period->start_date->format('d.m.Y'), 'end_date' => $period->end_date->format('d.m.Y'),
             'is_amount' => $isAmount, 'unit' => $period->measurement_unit, 'total_weight' => (string) $total,
             'total_consumption' => (string) $total->quotient(10000).'.'.str_pad((string) $total->remainder(10000), 4, '0', STR_PAD_LEFT),
-            'amount_cents' => $cents, 'billed_cents' => array_sum(array_column($rows, 'amount_cents')), 'round_up' => $roundUp, 'can_confirm' => $canConfirm && count($rows) > 0, 'rows' => $rows];
+            'amount_cents' => $cents, 'billed_cents' => array_sum(array_column($rows, 'amount_cents')),
+            'round_up' => false, ...($wholeLira ? ['whole_lira' => true] : []),
+            'can_confirm' => $canConfirm && count($rows) > 0, 'rows' => $rows];
     }
 }

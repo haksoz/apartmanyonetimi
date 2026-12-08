@@ -16,17 +16,33 @@ class AidatPlanSummary
         $count = $targets->count();
         $totalWeight = $targets->sum('weight');
         $totalCents = (int) round($plan->monthly_amount_resolved * 100);
-        if ($plan->round_to_integer) {
-            $totalCents = (int) ceil($totalCents / 100) * 100;
+        if ($plan->round_to_integer && $targets->isNotEmpty()) {
+            $unitIds = $targets->map(fn (array $item) => $item['unit']->id)->all();
+            $saved = $plan->exists && $reconciliation['completed_account_ids'] !== []
+                ? $plan->batches()->forMonth($period)->oldest('id')->value('distribution_snapshot')
+                : null;
+            $snapshot = is_array($saved) && array_diff($unitIds, array_keys($saved)) === []
+                ? array_intersect_key($saved, array_flip($unitIds))
+                : array_combine($unitIds, WholeLiraDistribution::split(
+                    intdiv($totalCents + 99, 100),
+                    $targets->pluck('weight')->all(),
+                ));
+            $hasCharge = fn (array $item) => $snapshot[$item['unit']->id] > 0;
+            $reconciliation['target_accounts'] = $targets->filter($hasCharge)->values();
+            $reconciliation['missing_accounts'] = $reconciliation['missing_accounts']->filter($hasCharge)->values();
+            $reconciliation['completed_account_ids'] = array_values(array_intersect(
+                $reconciliation['completed_account_ids'],
+                $reconciliation['target_accounts']->pluck('account.id')->all(),
+            ));
+
+            return [...$reconciliation, 'snapshot' => $snapshot, 'source_amount' => array_sum($snapshot)];
         }
         $allocated = 0;
         $snapshot = [];
         foreach ($targets as $index => $item) {
             $ratio = $plan->distribution_type === DuePlan::DISTRIBUTION_EQUAL || $totalWeight <= 0
                 ? 1 / $count : $item['weight'] / $totalWeight;
-            $cents = $plan->round_to_integer
-                ? (int) ceil($totalCents * $ratio / 100) * 100
-                : ($index === $count - 1 ? $totalCents - $allocated : (int) round($totalCents * $ratio));
+            $cents = $index === $count - 1 ? $totalCents - $allocated : (int) round($totalCents * $ratio);
             $allocated += $cents;
             $snapshot[$item['unit']->id] = $cents / 100;
         }

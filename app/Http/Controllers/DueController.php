@@ -23,6 +23,7 @@ use App\Support\CurrentApartment;
 use App\Support\DueProductionSource;
 use App\Support\DueTargeting;
 use App\Support\LateCompensationScope;
+use App\Support\WholeLiraDistribution;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -447,12 +448,27 @@ class DueController extends Controller
         $sourceAmount = $heating ? 0.0 : $this->sourceAmount($apartment->id, $validated, $selectedExpenseIds);
 
         $roundToInteger = filter_var($validated['round_to_integer'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        if ($roundToInteger && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION) {
+        $fromExpenses = $validated['source_type'] === DueBatch::SOURCE_EXPENSES;
+        $wholeLira = $roundToInteger && ! $heating
+            && ($validated['source_type'] === DueBatch::SOURCE_MANUAL || $fromExpenses);
+        $originalAmount = $sourceAmount;
+        if ($wholeLira && ! $fromExpenses) {
+            $request->validate(['source_amount' => 'required|numeric|min:1|multiple_of:1|max:9999999999'], [
+                'source_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.',
+            ]);
+        } elseif ($roundToInteger && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION) {
             $sourceAmount = ceil($sourceAmount);
         }
 
         if (! $heating && $sourceAmount <= 0) {
-            return back()->withErrors(['source_amount' => 'Borçlandırılacak toplam tutar sıfırdan büyük olmalıdır.'])->withInput();
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'source_amount' => 'Borçlandırılacak toplam tutar sıfırdan büyük olmalıdır.',
+            ]);
+        }
+        if ($wholeLira && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION && $sourceAmount > 9999999999) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'source_amount' => 'Tam TL dağıtım toplamı en fazla 9.999.999.999 TL olabilir.',
+            ]);
         }
 
         $validated['category_id'] = $this->resolveDueCategoryId(
@@ -462,11 +478,22 @@ class DueController extends Controller
         );
 
 
+        if ($request->routeIs('dues.batch.preview-whole-lira')) {
+            abort_unless($wholeLira && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION, 422);
+            $rows = $this->wholeLiraBatchShares($apartment, $validated, (int) $sourceAmount);
+
+            return response()->json([
+                'total' => (int) $sourceAmount,
+                'counts' => array_count_values(array_column($rows, 'amount')),
+                ...($fromExpenses ? ['source_total' => $originalAmount] : []),
+            ]);
+        }
+
         if ($validated['distribution_type'] === DueBatch::DISTRIBUTION_CONSUMPTION) {
             return $this->consumptionFlow($request, $apartment, $validated, $selectedExpenseIds, $sourceAmount);
         }
 
-        DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $roundToInteger) {
+        DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $roundToInteger, $wholeLira) {
             $apartment = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
             $batch = DueBatch::create([
                 'apartment_id' => $apartment->id,
@@ -481,6 +508,19 @@ class DueController extends Controller
                 'description' => $validated['description'] ?? null,
                 'created_by' => auth()->id(),
             ]);
+
+            if ($wholeLira) {
+                foreach ($this->wholeLiraBatchShares($apartment, $validated, (int) $sourceAmount) as $row) {
+                    $this->createDue($batch, $row['unit'], $row['account'], $row['amount'], $validated);
+                }
+                if ((float) $batch->dues()->sum('amount') !== $sourceAmount) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'source_amount' => 'Oluşturulan borçların toplamı dağıtılacak tutarla eşleşmedi. Bilgileri kontrol edip yeniden deneyin.',
+                    ]);
+                }
+
+                return;
+            }
 
             if ($validated['source_type'] === DueBatch::SOURCE_INDIVIDUAL) {
                 $account = Account::query()->where('apartment_id', $apartment->id)->findOrFail($validated['account_id']);
@@ -598,6 +638,49 @@ class DueController extends Controller
         });
 
         return redirect()->route('dues.index')->with('status', 'Borçlandırma oluşturuldu.');
+    }
+
+    private function wholeLiraBatchShares(Apartment $apartment, array $input, int $total): array
+    {
+        $date = \Carbon\Carbon::parse($input['period'].'-01');
+        $type = DueType::from($input['due_type']);
+        $targeting = app(DueTargeting::class);
+        $units = Unit::where('apartment_id', $apartment->id)->with(['ownerAccount', 'accounts'])
+            ->orderBy('unit_no')->orderBy('id')->get();
+        $rows = [];
+        foreach ($units as $unit) {
+            $account = $targeting->accountFor($unit, $date, $type);
+            if ($account) {
+                $rows[] = ['unit' => $unit, 'account' => $account, 'weight' => match ($input['distribution_type']) {
+                    DueBatch::DISTRIBUTION_SQUARE_METERS => max(0, (float) $unit->square_meters),
+                    DueBatch::DISTRIBUTION_SHARE_COEFFICIENT => max(0, (float) $unit->share_coefficient),
+                    default => 1,
+                }];
+            }
+        }
+
+        if ($rows === []) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['source_amount' => 'Borçlandırılacak uygun hesap bulunamadı.']);
+        }
+
+        $weights = array_column($rows, 'weight');
+        $shares = WholeLiraDistribution::split($total, array_sum($weights) > 0 ? $weights : array_fill(0, count($rows), 1));
+        $aidatCategory = $type === DueType::Aidat ? $this->aidatReconciliation->categoryFor($apartment) : null;
+        $result = [];
+        foreach ($rows as $index => $row) {
+            if ($shares[$index] === 0) {
+                continue;
+            }
+            if ($aidatCategory && (int) $input['category_id'] === $aidatCategory->id
+                && $this->aidatReconciliation->hasExistingAidatDue($apartment, $row['account']->id, $input['period'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'category_id' => 'Dağıtıma dahil bir hesapta bu ay için Genel Aidat zaten var.',
+                ]);
+            }
+            $result[] = [...$row, 'amount' => $shares[$index]];
+        }
+
+        return $result;
     }
 
     private function consumptionPreview(Request $request, Apartment $apartment, array $input, array $summary, bool $changed = false)

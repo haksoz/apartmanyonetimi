@@ -49,7 +49,7 @@
                         <dt class="text-xs text-slate-600">Dağıtım Yöntemi</dt>
                         <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $proposed->distribution_label }}</dd>
                         @if ($proposed->round_to_integer)
-                            <dd class="mt-1 text-xs text-slate-600">Daire payları tam TL’ye yuvarlanır.</dd>
+                            <dd class="mt-1 text-xs text-slate-600">Daire payları, aylık toplam korunarak tam TL dağıtılır.</dd>
                         @endif
                     </div>
                     <div>

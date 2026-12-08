@@ -1679,6 +1679,60 @@ class DuePageTest extends TestCase
         $this->assertDatabaseHas('dues', ['account_id' => $tenant->id, 'due_type' => 'aidat']);
     }
 
+    public function test_batch_whole_lira_preview_and_saved_dues_preserve_the_distributed_total(): void
+    {
+        $user = User::factory()->create();
+        $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Tam TL', 'unit_count' => 4]);
+        $apartment->members()->attach($user->id, ['role' => 'owner']);
+        Category::createDefaultsFor($apartment->id);
+        $apartment->refresh();
+        $this->grantPaidFeatures($apartment);
+        foreach ([1, 2, 3, 4] as $number) {
+            $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => (string) $number, 'square_meters' => 50 * $number]);
+            if ($number === 4) {
+                continue;
+            }
+            $owner = Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
+                'type' => Account::TYPE_OWNER, 'name' => 'Malik '.$number, 'is_active' => true]);
+            $unit->update(['owner_account_id' => $owner->id]);
+        }
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+
+        $payload = [
+            'source_type' => 'manual', 'distribution_type' => 'equal', 'due_type' => 'aidat',
+            'source_amount' => '1000', 'round_to_integer' => 1, 'category_id' => $apartment->default_aidat_category_id,
+            'created_at_manual' => '2026-07-01', 'due_date' => '2026-07-31',
+        ];
+        $this->postJson(route('dues.batch.preview-whole-lira'), [...$payload, 'source_amount' => '1000.01'])
+            ->assertUnprocessable()->assertJsonValidationErrors('source_amount');
+        $this->postJson(route('dues.batch.preview-whole-lira'), $payload)->assertOk()
+            ->assertExactJson(['total' => 1000, 'counts' => [333 => 2, 334 => 1]]);
+        $this->assertDatabaseCount('due_batches', 0);
+        $this->post(route('dues.store'), $payload)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $this->assertSame(['334.00', '333.00', '333.00'], Due::orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1000, DueBatch::sole()->source_amount);
+
+        $weighted = [...$payload, 'distribution_type' => 'square_meters', 'created_at_manual' => '2026-08-01', 'due_date' => '2026-08-31'];
+        $this->postJson(route('dues.batch.preview-whole-lira'), $weighted)->assertOk()
+            ->assertExactJson(['total' => 1000, 'counts' => [167 => 1, 333 => 1, 500 => 1]]);
+        $this->post(route('dues.store'), $weighted)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $batch = DueBatch::latest('id')->firstOrFail();
+        $this->assertSame(['167.00', '333.00', '500.00'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1000, $batch->source_amount);
+
+        $expense = Expense::create(['apartment_id' => $apartment->id, 'description' => 'Bakım', 'amount' => '1000.25', 'expense_date' => '2026-09-02']);
+        $fromExpenses = [...$payload, 'source_type' => 'expenses', 'source_amount' => null, 'source_period' => '2026-09',
+            'created_at_manual' => '2026-09-01', 'due_date' => '2026-09-30', 'selected_expense_ids' => (string) $expense->id];
+        $this->postJson(route('dues.batch.preview-whole-lira'), $fromExpenses)->assertOk()
+            ->assertExactJson(['total' => 1001, 'source_total' => 1000.25, 'counts' => [333 => 1, 334 => 2]]);
+        $this->assertDatabaseCount('due_batches', 2);
+        $this->post(route('dues.store'), $fromExpenses)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $batch = DueBatch::latest('id')->firstOrFail();
+        $this->assertSame(['334.00', '334.00', '333.00'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1001, $batch->source_amount);
+        $this->assertEquals(1000.25, $expense->fresh()->amount);
+    }
+
     public function test_batch_malik_payi_always_targets_owners_and_aidat_uses_tenant_priority(): void
     {
         // The batch form uses MySQL DATE_FORMAT for its expense preview.

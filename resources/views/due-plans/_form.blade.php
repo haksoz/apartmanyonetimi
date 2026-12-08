@@ -50,9 +50,10 @@
                 @error('distribution_type')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
         </div>
+        <input type="hidden" name="round_to_integer" value="0">
         <label class="mt-3 inline-flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-700">
             <input id="round_to_integer" name="round_to_integer" type="checkbox" value="1" @checked(old('round_to_integer', $plan->round_to_integer)) class="h-4 w-4 rounded border-slate-300 accent-emerald-600">
-            Daire paylarını tam TL’ye yuvarla
+            Toplamı koruyarak tam TL dağıt
         </label>
         @error('round_to_integer')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
 
@@ -120,147 +121,94 @@
         planYearInput.addEventListener('input', updateDescriptionExample);
         updateDescriptionExample();
 
-        const unitsData = [
-            @foreach ($units as $u)
-            {
-                label: {!! json_encode(($u->block ? $u->block . '/' : '') . $u->unit_no) !!},
-                sqm: {{ (float) ($u->square_meters ?? 0) }},
-                coef: {{ (float) ($u->share_coefficient ?? 0) }}
-            }@if (!$loop->last),@endif
-            @endforeach
-        ];
-
         const monthlyAmount = document.getElementById('monthly_amount');
         const distributionType = document.getElementById('distribution_type');
         const roundToInteger = document.getElementById('round_to_integer');
-
-        const formatMoney = (amount, fractionDigits = 2) => {
-            const n = Number(amount);
-            if (! Number.isFinite(n)) {
-                return '—';
-            }
-            return new Intl.NumberFormat('tr-TR', {
-                minimumFractionDigits: fractionDigits,
-                maximumFractionDigits: fractionDigits
-            }).format(n) + ' TL';
-        };
-
-        const getActiveUnits = (distType) => {
-            return unitsData.filter(u => {
-                if (distType === 'square_meters') return Number(u.sqm) > 0;
-                if (distType === 'share_coefficient') return Number(u.coef) > 0;
-                return true;
-            });
-        };
-
-        const getTotalWeight = (activeUnits, distType) => {
-            return activeUnits.reduce((s, u) => {
-                if (distType === 'square_meters') return s + Number(u.sqm);
-                if (distType === 'share_coefficient') return s + Number(u.coef);
-                return s + 1;
-            }, 0);
-        };
-
-        const getRoundedTotal = (total) => {
-            const distType = distributionType.value;
-            const activeUnits = getActiveUnits(distType);
-            if (! total || total <= 0 || activeUnits.length === 0) return 0;
-
-            const totalWeight = getTotalWeight(activeUnits, distType);
-            if (! totalWeight || ! Number.isFinite(totalWeight)) return 0;
-
-            const baseTotal = Math.ceil(total);
-            let sum = 0;
-            activeUnits.forEach(u => {
-                const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? Number(u.sqm) : Number(u.coef));
-                sum += Math.ceil(baseTotal * w / totalWeight);
-            });
-            return sum;
-        };
-
-        const updateDistributionPreview = (total) => {
-            const distType = distributionType.value;
-            const previewEl = document.getElementById('distribution-preview');
-            const groupsEl = document.getElementById('preview-groups');
-            const warningEl = document.getElementById('preview-warning');
-            const totalLbl = document.getElementById('preview-total-label');
-            const round = roundToInteger?.checked;
-            const baseTotal = round ? Math.ceil(total) : total;
-
-            if (! baseTotal || baseTotal <= 0 || ! unitsData.length) {
-                previewEl.classList.add('hidden');
-                return;
-            }
-
-            const activeUnits = getActiveUnits(distType);
-            const zeroCount = unitsData.length - activeUnits.length;
-            if (distType !== 'equal' && zeroCount > 0) {
-                warningEl.textContent = zeroCount + ' dairenin ' + (distType === 'square_meters' ? 'metrekare' : 'gider dağıtım katsayısı') + ' bilgisi 0 veya boş — bu daireler dağıtımdan hariç tutulur.';
-                warningEl.classList.remove('hidden');
-            } else {
-                warningEl.classList.add('hidden');
-            }
-
-            if (activeUnits.length === 0) {
-                previewEl.classList.add('hidden');
-                return;
-            }
-
-            const totalWeight = getTotalWeight(activeUnits, distType);
-            if (! totalWeight || ! Number.isFinite(totalWeight)) {
-                previewEl.classList.add('hidden');
-                return;
-            }
-
-            let shares = [];
-            let allocated = 0;
-            activeUnits.forEach((u, idx) => {
-                const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? Number(u.sqm) : Number(u.coef));
-                const share = round
-                    ? Math.ceil(baseTotal * w / totalWeight)
-                    : (idx === activeUnits.length - 1
-                        ? Math.round((baseTotal - allocated) * 100) / 100
-                        : Math.round(baseTotal * w / totalWeight * 100) / 100);
-                allocated += share;
-                shares.push({ unit: u, w, share });
-            });
-
-            const totalToUse = round ? allocated : baseTotal;
-
-            const groups = {};
-            shares.forEach(s => {
-                const key = s.w + ':' + Math.round(s.share * 100);
-                if (! groups[key]) groups[key] = { w: s.w, share: s.share, count: 0 };
-                groups[key].count++;
-            });
-
-            const sortedGroups = Object.values(groups).sort((a, b) => a.w - b.w || a.share - b.share);
-
-            let html = '';
-            sortedGroups.forEach(g => {
-                let weightLabel = distType === 'equal' ? 'Eşit dağıtım'
-                    : distType === 'square_meters' ? Number(g.w).toLocaleString('tr-TR') + ' m²'
-                    : Number(g.w).toLocaleString('tr-TR') + ' çarpan';
-                html += `<div class="flex items-center justify-between px-4 py-3 text-sm">
-                    <div class="text-slate-700"><span class="font-medium">${weightLabel}</span> — <span class="text-slate-500">${g.count} daire</span></div>
-                    <div class="font-bold text-slate-900 tabular-nums">${formatMoney(g.share, round ? 0 : 2)} / daire</div>
-                </div>`;
-            });
-
-            groupsEl.innerHTML = html;
-            totalLbl.textContent = formatMoney(totalToUse, round ? 0 : 2) + ' · ' + activeUnits.length + ' daire';
-            previewEl.classList.remove('hidden');
-        };
+        const planId = monthlyAmount.form.elements.plan_id?.value;
+        const preview = document.getElementById('distribution-preview');
+        const groups = document.getElementById('preview-groups');
+        const warning = document.getElementById('preview-warning');
+        const total = document.getElementById('preview-total-label');
+        let timer;
+        let pending;
 
         const updateCalculation = () => {
-            const total = parseFloat(String(monthlyAmount?.value ?? '').replace(',', '.')) || 0;
-            updateDistributionPreview(total);
+            clearTimeout(timer);
+            pending?.abort();
+            warning.classList.add('hidden');
+            groups.replaceChildren();
+            total.textContent = '';
+            const wholeLira = roundToInteger.checked;
+            monthlyAmount.min = monthlyAmount.step = wholeLira ? '1' : '0.01';
+            const showWarning = message => {
+                warning.textContent = message;
+                warning.classList.remove('hidden');
+            };
+
+            preview.classList.toggle('hidden', !monthlyAmount.value);
+            if (!monthlyAmount.value) return;
+            if (!monthlyAmount.validity.valid) {
+                showWarning(wholeLira ? 'Tam TL dağıtımında aylık toplamı kuruşsuz girin.' : 'Geçerli bir aylık tutar girin.');
+                return;
+            }
+
+            const request = new AbortController();
+            pending = request;
+            const url = new URL(@json(route('due-plans.distribution-preview')), window.location.origin);
+            url.search = new URLSearchParams({
+                plan_year: planYearInput.value,
+                monthly_amount: monthlyAmount.value,
+                distribution_type: distributionType.value,
+                round_to_integer: wholeLira ? '1' : '0',
+                ...(planId ? {plan_id: planId} : {}),
+            });
+            showWarning('Dağılım hesaplanıyor…');
+
+            timer = setTimeout(async () => {
+                try {
+                    const response = await fetch(url, {headers: {'Accept': 'application/json'}, signal: request.signal});
+                    const data = await response.json();
+                    if (request.signal.aborted) return;
+                    if (!response.ok) {
+                        showWarning(Object.values(data.errors || {}).flat()[0] || 'Dağılım hesaplanamadı.');
+                        return;
+                    }
+                    const money = new Intl.NumberFormat('tr-TR', {
+                        minimumFractionDigits: wholeLira ? 0 : 2,
+                        maximumFractionDigits: 2,
+                    });
+                    warning.classList.add('hidden');
+                    total.textContent = money.format(data.total) + ' TL · ' + data.label;
+                    if (!data.groups.length) {
+                        showWarning('Bu dönem için borçlandırılacak uygun daire bulunamadı.');
+                        return;
+                    }
+
+                    for (const group of data.groups) {
+                        const row = document.createElement('div');
+                        row.className = 'flex items-center justify-between gap-3 px-4 py-3 text-sm';
+                        const label = document.createElement('span');
+                        const weight = Number(group.weight).toLocaleString('tr-TR');
+                        const type = url.searchParams.get('distribution_type');
+                        label.className = 'text-slate-700';
+                        label.textContent = (type === 'equal' ? 'Eşit dağıtım' : type === 'square_meters' ? weight + ' m²' : weight + ' çarpan')
+                            + ' · ' + group.count + ' daire';
+                        const amount = document.createElement('strong');
+                        amount.className = 'text-slate-900 tabular-nums';
+                        amount.textContent = money.format(group.amount) + ' TL / daire';
+                        row.append(label, amount);
+                        groups.append(row);
+                    }
+                } catch {
+                    if (!request.signal.aborted) showWarning('Dağılım hesaplanamadı.');
+                }
+            }, 250);
         };
 
-        monthlyAmount?.addEventListener('input', updateCalculation);
-        distributionType?.addEventListener('change', updateCalculation);
-        roundToInteger?.addEventListener('change', updateCalculation);
-
+        monthlyAmount.addEventListener('input', updateCalculation);
+        distributionType.addEventListener('change', updateCalculation);
+        roundToInteger.addEventListener('change', updateCalculation);
+        planYearInput.addEventListener('change', updateCalculation);
         updateCalculation();
     })();
 </script>

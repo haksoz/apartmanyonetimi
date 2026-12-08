@@ -24,7 +24,7 @@
                 </div>
                 <div class="mt-2">
                     <dt class="sr-only">Dağıtım Yöntemi</dt>
-                    <dd class="text-sm text-slate-700">{{ $plan->distribution_label }}@if ($plan->round_to_integer) · Tam TL’ye yuvarlanır @endif</dd>
+                    <dd class="text-sm text-slate-700">{{ $plan->distribution_label }}@if ($plan->round_to_integer) · Tam TL dağıtım @endif</dd>
                 </div>
             </dl>
             <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-200 pt-3">

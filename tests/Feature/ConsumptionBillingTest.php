@@ -331,33 +331,36 @@ class ConsumptionBillingTest extends TestCase
         $this->assertEquals(100, Due::sum('amount'));
     }
 
-    public function test_expense_consumption_shares_round_up_and_preserve_original_source_in_snapshot(): void
+    public function test_expense_consumption_rounds_only_the_total_and_preserves_original_source_in_snapshot(): void
     {
         [$apartment, $period, $input] = $this->setupCase(['1', '2', '0']);
         $this->grantPaidFeatures($apartment);
-        $expense = Expense::create(['apartment_id' => $apartment->id, 'description' => 'Su', 'amount' => '100.01', 'expense_date' => '2026-11-10']);
+        $expense = Expense::create(['apartment_id' => $apartment->id, 'description' => 'Su', 'amount' => '100.99', 'expense_date' => '2026-11-10']);
         $preview = $this->post(route('dues.store'), [...$input, 'source_type' => 'expenses', 'source_period' => '2026-11', 'selected_expense_ids' => (string) $expense->id, 'round_to_integer' => 1])->assertOk();
+        $preview->assertSeeText('Fark 0,01 TL.');
         $summary = $preview->viewData('summary');
         $this->assertSame([3400, 6700, 0], array_column($summary['rows'], 'amount_cents'));
-        $this->assertSame(10001, $summary['amount_cents']);
+        $this->assertSame(10099, $summary['amount_cents']);
         $this->assertSame(10100, $summary['billed_cents']);
         $this->confirm($preview->viewData('token'))->assertRedirect();
         $this->assertEquals(101, Due::sum('amount'));
         $this->assertEquals(101, AccountTransaction::sum('amount'));
         $this->assertEquals(101, DueBatch::first()->source_amount);
-        $this->assertEquals(100.01, $expense->fresh()->amount);
-        $this->assertSame(10001, DueBatch::first()->distribution_snapshot['amount_cents']);
+        $this->assertEquals(100.99, $expense->fresh()->amount);
+        $this->assertSame(10099, DueBatch::first()->distribution_snapshot['amount_cents']);
     }
 
-    public function test_upward_rounding_keeps_exact_integers_and_rounds_tiny_positive_shares(): void
+    public function test_manual_consumption_whole_lira_distribution_preserves_the_source_total(): void
     {
         [$apartment, $period, $input] = $this->setupCase(['1', '1', '0']);
         $preview = $this->post(route('dues.store'), [...$input, 'source_amount' => '2.00', 'round_to_integer' => 1])->assertOk();
         $this->assertSame([100, 100, 0], array_column($preview->viewData('summary')['rows'], 'amount_cents'));
-        $tiny = $this->post(route('dues.store'), [...$input, 'source_amount' => '0.01', 'round_to_integer' => 1])->assertOk();
-        $this->assertSame([100, 100, 0], array_column($tiny->viewData('summary')['rows'], 'amount_cents'));
-        $this->confirm($tiny->viewData('token'))->assertRedirect();
-        $this->assertEquals(2, Due::sum('amount'));
+        $this->post(route('dues.store'), [...$input, 'source_amount' => '2.01', 'round_to_integer' => 1])
+            ->assertSessionHasErrors('source_amount');
+        $preview = $this->post(route('dues.store'), [...$input, 'source_amount' => '3', 'round_to_integer' => 1])->assertOk();
+        $this->assertSame([200, 100, 0], array_column($preview->viewData('summary')['rows'], 'amount_cents'));
+        $this->confirm($preview->viewData('token'))->assertRedirect();
+        $this->assertEquals(3, Due::sum('amount'));
     }
 
     private function billedCase(): array

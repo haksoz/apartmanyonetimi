@@ -51,12 +51,12 @@ class AssessmentPlanController extends Controller
         }
         $this->authorizeFeature($apartment);
         $input = $request->validate([
-            'total_amount' => ['required', 'numeric', 'min:0.01'],
+            'total_amount' => ['required', 'numeric', 'min:1', 'multiple_of:1'],
             'installment_count' => ['required', 'integer', 'min:1', 'max:60'],
             'distribution_type' => ['required', Rule::in([
                 DuePlan::DISTRIBUTION_EQUAL, DuePlan::DISTRIBUTION_SQUARE_METERS, DuePlan::DISTRIBUTION_SHARE_COEFFICIENT,
             ])],
-        ]);
+        ], ['total_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.']);
 
         return response()->json($this->generator->groupedPreview(new AssessmentPlan([
             ...$input, 'apartment_id' => $apartment->id,
@@ -79,6 +79,7 @@ class AssessmentPlanController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'due_type' => ['required', Rule::in(array_column(AssessmentPlan::debtTypes(), 'value'))],
             ...$this->scheduleRules($apartment),
+            'total_amount' => ['required', 'numeric', 'min:1', 'multiple_of:1'],
             'category_mode' => ['required', Rule::in(['new', 'existing'])],
             'category_name' => ['exclude_unless:category_mode,new', 'required', 'string', 'max:255'],
             'category_id' => ['exclude_unless:category_mode,existing', 'required', 'integer',
@@ -89,6 +90,7 @@ class AssessmentPlanController extends Controller
             'is_active' => ['boolean'],
         ], [
             'start_period.after_or_equal' => 'Başlangıç ayı, apartmanın açılış ayından önce olamaz.',
+            'total_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.',
         ]);
 
 
@@ -204,10 +206,14 @@ class AssessmentPlanController extends Controller
 
         $rebuildDistribution = false;
         if ($editingSchedule) {
-            $validated['total_amount'] = round((float) $validated['total_amount'], 2);
+            $validated['total_amount'] = (float) $validated['total_amount'];
             $schedule = array_intersect_key($validated, $scheduleRules);
             $rebuildDistribution = array_diff_assoc($schedule, $assessmentPlan->scheduleSettings()) !== [];
-            if (! $rebuildDistribution) {
+            if ($rebuildDistribution) {
+                $request->validate(['total_amount' => 'required|numeric|min:1|multiple_of:1'], [
+                    'total_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.',
+                ]);
+            } else {
                 $validated = array_diff_key($validated, $scheduleRules);
             }
         }

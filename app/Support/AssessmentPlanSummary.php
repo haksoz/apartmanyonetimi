@@ -43,7 +43,7 @@ class AssessmentPlanSummary
             }
             $amounts = [];
             foreach ($shares as $share) {
-                $amounts[$share['unit']->id] = $this->generator->installmentAmounts((float) $share['share_amount'], (int) $plan->installment_count);
+                $amounts[$share['unit']->id] = $this->generator->installmentAmounts($share['share_amount'], (int) $plan->installment_count);
             }
             $first = Carbon::createFromFormat('!Y-m', $input['start_period'])->day((int) $input['due_day']);
             for ($i = 0; $i < $plan->installment_count; $i++) {

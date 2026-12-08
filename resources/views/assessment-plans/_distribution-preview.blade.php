@@ -6,7 +6,7 @@
     <p id="assessment-preview-status" role="status" class="px-4 py-3 text-sm text-slate-500">Tutar ve taksit sayısını girin.</p>
     <p id="assessment-preview-warning" class="hidden border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800"></p>
     <div id="assessment-preview-groups" class="max-h-72 divide-y divide-slate-100 overflow-auto"></div>
-    <p id="assessment-preview-rounding" class="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Yuvarlama farkları toplam tutar korunarak dağıtılır. Aynı tipteki dairelerin payları veya son taksitleri farklı olabilir.</p>
+    <p id="assessment-preview-rounding" class="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Daire payları tam TL olarak dağıtılır ve plan toplamı korunur. Taksit yuvarlama farkı son takside yansır.</p>
     <p class="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">Tutarlar daire başınadır. Daire bazındaki dökümü kayıt öncesi özette inceleyebilirsiniz.</p>
 </div>
 <script>
@@ -48,12 +48,10 @@
             warning.textContent = data.excluded_count
                 ? data.excluded_count + ' dairenin ' + (method === 'square_meters' ? 'metrekare' : 'gider dağıtım katsayısı') + ' bilgisi boş veya sıfır olduğu için dağıtıma dahil edilmedi.'
                 : '';
-            let hasRounding = false;
             data.groups.forEach(group => {
                 const lastDiffers = data.installment_count > 1 && (
                     cents(group.installment_min) !== cents(group.last_min) || cents(group.installment_max) !== cents(group.last_max)
                 );
-                hasRounding ||= lastDiffers || cents(group.share_min) !== cents(group.share_max);
                 const article = document.createElement('div');
                 article.className = 'min-w-0 px-4 py-3';
                 const title = document.createElement('p');
@@ -68,7 +66,7 @@
                 article.append(title, list);
                 groups.append(article);
             });
-            rounding.classList.toggle('hidden', !hasRounding);
+            rounding.classList.toggle('hidden', data.groups.length === 0);
         };
         const update = () => {
             clearTimeout(timer);
@@ -78,6 +76,10 @@
             total.textContent = '';
             warning.classList.add('hidden');
             rounding.classList.add('hidden');
+            if (amount.value && !Number.isInteger(Number(amount.value))) {
+                showStatus('Dağıtılacak toplam tutarı tam TL olarak girin.');
+                return;
+            }
             if (!amount.value || !amount.validity.valid || !installments.value || !installments.validity.valid) {
                 showStatus('Geçerli bir tutar ve 1–60 arasında taksit sayısı girin.');
                 return;
@@ -94,8 +96,11 @@
                         body: JSON.stringify({total_amount: amount.value, installment_count: installments.value, distribution_type: method}),
                         signal: controller.signal,
                     });
-                    if (!response.ok) throw new Error('preview');
                     const data = await response.json();
+                    if (!response.ok) {
+                        if (requestVersion === version) showStatus(data.errors?.total_amount?.[0] || 'Önizleme hesaplanamadı. Alanları kontrol edip tekrar deneyin.');
+                        return;
+                    }
                     if (requestVersion === version) render(data, method);
                 } catch (error) {
                     if (error.name !== 'AbortError' && requestVersion === version) showStatus('Önizleme hesaplanamadı. Alanları kontrol edip tekrar deneyin.');

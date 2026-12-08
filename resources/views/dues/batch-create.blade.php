@@ -228,7 +228,7 @@
                     </select>
                     <div class="shrink-0 flex items-center gap-2">
                         <input type="checkbox" id="round_to_integer" name="round_to_integer" value="1" @checked(old('round_to_integer')) class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                        <label for="round_to_integer" class="text-sm text-slate-600 whitespace-nowrap">Tamsayıya yukarı yuvarla</label>
+                        <label for="round_to_integer" class="text-sm text-slate-600">Toplamı koruyarak tam TL dağıt</label>
                     </div>
                 </div>
                 @error('distribution_type')<div class="mt-1 text-sm text-red-600">{{ $message }}</div>@enderror
@@ -350,33 +350,62 @@
                 return total;
             };
 
-            const getRoundedTotal = (total) => {
-                const distType = document.getElementById('distribution_type')?.value;
-                if (!total || total <= 0 || !unitsData.length) return 0;
+            let wholeLiraTimer;
+            let wholeLiraRequest;
+            const previewWholeLira = () => {
+                calcSummary.classList.remove('hidden');
+                const form = sourceAmount.form;
+                const fromExpenses = form.elements.source_type.value === 'expenses';
+                calcSummary.textContent = fromExpenses
+                    ? 'Dönem, kategori ve tarih bilgileriyle tam TL dağılımı gösterilir.'
+                    : 'Tutarı, kategoriyi ve tarihleri girince tam TL dağılımı gösterilir.';
+                if ((!fromExpenses && (!sourceAmount.value || !sourceAmount.validity.valid)) || !form.elements.category_id.value
+                    || !form.elements.created_at_manual.value || !dueDateInput.value) return;
 
-                const activeUnits = unitsData.filter(u => {
-                    if (distType === 'square_meters') return u.sqm > 0;
-                    if (distType === 'share_coefficient') return u.coef > 0;
-                    return true;
-                });
-                if (activeUnits.length === 0) return 0;
-
-                const totalWeight = activeUnits.reduce((s, u) => {
-                    if (distType === 'square_meters') return s + u.sqm;
-                    if (distType === 'share_coefficient') return s + u.coef;
-                    return s + 1;
-                }, 0);
-
-                const baseTotal = Math.ceil(total);
-                let sum = 0;
-                activeUnits.forEach(u => {
-                    const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? u.sqm : u.coef);
-                    sum += Math.ceil(baseTotal * w / totalWeight);
-                });
-                return sum;
+                calcSummary.textContent = 'Tam TL dağılımı hesaplanıyor…';
+                const request = new AbortController();
+                wholeLiraRequest = request;
+                wholeLiraTimer = setTimeout(async () => {
+                    try {
+                        const response = await fetch(@json(route('dues.batch.preview-whole-lira')), {
+                            method: 'POST',
+                            headers: {'Accept': 'application/json'},
+                            body: new FormData(form),
+                            signal: request.signal,
+                        });
+                        const data = await response.json();
+                        if (request.signal.aborted) return;
+                        if (!response.ok) {
+                            calcSummary.textContent = Object.values(data.errors || {}).flat()[0] || 'Dağılım hesaplanamadı.';
+                            return;
+                        }
+                        const groups = Object.entries(data.counts);
+                        const count = groups.reduce((sum, [, units]) => sum + Number(units), 0);
+                        calcSummary.textContent = `Toplam ${formatMoney(data.total, 0)} · ${count} daire`;
+                        document.getElementById('preview-total-label').textContent = formatMoney(data.total, 0);
+                        const warning = document.getElementById('preview-warning');
+                        if (fromExpenses) expenseTotalAmount.textContent = formatMoney(data.source_total);
+                        const difference = fromExpenses ? Math.round((data.total - data.source_total) * 100) / 100 : 0;
+                        warning.textContent = difference > 0
+                            ? `Gider toplamı bir üst tam TL’ye yuvarlandı. Fark ${formatMoney(difference)}.`
+                            : '';
+                        warning.classList.toggle('hidden', difference <= 0);
+                        document.getElementById('preview-groups').innerHTML = groups.map(([amount, units]) =>
+                            `<div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                                <span class="text-slate-600">${Number(units)} daire</span>
+                                <strong class="tabular-nums text-slate-900">${formatMoney(Number(amount), 0)} / daire</strong>
+                            </div>`
+                        ).join('');
+                        document.getElementById('distribution-preview').classList.remove('hidden');
+                    } catch {
+                        if (!request.signal.aborted) calcSummary.textContent = 'Dağılım hesaplanamadı.';
+                    }
+                }, 250);
             };
 
             const updateCalculation = () => {
+                clearTimeout(wholeLiraTimer);
+                wholeLiraRequest?.abort();
                 const selectedSource = document.querySelector('input[name="source_type"]:checked').value;
                 const consumptionMode = document.getElementById('distribution_type').value === 'consumption' && ['manual', 'expenses'].includes(selectedSource);
                 const heatingOption = consumptionType.querySelector('option[value="heating"]');
@@ -390,6 +419,8 @@
                 sourceAmount.disabled = usesSavedAmounts;
                 roundToInteger.disabled = usesSavedAmounts;
                 roundToInteger.parentElement.classList.toggle('hidden', usesSavedAmounts);
+                const wholeLira = ['manual', 'expenses'].includes(selectedSource) && roundToInteger.checked && !usesSavedAmounts;
+                sourceAmount.step = sourceAmount.min = wholeLira && selectedSource === 'manual' ? '1' : '0.01';
                 document.getElementById('consumption-fields').classList.toggle('hidden', !consumptionMode);
                 for (const id of ['consumption-type', 'consumption-period']) {
                     document.getElementById(id).disabled = !consumptionMode;
@@ -399,6 +430,12 @@
                 if (consumptionMode) {
                     calcSummary.classList.add('hidden');
                     document.getElementById('distribution-preview').classList.add('hidden');
+                    return;
+                }
+                if (wholeLira) {
+                    expenseTotalDisplay.classList.toggle('hidden', selectedSource !== 'expenses');
+                    document.getElementById('distribution-preview').classList.add('hidden');
+                    previewWholeLira();
                     return;
                 }
                 let total = 0;
@@ -425,10 +462,7 @@
                         calcSummary.classList.add('hidden');
                     }
                 } else if (units > 0 && total > 0) {
-                    const round = roundToInteger?.checked;
-                    const displayTotal = round ? getRoundedTotal(total) : total;
-                    const displayPerUnit = round ? Math.ceil(displayTotal / units) : (total / units);
-                    calcSummary.textContent = `Toplam: ${formatMoney(displayTotal, round ? 0 : 2)} / Daire: ${formatMoney(displayPerUnit, round ? 0 : 2)}`;
+                    calcSummary.textContent = `Toplam: ${formatMoney(total)} / Daire: ${formatMoney(total / units)}`;
                     calcSummary.classList.remove('hidden');
                 } else {
                     calcSummary.classList.add('hidden');
@@ -470,10 +504,7 @@
                 const warningEl = document.getElementById('preview-warning');
                 const totalLbl = document.getElementById('preview-total-label');
 
-                const round = roundToInteger?.checked;
-                const baseTotal = round ? Math.ceil(total) : total;
-
-                if (!baseTotal || baseTotal <= 0 || !unitsData.length) {
+                if (!total || total <= 0 || !unitsData.length) {
                     previewEl.classList.add('hidden');
                     return;
                 }
@@ -507,16 +538,12 @@
                 let allocated = 0;
                 activeUnits.forEach(u => {
                     const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? u.sqm : u.coef);
-                    const share = round
-                        ? Math.ceil(baseTotal * w / totalWeight)
-                        : (u === activeUnits[activeUnits.length - 1]
-                            ? Math.round((baseTotal - allocated) * 100) / 100
-                            : Math.round(baseTotal * w / totalWeight * 100) / 100);
+                    const share = u === activeUnits[activeUnits.length - 1]
+                        ? Math.round((total - allocated) * 100) / 100
+                        : Math.round(total * w / totalWeight * 100) / 100;
                     allocated += share;
                     shares.push({ unit: u, w, share });
                 });
-
-                const totalToUse = round ? allocated : baseTotal;
 
                 const groups = {};
                 shares.forEach(s => {
@@ -534,12 +561,12 @@
                         : g.w.toLocaleString('tr-TR') + ' çarpan';
                     html += `<div class="flex items-center justify-between px-4 py-3 text-sm">
                         <div class="text-slate-700"><span class="font-medium">${weightLabel}</span> &mdash; <span class="text-slate-500">${g.count} daire</span></div>
-                        <div class="font-bold text-slate-900 tabular-nums">${formatMoney(g.share, round ? 0 : 2)} / daire</div>
+                        <div class="font-bold text-slate-900 tabular-nums">${formatMoney(g.share)} / daire</div>
                     </div>`;
                 });
 
                 groupsEl.innerHTML = html;
-                totalLbl.textContent = formatMoney(totalToUse, round ? 0 : 2) + ' · ' + activeUnits.length + ' daire';
+                totalLbl.textContent = formatMoney(total) + ' · ' + activeUnits.length + ' daire';
                 previewEl.classList.remove('hidden');
             };
 
@@ -816,6 +843,8 @@
             if (!dueDateInput.value) {
                 syncDueDateFromCreatedAt();
             }
+            [topicSelect, createdAtInput, dueDateInput].forEach(input => input.addEventListener('change', updateCalculation));
+            updateCalculation();
         })();
     </script>
 @endsection

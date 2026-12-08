@@ -296,6 +296,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::post('financial-plans/select-type', [FinancialPlanController::class, 'selectType'])->name('financial-plans.select-type');
 
         Route::middleware('feature:auto_dues')->group(function () {
+            Route::get('due-plans/distribution-preview', [DuePlanController::class, 'previewDistribution'])->name('due-plans.distribution-preview');
             Route::get('due-plans/{duePlan}/periods/{period}', [DuePlanController::class, 'periodDetail'])->where('period', '[0-9]{4}-(0[1-9]|1[0-2])')->name('due-plans.period-detail');
             Route::post('due-plans/{duePlan}/periods/{period}/complete', [DuePlanController::class, 'completeInspectedPeriod'])->where('period', '[0-9]{4}-(0[1-9]|1[0-2])')->name('due-plans.period-complete');
             Route::post('due-plans/{duePlan}/generate-month', [DuePlanController::class, 'generateMonth'])->name('due-plans.generate-month');
@@ -330,6 +331,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
             Route::post('assessment-plans/{assessmentPlan}/cancel-future', [AssessmentPlanController::class, 'cancelFuture'])->name('assessment-plans.cancel-future');
         });
         Route::get('dues/batch/create', [DueController::class, 'createBatch'])->name('dues.batch.create');
+        Route::post('dues/batch/preview-whole-lira', [DueController::class, 'store'])->name('dues.batch.preview-whole-lira');
         Route::post('dues/consumption/confirm', [DueController::class, 'confirmConsumption'])->name('dues.consumption.confirm');
         Route::post('dues/consumption/{batch}/cancel', [DueController::class, 'cancelConsumptionBatch'])->name('dues.consumption.cancel');
         Route::post('dues/consumption/{batch}/repair-preview', [\App\Http\Controllers\ConsumptionRepairController::class, 'preview'])->name('dues.consumption.repair-preview');

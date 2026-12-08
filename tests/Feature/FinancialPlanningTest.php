@@ -8,6 +8,7 @@ use App\Models\AssessmentInstallment;
 use App\Models\AssessmentPlan;
 use App\Models\Category;
 use App\Models\Due;
+use App\Models\DueBatch;
 use App\Models\DuePlan;
 use App\Models\Expense;
 use App\Models\ExpensePlan;
@@ -465,7 +466,7 @@ class FinancialPlanningTest extends TestCase
     private function assessmentPayload(array $overrides = []): array
     {
         return [...[
-            'due_type' => 'malik_payi', 'name' => 'Çatı Yenileme', 'total_amount' => 1000.01, 'distribution_type' => 'equal',
+            'due_type' => 'malik_payi', 'name' => 'Çatı Yenileme', 'total_amount' => 1001.00, 'distribution_type' => 'equal',
             'installment_count' => 3, 'start_period' => '2026-09', 'due_day' => 10,
             'due_interval_months' => 1, 'generation_mode' => 'create_all_now', 'generate_day' => 5, 'is_active' => 1,
         ], ...$overrides];
@@ -567,8 +568,10 @@ class FinancialPlanningTest extends TestCase
             'Borç ne zaman oluşturulur?', 'Kayıt Öncesi Özeti İncele',
         ]);
         $payload = $this->assessmentPayload();
+        $this->post(route('assessment-plans.store'), [...$payload, 'total_amount' => '1000.01'])
+            ->assertSessionHasErrors('total_amount');
         $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk()->assertViewIs('assessment-plans.confirm')
-            ->assertSeeInOrder(['Kayıt Öncesi Özet', 'Plan Toplamı', 'Dağıtım Önizlemesi', '500,00 ₺ / daire', '500,01 ₺ / daire', 'Geçmiş Aylar', 'Planlanan Oluşturma'])
+            ->assertSeeInOrder(['Kayıt Öncesi Özet', 'Plan Toplamı', 'Dağıtım Önizlemesi', '500,00 ₺ / daire', '501,00 ₺ / daire', 'Geçmiş Aylar', 'Planlanan Oluşturma'])
             ->assertSee('value="1" data-preview-refresh', false);
         $this->assertSame(0, AssessmentPlan::count());
         $this->assertSame(0, AssessmentInstallment::count());
@@ -578,16 +581,18 @@ class FinancialPlanningTest extends TestCase
             'confirmation_token' => $preview->viewData('token'), 'include_past_installments' => 1, 'update_summary' => 1,
         ])->assertOk();
         $this->assertSame(6, $updated->viewData('summary')['count']);
-        $this->assertSame(1000.01, $updated->viewData('summary')['amount']);
+        $this->assertEquals(1001, $updated->viewData('summary')['amount']);
         $this->assertSame(0, AssessmentPlan::count());
         $token = $updated->viewData('token');
         $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $token, 'total_amount' => 1])->assertRedirect();
         $plan = AssessmentPlan::firstOrFail();
-        $this->assertSame('1000.01', $plan->total_amount);
+        $this->assertSame('1001.00', $plan->total_amount);
         $this->assertSame(6, Due::count());
-        $this->assertEquals(1000.01, (float) $plan->installmentLines()->sum('amount'));
-        $this->assertEquals(1000.01, (float) $plan->unitShares()->sum('share_amount'));
-        $this->assertEquals(1000.01, (float) Due::sum('amount'));
+        $this->assertEquals(1001.00, (float) $plan->installmentLines()->sum('amount'));
+        $this->assertEquals(1001.00, (float) $plan->unitShares()->sum('share_amount'));
+        $this->assertEquals(1001.00, (float) Due::sum('amount'));
+        $installments = $plan->installments()->with('lines')->get();
+        $this->assertEquals([334, 334, 333], $installments->map(fn ($installment) => $installment->lines->sum('amount'))->all());
         $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $token])->assertStatus(419);
         $this->assertSame(1, AssessmentPlan::count());
         $this->get(route('assessment-plans.show', $plan))->assertOk()
@@ -696,7 +701,7 @@ class FinancialPlanningTest extends TestCase
         $updated = $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $preview->viewData('token')])->assertOk();
         $this->assertTrue($updated->viewData('changed'));
         $this->assertSame(0, AssessmentPlan::count());
-        $this->assertEquals(666.67, $updated->viewData('summary')['shares'][0]['amount']);
+        $this->assertEquals(667, $updated->viewData('summary')['shares'][0]['amount']);
         $this->post(route('assessment-plans.confirm'), [
             'confirmation_token' => $updated->viewData('token'), 'return_to_form' => 1,
         ])->assertRedirect(route('assessment-plans.create'))->assertSessionHasInput('name', $payload['name']);
@@ -724,11 +729,11 @@ class FinancialPlanningTest extends TestCase
         $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $updated->viewData('token')])->assertRedirect();
         $plan->refresh();
         $this->assertSame('Güncel Plan', $plan->name);
-        $this->assertSame('1000.01', $plan->total_amount);
+        $this->assertSame('1001.00', $plan->total_amount);
         $this->assertSame('equal', $plan->distribution_type);
         $this->assertSame(3, $plan->installment_count);
         $this->assertSame(2, Due::count());
-        $this->assertEquals(1000.01, (float) $plan->installmentLines()->sum('amount'));
+        $this->assertEquals(1001.00, (float) $plan->installmentLines()->sum('amount'));
         $this->get(route('assessment-plans.show', ['assessmentPlan' => $plan, 'edit' => 1]))->assertOk()
             ->assertSee('Tutar, taksit sayısı ve dağıtım yöntemi plan oluşturulurken belirlenir.')
             ->assertSeeInOrder(['İşlem Bilgileri', 'Kaydedilen Dağıtım', 'Oluşturma ve Durum', 'Borç kime yazılır?',
@@ -787,7 +792,7 @@ class FinancialPlanningTest extends TestCase
         $confirm = route('assessment-plans.confirm');
 
         $this->get($edit)->assertOk()
-            ->assertSee('name="total_amount"', false)->assertSee('value="1000.01"', false)
+            ->assertSee('name="total_amount"', false)->assertSee('value="1001.00"', false)
             ->assertSee('id="assessment-start-period-dialog"', false)->assertSee('value="2027-01"', false)
             ->assertSee('Dağıtım Önizlemesi');
         $originalInstallments = $plan->installments()->pluck('assessment_installments.id')->all();
@@ -799,7 +804,7 @@ class FinancialPlanningTest extends TestCase
             'installment_count' => 2, 'start_period' => '2027-02', 'due_interval_months' => 2, 'due_day' => 20];
         $this->from($edit)->put($update, [...$changed, 'start_period' => '2026-11'])->assertSessionHasErrors('start_period');
         $preview = $this->put($update, $changed)->assertOk();
-        $this->assertSame('1000.01', $plan->fresh()->total_amount);
+        $this->assertSame('1001.00', $plan->fresh()->total_amount);
         $this->assertSame(['2027-02-20', '2027-04-20'], array_column($preview->viewData('summary')['rows'], 'due_date'));
         $this->assertSame([500.0, 1500.0], array_column($preview->viewData('summary')['shares'], 'amount'));
         $this->post($confirm, ['confirmation_token' => $preview->viewData('token')])->assertRedirect(route('assessment-plans.show', $plan));
@@ -1040,17 +1045,22 @@ class FinancialPlanningTest extends TestCase
     {
         [$user, $apartment] = $this->setupApartment();
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
+        foreach (['1000.01', '5'] as $invalidAmount) {
+            $this->postJson(route('assessment-plans.distribution-preview'), [
+                'total_amount' => $invalidAmount, 'installment_count' => 3, 'distribution_type' => 'equal',
+            ])->assertUnprocessable()->assertJsonValidationErrors('total_amount');
+        }
         $response = $this->postJson(route('assessment-plans.distribution-preview'), [
-            'total_amount' => 1000.01, 'installment_count' => 3, 'distribution_type' => 'equal',
+            'total_amount' => 1001.00, 'installment_count' => 3, 'distribution_type' => 'equal',
         ])->assertOk()->assertJsonPath('unit_count', 2)->assertJsonCount(1, 'groups');
         $group = $response->json('groups.0');
         $this->assertSame(2, $group['count']);
         $this->assertEquals(500, $group['share_min']);
-        $this->assertEquals(500.01, $group['share_max']);
-        $this->assertEquals(166.67, $group['installment_min']);
-        $this->assertEquals(166.67, $group['installment_max']);
-        $this->assertEquals(166.66, $group['last_min']);
-        $this->assertEquals(166.67, $group['last_max']);
+        $this->assertEquals(501, $group['share_max']);
+        $this->assertEquals(167, $group['installment_min']);
+        $this->assertEquals(167, $group['installment_max']);
+        $this->assertEquals(166, $group['last_min']);
+        $this->assertEquals(167, $group['last_max']);
         $this->assertSame(0, AssessmentPlan::count());
         $this->assertSame(0, AssessmentInstallment::count());
         $this->assertSame(0, Due::count());
@@ -1981,6 +1991,42 @@ class FinancialPlanningTest extends TestCase
         $this->get(route('due-plans.period-detail', $params))->assertNotFound();
         $this->post(route('due-plans.period-complete', $params))->assertNotFound();
     }
+    public function test_aidat_whole_lira_preview_and_generation_preserve_the_monthly_total(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-20 12:00:00'));
+        [$user, $apartment, $units] = $this->setupApartment();
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+        $input = ['plan_year' => 2026, 'monthly_amount' => '1001', 'distribution_type' => 'equal',
+            'round_to_integer' => 1, 'due_day' => 20, 'generate_day' => 1, 'is_active' => 1];
+        $this->post(route('due-plans.store'), [...$input, 'monthly_amount' => '1001.25'])
+            ->assertSessionHasErrors('monthly_amount');
+        $this->getJson(route('due-plans.distribution-preview', $input))->assertOk()
+            ->assertJsonPath('total', 1001)->assertJsonPath('groups.0.amount', 500)->assertJsonPath('groups.1.amount', 501);
+        $this->assertDatabaseCount('dues', 0);
+        $this->saveAidatPlan($input)->assertRedirect();
+        $plan = DuePlan::sole();
+        $this->assertSame('1001.00', $plan->monthly_amount);
+
+        $plan->update(['skipped_periods' => []]);
+        $detail = $this->get(route('due-plans.period-detail', [$plan, '2026-11']))->assertOk();
+        $this->post(route('due-plans.period-complete', [$plan, '2026-11']), [
+            'confirmation_token' => $detail->viewData('token'), 'unit_id' => $units[0]->id,
+        ])->assertRedirect();
+        $this->assertSame('501.00', Due::sole()->amount);
+
+        $plan->update(['monthly_amount' => 1]);
+        $detail = $this->get(route('due-plans.period-detail', [$plan, '2026-11']))->assertOk();
+        $this->post(route('due-plans.period-complete', [$plan, '2026-11']), [
+            'confirmation_token' => $detail->viewData('token'),
+        ])->assertRedirect();
+        $this->assertSame(['501.00', '500.00'], Due::orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1001, DueBatch::sole()->source_amount);
+
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-01 12:00:00'));
+        $this->artisan('dues:auto-generate')->assertExitCode(0);
+        $this->assertSame(['1.00'], Due::forMonth('2026-12')->pluck('amount')->all());
+    }
+
     public function test_plan_month_can_complete_one_missing_unit_without_redistributing_amounts(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-11-20 12:00:00'));
