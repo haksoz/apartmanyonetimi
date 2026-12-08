@@ -380,7 +380,7 @@ class FinancialPlanningTest extends TestCase
         $this->get(route('assessment-plans.show', $plan))->assertOk()
             ->assertSee('aria-labelledby="assessment-plan-info-title"', false)
             ->assertSeeInOrder(['Aidat ve Gider Planla', 'Taksitli Borç Planı · Çatı Yenileme', 'Bu planın tüm taksitlerine ait borçlar oluşturuldu.',
-                'Plan Bilgileri', 'Toplam Tutar', '1.000,00 ₺', '2 taksit · Eşit dağıtım', 'Toplu oluşturma', 'Vade Aralığı',
+                'Plan Bilgileri', 'Toplam Tutar', '1.000,00 ₺', '2 taksit · Eşit dağıtım', 'Toplu oluşturma', 'Son Ödeme', 'Ayın 1. günü',
                 'Daire Başına Plan Payı', 'Tüm taksitlerin toplamı', '2 daire', '500,00 ₺'])
             ->assertSeeTextInOrder(['Borç kime yazılır?', 'Borç kat malikine yazılır.', 'Borç Türü', 'Kat Maliki Borcu', 'Kategori', 'Malik Payı'])
             ->assertDontSee('Daire Payları')

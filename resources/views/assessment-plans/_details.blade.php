@@ -23,15 +23,13 @@
             <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-200 pt-3">
                 <div>
                     <dt class="text-xs text-slate-600">Oluşturma</dt>
-                    <dd class="mt-0.5 text-sm font-medium text-slate-900">{{ $plan->createsOnSchedule() ? 'Vade ayının '.$plan->generate_day.'. günü' : 'Toplu oluşturma' }}</dd>
+                    <dd class="mt-0.5 text-sm font-medium text-slate-900">{{ $plan->createsOnSchedule() ? 'Ayın '.$plan->generate_day.'. günü' : 'Toplu oluşturma' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-slate-600">{{ $plan->installments->count() > 1 ? 'Vade Aralığı' : 'Son Ödeme' }}</dt>
+                    <dt class="text-xs text-slate-600">Son Ödeme</dt>
                     <dd class="mt-0.5 text-sm font-medium tabular-nums text-slate-900">
-                        {{ $plan->installments->first()?->due_date?->format('d.m.Y') ?? '—' }}
-                        @if ($plan->installments->count() > 1)
-                            – {{ $plan->installments->last()->due_date->format('d.m.Y') }}
-                        @endif
+                        @php $dueDay = $plan->installments->first()?->due_date?->day; @endphp
+                        {{ $dueDay ? 'Ayın '.$dueDay.'. günü' : '—' }}
                     </dd>
                 </div>
             </dl>
