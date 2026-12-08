@@ -225,6 +225,9 @@ class LateCompensationCollectionTest extends TestCase
             ->assertSeeText($due->reference_number)
             ->assertSee('href="'.route('dues.show', $due).'"', false)
             ->assertSee('href="'.route('payments.show', $payment).'#payment-allocations"', false);
+        $this->get(route('cash.show', $payment->cashTransactions()->sole()))->assertOk()
+            ->assertSeeTextInOrder(['Kasa Hareketi', 'Gelir', '512,50 TL', 'Tahsilatı Görüntüle'])
+            ->assertSee('href="'.route('payments.show', $payment).'"', false);
         $this->get(route('ledger.late-compensation.show', $due->transactions()->sole()))->assertNotFound();
         $this->get(route('ledger.index', ['kind' => 'receipts']))->assertOk()
             ->assertSee('href="'.route('payments.show', $payment).'"', false)

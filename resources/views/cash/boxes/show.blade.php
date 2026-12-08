@@ -1,19 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-    @if ($compensationIncome > 0)
-        <p class="mb-3 text-sm">Gelir içindeki tahsil edilmiş Gecikme Tazminatı {{ number_format($compensationIncome, 2, ',', '.') }} TL</p>
-    @endif
-    <div class="mb-6 flex flex-row items-center justify-between gap-3 min-w-0">
-        <div class="min-w-0 flex-1">
-            <h1 class="text-2xl font-bold text-slate-950">
-                <a href="{{ route('cash.index') }}" class="hover:text-slate-600">Kasa</a>
-                <span class="font-normal text-slate-400"> / </span>
-                <span class="text-lg font-semibold text-slate-800">{{ $cashBox->name }}</span>
-            </h1>
-            <p class="mt-1 text-sm text-slate-500">{{ $cashBox->description ?: 'Gelir, gider ve bakiye hareketleri.' }}</p>
-        </div>
-
+    <div class="mb-3 flex justify-end">
         <div class="flex items-center justify-end gap-2 shrink-0">
             <div class="hidden lg:flex flex-wrap items-center gap-2">
                 <span title="Manuel kasa hareketi muhasebe kayıtlarına yansımadığı için şimdilik devre dışı" class="cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-500 select-none">+ Hareket Ekle</span>
@@ -43,19 +31,28 @@
     </div>
 
     {{-- Summary Cards --}}
-    <div class="mb-6 grid grid-cols-3 gap-2 rounded-2xl bg-white py-4 px-3 shadow-sm md:gap-4 md:bg-transparent md:p-0 md:shadow-none">
-        <div class="text-center md:rounded-2xl md:bg-white md:p-5 md:shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gelir</div>
-            <div class="mt-1 text-sm font-bold text-emerald-600 tabular-nums md:mt-2 md:text-xl">{{ number_format($income, 2, ',', '.') }} TL</div>
+    <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
+        <p class="text-sm font-semibold text-slate-600"><a href="{{ route('cash.index') }}" class="hover:underline">Kasa</a></p>
+        <h1 class="mt-1.5 break-words text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $cashBox->name }}</h1>
+        <p class="mt-1 text-sm text-slate-500">{{ $cashBox->description ?: 'Gelir, gider ve bakiye hareketleri.' }}</p>
+
+        <div class="mt-5 grid grid-cols-3 gap-2 md:gap-4">
+            <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-1.5 py-3 text-center md:p-4">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gelir</div>
+                <div class="mt-1 text-sm font-bold text-emerald-600 tabular-nums md:mt-2 md:text-xl">{{ number_format($income, 2, ',', '.') }} TL</div>
+            </div>
+            <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-1.5 py-3 text-center md:p-4">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gider</div>
+                <div class="mt-1 text-sm font-bold text-red-600 tabular-nums md:mt-2 md:text-xl">{{ number_format($expense, 2, ',', '.') }} TL</div>
+            </div>
+            <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-1.5 py-3 text-center md:p-4">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Bakiye</div>
+                <div class="mt-1 text-sm font-bold tabular-nums md:mt-2 md:text-xl {{ $balance >= 0 ? 'text-slate-900' : 'text-red-600' }}">{{ number_format($balance, 2, ',', '.') }} TL</div>
+            </div>
         </div>
-        <div class="text-center md:rounded-2xl md:bg-white md:p-5 md:shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gider</div>
-            <div class="mt-1 text-sm font-bold text-red-600 tabular-nums md:mt-2 md:text-xl">{{ number_format($expense, 2, ',', '.') }} TL</div>
-        </div>
-        <div class="text-center md:rounded-2xl md:bg-white md:p-5 md:shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Bakiye</div>
-            <div class="mt-1 text-sm font-bold tabular-nums md:mt-2 md:text-xl {{ $balance >= 0 ? 'text-slate-900' : 'text-red-600' }}">{{ number_format($balance, 2, ',', '.') }} TL</div>
-        </div>
+        @if ($compensationIncome > 0)
+            <p class="mt-3 text-xs text-slate-600">Gelir içindeki tahsil edilmiş Gecikme Tazminatı {{ number_format($compensationIncome, 2, ',', '.') }} TL</p>
+        @endif
     </div>
 
     {{-- Info --}}
