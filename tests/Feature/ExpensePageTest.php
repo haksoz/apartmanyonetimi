@@ -408,6 +408,13 @@ class ExpensePageTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
+            ->get(route('expenses.edit', $expense))
+            ->assertOk()
+            ->assertSeeInOrder(['for="account_id"', 'for="category_id"', 'for="expense_date"', 'for="due_date"', 'for="amount"', 'for="description"', 'for="document"', 'Ödeme Bilgisi'], false)
+            ->assertSee('Gideri Güncelle');
+
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->actingAs($user)
             ->get(route('expenses.index'))
             ->assertStatus(200)
             ->assertSee('Öde');

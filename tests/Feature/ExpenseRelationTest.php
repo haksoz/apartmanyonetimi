@@ -121,7 +121,8 @@ class ExpenseRelationTest extends TestCase
                 ->assertOk()->assertViewIs('expenses.create')
                 ->assertViewHas('categories', fn ($categories) => collect($categories->modelKeys())->sort()->values()->all() === collect([$this->category->id, $category->id])->sort()->values()->all())
                 ->assertViewHas('selectedAccountId', (string) $this->supplier->id)
-                ->assertSee('name="expense_relation" value="'.$relation.'"', false)
+                ->assertSee('type="hidden" name="expense_relation" value="'.$relation.'"', false)
+                ->assertDontSee('id="expense-type-field"', false)
                 ->assertDontSee('Gideri İlişkilendir');
         }
         $this->from(route('expenses.create', ['expense_relation' => 'malik_payi']))
@@ -142,7 +143,8 @@ class ExpenseRelationTest extends TestCase
         $this->assertSame(ExpenseRelation::MalikPayi, Expense::latest('id')->firstOrFail()->expense_relation);
         $this->category->update(['expense_relations' => []]);
         $this->assertSame(ExpenseRelation::Aidat, $expense->fresh()->expense_relation);
-        $this->get(route('expenses.edit', $expense))->assertOk()->assertSee('syncCategories(true);', false);
+        $this->get(route('expenses.edit', $expense))->assertOk()
+            ->assertSee('value="'.$this->category->id.'" selected', false);
     }
 
     public function test_category_with_both_relations_does_not_arbitrarily_choose_for_expense(): void
@@ -169,7 +171,7 @@ class ExpenseRelationTest extends TestCase
             ->assertSee('Temizlik, elektrik, su, ısınma vb. kullanım ve işletme giderleri. Dairelerin tüketimlerine göre paylaştırılan giderler de bu kapsamdadır.')
             ->assertSee('Demirbaş, yenileme vb. kat maliklerinin karşılayacağı giderler.')
             ->assertSee('Bu seçim tek başına borçlandırma oluşturmaz.')
-            ->assertSeeInOrder(['id="expense_relation"', 'for="account_id"', 'for="category_id"'], false)
+            ->assertSeeInOrder(['id="expense-type-field"', 'for="account_id"', 'for="category_id"'], false)
             ->assertSee('name="expense_relation" value="'.$relation.'"', false);
 
         $this->assertSame($relation, $expense->expense_relation->value);
@@ -187,6 +189,26 @@ class ExpenseRelationTest extends TestCase
         $this->putJson(route('expenses.update', $expense), $this->payload(['expense_relation' => 'other']))->assertUnprocessable();
         $this->getJson(route('reports.expenses', ['expense_relation' => 'other']))->assertUnprocessable();
         $this->getJson(route('reports.income-expense', ['expense_relation' => 'other']))->assertUnprocessable();
+    }
+
+    public function test_edit_form_only_offers_unassigned_for_unclassified_expenses(): void
+    {
+        foreach (ExpenseRelation::cases() as $relation) {
+            $expense = Expense::create($this->payload([
+                'apartment_id' => $this->apartment->id,
+                'period_month' => '2026-09-01',
+                'expense_relation' => $relation->value,
+            ]));
+
+            $response = $this->get(route('expenses.edit', $expense))->assertOk();
+            $response->assertSee('id="expense-type-field"', false)
+                ->assertDontSee('id="expense-type-details"', false);
+            if ($relation === ExpenseRelation::Unassigned) {
+                $response->assertSee('id="expense-relation-unassigned"', false);
+            } else {
+                $response->assertDontSee('Henüz Belirlenmedi');
+            }
+        }
     }
 
     public function test_relation_can_be_set_later_on_paid_expenses_without_changing_payments_or_balances(): void

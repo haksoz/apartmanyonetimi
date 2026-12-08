@@ -8,10 +8,6 @@ const template = fs.readFileSync(path.join(__dirname, '../../resources/views/exp
 const script = template.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function picker({ initial = 'aidat', categoryId = '1', readyState = 'complete' } = {}) {
-    const labels = { unassigned: 'Henüz Belirlenmedi', aidat: 'Daire Sakini Gideri', malik_payi: 'Kat Maliki Gideri' };
-    const choices = Object.entries(labels).map(([value, label]) => ({
-        value, dataset: { label }, checked: value === initial, addEventListener(type, listener) { this.change = listener; },
-    }));
     const category = {
         value: categoryId,
         options: [
@@ -21,26 +17,34 @@ function picker({ initial = 'aidat', categoryId = '1', readyState = 'complete' }
             { value: '3', dataset: { expenseRelations: 'aidat,malik_payi' } },
             { value: '4', dataset: { expenseRelations: '' } },
         ],
-        replaceChildren(...options) { this.options = options; },
     };
-    const summary = { textContent: '' };
+    let relation = initial;
+    const field = {
+        querySelector: () => ({ value: relation }),
+        addEventListener(event, listener) { this.change = listener; },
+    };
+    let unassignedVisible = initial === 'unassigned';
+    const unassignedOption = { remove: () => { unassignedVisible = false; } };
     let onReady;
     vm.runInNewContext(script, {
         document: {
             readyState,
-            getElementById: id => id === 'category_id' ? category : summary,
-            querySelectorAll: () => choices,
+            getElementById: id => ({
+                category_id: category,
+                'expense-type-field': field,
+                'expense-relation-unassigned': unassignedVisible ? unassignedOption : null,
+            })[id],
             addEventListener: (event, listener) => { onReady = listener; },
         },
     });
     return {
-        value: () => choices.find(choice => choice.checked)?.value,
+        value: () => relation,
         category: () => category.value,
-        summary: () => summary.textContent,
-        options: () => category.options.map(option => option.value),
+        unassignedVisible: () => unassignedVisible,
+        options: () => category.options.filter(option => !option.hidden && !option.disabled).map(option => option.value),
         selectType: value => {
-            choices.forEach(choice => { choice.checked = choice.value === value; });
-            choices.find(choice => choice.checked).change();
+            relation = value;
+            field.change({ target: { value } });
         },
         selectCategory: value => { category.value = value; },
         ready: () => onReady(),
@@ -90,12 +94,11 @@ test('initialization waits until the category field below the type selection exi
     assert.deepEqual(form.options(), ['', '1', '3']);
 });
 
-test('type summary reflects the user change', () => {
-    const form = picker();
+test('unassigned option disappears when an expense is classified', () => {
+    const form = picker({ initial: 'unassigned' });
+    assert.equal(form.unassignedVisible(), true);
     form.selectType('malik_payi');
-    assert.equal(form.summary(), 'Kat Maliki Gideri');
-    form.selectType('unassigned');
-    assert.equal(form.summary(), 'Henüz Belirlenmedi');
+    assert.equal(form.unassignedVisible(), false);
     form.selectType('aidat');
-    assert.equal(form.summary(), 'Daire Sakini Gideri');
+    assert.equal(form.unassignedVisible(), false);
 });

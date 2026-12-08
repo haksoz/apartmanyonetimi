@@ -1,19 +1,14 @@
 @extends('layouts.app')
 
-@section('content_spacing', 'py-3 sm:py-4')
-
 @section('content')
-    {{-- Header --}}
-    <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
-        <div class="min-w-0 flex-1">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
             <h1 class="text-2xl font-bold text-slate-950">Gider Düzenle</h1>
+            @if ($expense->reference_number)
+                <p class="mt-1 text-sm text-slate-500">{{ $expense->reference_number }}</p>
+            @endif
         </div>
-        <a href="{{ route('expenses.show', $expense) }}" class="inline-flex h-11 w-14 shrink-0 items-center justify-center sm:h-auto sm:w-auto gap-1 whitespace-nowrap rounded-xl border border-slate-300 px-1 py-2 sm:gap-2 sm:py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-4 sm:text-sm">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h14" />
-            </svg>
-            Geri
-        </a>
+        <a href="{{ route('expenses.show', $expense) }}" class="shrink-0 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Gider Detayına Dön</a>
     </div>
 
     @if ($expense->is_paid)
@@ -31,17 +26,14 @@
         @method('PUT')
 
         <div class="rounded-2xl bg-white p-6 shadow-sm">
-            @include('expenses._relation-field')
-        </div>
-
-        {{-- Hesap & Gider Bilgisi --}}
-        <div class="rounded-2xl bg-white p-6 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-700 mb-4">Hesap &amp; Gider Bilgisi</h3>
             <div class="grid gap-5 md:grid-cols-2">
+                @include('expenses._relation-field', ['selectedRelation' => old('expense_relation', $expense->expense_relation->value)])
+
                 <div>
                     <label for="account_id" class="mb-2 block text-sm font-medium text-slate-600">Hesap / Tedarikçi</label>
                     <input type="hidden" name="account_id" value="{{ $expense->account_id }}">
-                    <div class="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-500 cursor-not-allowed">{{ $expense->account?->name ?? 'Hesap seçilmedi' }}</div>
+                    <input id="account_id" type="text" value="{{ $expense->account ? $expense->account->name.' ('.$expense->account->type_label.')' : 'Hesap seçilmedi' }}" readonly class="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-500">
+                    @error('account_id')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
 
                 <div>
@@ -56,31 +48,6 @@
                 </div>
 
                 <div>
-                    <label for="amount" class="mb-2 block text-sm font-medium text-slate-600">Tutar</label>
-                    @if ($expense->is_paid)
-                        <input type="hidden" name="amount" value="{{ $expense->amount }}">
-                        <div class="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-500 cursor-not-allowed">{{ number_format($expense->amount, 2, ',', '.') }} TL</div>
-                    @else
-                        <input id="amount" name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $expense->amount) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
-                        @error('amount')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
-                    @endif
-                </div>
-
-
-                <div class="md:col-span-2">
-                    <label for="description" class="mb-2 block text-sm font-medium text-slate-600">Açıklama</label>
-                    <input id="description" name="description" value="{{ old('description', $expense->description) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none" placeholder="Fatura no, dönem veya kısa açıklama">
-                    @error('description')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
-                </div>
-
-            </div>
-        </div>
-
-        {{-- Tarih Bilgileri --}}
-        <div class="rounded-2xl bg-white p-6 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-700 mb-4">Tarih Bilgileri</h3>
-            <div class="grid gap-5 md:grid-cols-2">
-                <div>
                     <label for="expense_date" class="mb-2 block text-sm font-medium text-slate-600">Gider Tarihi</label>
                     <input id="expense_date" name="expense_date" type="date" value="{{ old('expense_date', $expense->expense_date?->format('Y-m-d')) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
                     @error('expense_date')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
@@ -91,12 +58,29 @@
                     <input id="due_date" name="due_date" type="date" value="{{ old('due_date', $expense->due_date?->format('Y-m-d')) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
                     @error('due_date')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
+
+                <div>
+                    <label for="amount" class="mb-2 block text-sm font-medium text-slate-600">Tutar</label>
+                    @if ($expense->is_paid)
+                        <input type="hidden" name="amount" value="{{ $expense->amount }}">
+                        <input id="amount" type="text" value="{{ number_format($expense->amount, 2, ',', '.') }} TL" readonly class="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-500">
+                    @else
+                        <input id="amount" name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $expense->amount) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                        @error('amount')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
+                    @endif
+                </div>
+
+                <div>
+                    <label for="description" class="mb-2 block text-sm font-medium text-slate-600">Açıklama</label>
+                    <input id="description" name="description" value="{{ old('description', $expense->description) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none" placeholder="Fatura no, dönem veya kısa açıklama">
+                    @error('description')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
+                </div>
             </div>
         </div>
 
         {{-- Dokümanlar --}}
         <div class="rounded-2xl bg-white p-6 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-700 mb-4">Dokümanlar</h3>
+            <h3 class="text-sm font-semibold text-slate-700 mb-4">Doküman</h3>
 
             @if ($expense->documents->isNotEmpty())
                 <div class="mb-4 rounded-xl border border-slate-200 divide-y divide-slate-100">
@@ -116,7 +100,7 @@
             @endif
 
             <div>
-                <label for="document" class="mb-2 block text-sm font-medium text-slate-600">Dosya / Fotoğraf Değiştir</label>
+                <label for="document" class="mb-2 block text-sm font-medium text-slate-600">Dosya / Fotoğraf</label>
                 <input id="document" name="document" type="file" accept="image/*,.pdf,application/pdf" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
                 <p class="mt-1 text-xs text-slate-500">Mobilden fatura/fiş fotoğrafı çekebilir veya PDF yükleyebilirsiniz. Maks. 10 MB.</p>
                 @error('document')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
@@ -147,7 +131,7 @@
         </div>
 
         <div class="flex justify-end">
-            <button type="submit" class="w-full md:w-auto rounded-xl bg-slate-950 px-8 py-3 text-sm font-semibold text-white hover:bg-slate-800">Güncelle</button>
+            <button type="submit" class="w-full md:w-auto rounded-xl bg-slate-950 px-8 py-3 text-sm font-semibold text-white hover:bg-slate-800">Gideri Güncelle</button>
         </div>
     </form>
 
