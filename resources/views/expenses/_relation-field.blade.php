@@ -26,24 +26,35 @@
         const init = () => {
             const category = document.getElementById('category_id');
             const field = document.getElementById('expense-type-field');
-            const syncCategories = (relation, preserveCurrent = false) => {
-                const current = category.value;
+            const initialRelation = field.querySelector(':checked')?.value || 'unassigned';
+            const initialCategory = category.value;
+            const categoriesByRelation = new Map();
+            let activeRelation = initialRelation;
+
+            const syncCategories = (relation) => {
+                const preferred = categoriesByRelation.get(relation) ?? category.value;
+                let selected = '';
+
                 for (const option of category.options) {
                     const compatible = !option.value || relation === 'unassigned'
                         || option.dataset.expenseRelations.split(',').includes(relation)
-                        || (preserveCurrent && option.value === current);
+                        || (relation === initialRelation && option.value === initialCategory);
                     option.hidden = option.disabled = !compatible;
+                    if (compatible && option.value === preferred) {
+                        selected = option.value;
+                    }
                 }
-                category.value = Array.from(category.options).some(option => option.value === current && !option.disabled) ? current : '';
+                category.value = selected;
             };
 
             field.addEventListener('change', ({ target }) => {
+                categoriesByRelation.set(activeRelation, category.value);
+                activeRelation = target.value;
                 document.getElementById('expense-relation-unassigned')?.remove();
-                syncCategories(target.value);
+                syncCategories(activeRelation);
             });
 
-            // Preserve historical categories on edit until the user changes the type.
-            syncCategories(field.querySelector(':checked')?.value || 'unassigned', true);
+            syncCategories(initialRelation);
         };
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', init, { once: true });

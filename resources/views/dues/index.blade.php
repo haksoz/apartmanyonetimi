@@ -286,7 +286,7 @@
                                     };
                                 @endphp
                                 <div class="text-sm font-semibold text-slate-900 mt-1">
-                                    @if ($due->unit)<span class="whitespace-nowrap">No: {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span> - @endif{{ $due->account->name }}
+                                    @if ($due->unit)<span class="whitespace-nowrap">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span> - @endif{{ $due->account->name }}
                                     @if ($title)<span class="font-normal text-slate-500">({{ $title }})</span>@endif
                                 </div>
                             @endif
@@ -379,7 +379,7 @@
                     </div>
                     <div class="text-sm font-semibold text-slate-900 mt-1 break-words">
                         @if ($due->unit)
-                            <span class="whitespace-nowrap">No: {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
+                            <span class="whitespace-nowrap">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
                         @endif
                         @if ($due->unit && $due->account)
                             <span class="mx-1 font-normal text-slate-400">·</span>

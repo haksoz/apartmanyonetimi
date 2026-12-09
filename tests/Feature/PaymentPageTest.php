@@ -108,7 +108,11 @@ class PaymentPageTest extends TestCase
             ->get(route('payments.show', $payment))
             ->assertOk()
             ->assertSeeTextInOrder(['Haziran 2026 - Bakım ödemesi', 'Tam Tahsis', 'Tedarikçi', 'Ödeme Tarihi', '22.06.2026', 'Bağlanan', 'Kalan Bakiye', 'Bağlı Giderler'])
-            ->assertSee('href="'.route('accounts.show', $supplier).'"', false);
+            ->assertSee('href="'.route('accounts.show', $supplier).'"', false)
+            ->assertSee('href="'.route('expenses.show', $expense).'"', false)
+            ->assertSee('action="'.route('payments.destroy', $payment).'"', false)
+            ->assertDontSeeText('Geri Al')
+            ->assertDontSee('name="allocation_ids[]"', false);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)

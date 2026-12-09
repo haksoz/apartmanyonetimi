@@ -138,18 +138,6 @@
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
             <h2 class="text-lg font-semibold text-slate-950">{{ $isTahsilat ? 'Tahsilatın Dağıtıldığı Aidatlar' : 'Bağlı Giderler' }}</h2>
 
-            @unless ($isTahsilat)
-                <form id="bulk-destroy-allocations-form" method="POST" action="{{ route('payments.allocations.bulk-destroy', $payment) }}" class="md:hidden">
-                    @csrf
-                    @method('DELETE')
-                    <input type="hidden" name="redirect_to" value="{{ request()->fullUrl() }}">
-                    <button type="submit" id="bulk-destroy-allocations-btn"
-                        class="w-full rounded-xl px-4 py-2 text-sm font-semibold transition-colors bg-slate-200 text-slate-400 cursor-not-allowed" disabled
-                        onclick="return confirm('Seçili tahsisler geri alınsın mı?')">
-                        Seçilenleri Geri Al &mdash; <span id="selected-allocation-count">0</span> tahsis / <span id="selected-allocation-total">0,00</span> TL
-                    </button>
-                </form>
-            @endunless
         </div>
 
         @if ($payment->allocations->isEmpty())
@@ -181,9 +169,6 @@
 
                             <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
 
-                            @unless ($isTahsilat)
-                                <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500"></th>
-                            @endunless
 
                         </tr>
 
@@ -226,15 +211,6 @@
 
                                     </td>
 
-                                    @unless ($isTahsilat)
-                                        <td class="px-5 py-4 text-right">
-                                            <form method="POST" action="{{ route('payments.allocations.destroy', [$payment, $allocation]) }}" onsubmit="return confirm('Bu tahsis geri alınsın mı?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Geri Al</button>
-                                            </form>
-                                        </td>
-                                    @endunless
 
                                 @elseif ($allocation->expense_id && $allocation->expense)
 
@@ -265,15 +241,6 @@
 
                                     </td>
 
-                                    @unless ($isTahsilat)
-                                        <td class="px-5 py-4 text-right">
-                                            <form method="POST" action="{{ route('payments.allocations.destroy', [$payment, $allocation]) }}" onsubmit="return confirm('Bu tahsis geri alınsın mı?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Geri Al</button>
-                                            </form>
-                                        </td>
-                                    @endunless
 
                                 @endif
 
@@ -290,13 +257,6 @@
                     @foreach ($payment->allocations as $allocation)
                         @if ($allocation->due_id && $allocation->due)
                             <div class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors">
-                                @unless ($isTahsilat)
-                                    <input type="checkbox" class="allocation-checkbox rounded shrink-0"
-                                           name="allocation_ids[]"
-                                           value="{{ $allocation->id }}"
-                                           data-amount="{{ $allocation->amount }}"
-                                           onclick="event.stopPropagation()">
-                                @endunless
                                 <a href="{{ route('dues.show', $allocation->due) }}" class="flex-1 min-w-0 flex items-center justify-between gap-3">
                                     <div class="min-w-0">
                                         <div class="text-xs text-slate-500 mb-0.5">Aidat</div>
@@ -316,13 +276,6 @@
                             </div>
                         @elseif ($allocation->expense_id && $allocation->expense)
                             <div class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors">
-                                @unless ($isTahsilat)
-                                    <input type="checkbox" class="allocation-checkbox rounded shrink-0"
-                                           name="allocation_ids[]"
-                                           value="{{ $allocation->id }}"
-                                           data-amount="{{ $allocation->amount }}"
-                                           onclick="event.stopPropagation()">
-                                @endunless
                                 <a href="{{ route('expenses.show', $allocation->expense) }}" class="flex-1 min-w-0 flex items-center justify-between gap-3">
                                     <div class="min-w-0">
                                         <div class="text-xs text-slate-500 mb-0.5">Gider</div>
@@ -404,35 +357,6 @@
             document.getElementById('delete-payment-modal')?.addEventListener('click', function(e) {
                 if (e.target === this) this.classList.add('hidden');
             });
-
-            (function(){
-                const btn = document.getElementById('bulk-destroy-allocations-btn');
-                const countEl = document.getElementById('selected-allocation-count');
-                const totalEl = document.getElementById('selected-allocation-total');
-                if (!btn) return;
-
-                const updateBtn = () => {
-                    const checked = document.querySelectorAll('.allocation-checkbox:checked');
-                    let total = 0;
-                    checked.forEach(cb => total += parseFloat(cb.dataset.amount));
-                    countEl.textContent = checked.length;
-                    totalEl.textContent = total.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-
-                    if (checked.length > 0) {
-                        btn.disabled = false;
-                        btn.classList.remove('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                        btn.classList.add('bg-red-600', 'text-white', 'hover:bg-red-700', 'cursor-pointer');
-                    } else {
-                        btn.disabled = true;
-                        btn.classList.remove('bg-red-600', 'text-white', 'hover:bg-red-700', 'cursor-pointer');
-                        btn.classList.add('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                    }
-                };
-
-                document.querySelectorAll('.allocation-checkbox').forEach(cb => {
-                    cb.addEventListener('change', updateBtn);
-                });
-            })();
         </script>
     @endif
 
