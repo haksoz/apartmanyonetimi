@@ -18,29 +18,34 @@ class AccountPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_recent_account_filters_keep_three_distinct_choices_and_return_to_list(): void
+    public function test_last_account_filters_are_restored_cleared_and_preserve_list_return(): void
     {
         $user = User::factory()->create();
         $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Filtre testi', 'unit_count' => 1]);
         $apartment->members()->attach($user->id, ['role' => 'owner']);
         $account = Account::create(['apartment_id' => $apartment->id, 'type' => 'supplier', 'name' => 'Tedarikçi', 'is_active' => true]);
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
-        foreach (['owner', 'tenant', 'supplier', 'owner', 'supplier'] as $type) {
-            $this->get(route('accounts.index', ['type' => $type, 'status' => 'all']))->assertOk();
-        }
-        $this->get(route('accounts.index'))->assertOk()->assertSee('Son Kullanılan Filtreler')
-            ->assertSee('filter-select-dialog')
-            ->assertViewHas('recentFilters', fn ($items) => count($items) === 3
-                && array_column(array_column($items, 'values'), 'type') === ['supplier', 'owner', 'tenant']);
-        $url = route('accounts.index', ['type' => 'supplier', 'status' => 'all', 'page' => 1]);
-        $this->get($url)->assertOk();
-        $this->get(route('accounts.show', $account))->assertOk()->assertSee('Hesaplara Dön')->assertSee(e($url), false);
-        $other = Apartment::create(['user_id' => $user->id, 'name' => 'Diğer', 'unit_count' => 1]);
-        $other->members()->attach($user->id, ['role' => 'owner']);
-        $this->withSession([CurrentApartment::SESSION_KEY => $other->id])->get(route('accounts.index'))
-            ->assertOk()->assertViewHas('recentFilters', []);
-    }
+        $indexUrl = route('accounts.index');
+        $this->get(route('accounts.index', ['type' => 'supplier', 'status' => 'all']))->assertOk()
+            ->assertSee('aria-label="Hesap türü filtresini kaldır: Tedarikçi"', false);
+        $this->get($indexUrl)->assertRedirect(route('accounts.index', ['type' => 'supplier', 'status' => 'all']));
 
+        $remainingUrl = route('accounts.index', ['status' => 'all']);
+        $this->get(route('accounts.index', ['status' => 'all', 'type' => '']))->assertOk();
+        $this->get($indexUrl)->assertRedirect($remainingUrl);
+        $returnUrl = $remainingUrl.'&page=1';
+        $this->get($returnUrl)->assertOk();
+        $this->get(route('accounts.show', $account))->assertOk()
+            ->assertSee('Hesaplara Dön')->assertSee(e($returnUrl), false);
+
+        $other = Apartment::create(['user_id' => $user->id, 'name' => 'Diğer apartman', 'unit_count' => 1]);
+        $other->members()->attach($user->id, ['role' => 'owner']);
+        $this->withSession([CurrentApartment::SESSION_KEY => $other->id])->get($indexUrl)->assertOk();
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->get($indexUrl)->assertRedirect($remainingUrl);
+
+        $this->get(route('accounts.index', ['clear_filters' => 1]))->assertRedirect($indexUrl);
+        $this->get($indexUrl)->assertOk()->assertDontSee('active-filters-heading', false);
+    }
 
     public function test_account_detail_lists_open_payments_newest_to_oldest(): void
     {

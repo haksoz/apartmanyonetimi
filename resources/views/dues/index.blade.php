@@ -14,8 +14,8 @@
             'Dönem' => [$filters['filterPeriod'] ? $periodLabel : null, ['period', 'period_end']],
             'Borç türü' => [$filters['filterDueType'] ? ($filters['filterDueType'] === 'opening' ? 'Hesap Açılış Bakiyesi' : \App\Enums\DueType::from($filters['filterDueType'])->label()) : null, ['due_type']],
             'Durum' => [$statusLabels[$filters['filterStatus']] ?? $filters['filterStatus'], ['status']],
-            'Daire' => [$filters['filterUnitId'] ? ($activeUnit ? str_pad($activeUnit->unit_no, 2, '0', STR_PAD_LEFT) : $filters['filterUnitId']) : null, ['unit_id']],
-            'Borçlandırma grubu' => [$filters['filterBatchId'] ? '#'.$filters['filterBatchId'] : null, ['batch_id']],
+            'Daire' => [$filters['filterUnitId'] ? 'Daire '.($activeUnit ? str_pad($activeUnit->unit_no, 2, '0', STR_PAD_LEFT) : $filters['filterUnitId']) : null, ['unit_id']],
+            'Borçlandırma grubu' => [$filters['filterBatchId'] ? 'Borçlandırma Grubu #'.$filters['filterBatchId'] : null, ['batch_id']],
         ], static fn ($filter) => filled($filter[0]));
         $activeFilterCount = count($activeFilters);
     @endphp
@@ -72,7 +72,7 @@
                 class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
             <button type="submit" class="h-9 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
             @if ($filters['filterSearch'] ?? '')
-                <a href="{{ route('dues.index', request()->except('search')) }}"
+                <a href="{{ route('dues.index', [...request()->except(['search', 'page']), 'search' => '']) }}"
                    class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">✕</a>
             @endif
         </form>
@@ -89,29 +89,7 @@
         </button>
     </div>
 
-    @if ($activeFilterCount > 0)
-        <section aria-labelledby="active-filters-heading" class="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4">
-            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <h2 id="active-filters-heading" class="text-sm font-semibold text-slate-800">Aktif filtreler</h2>
-                <a href="{{ route('dues.index', request()->only(['search', 'sort_by', 'sort_direction', 'from'])) }}"
-                   class="rounded-md px-2 py-1 text-sm font-medium text-sky-800 underline-offset-2 hover:bg-sky-50 hover:underline focus-visible:outline-2 focus-visible:outline-sky-600">
-                    Tümünü temizle
-                </a>
-            </div>
-            <ul class="mt-2 flex flex-wrap gap-2">
-                @foreach ($activeFilters as $label => [$value, $keys])
-                    <li class="inline-flex max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white pl-2.5 text-sm">
-                        <span class="break-words py-1"><span class="text-slate-600">{{ $label }}</span> <span class="font-semibold text-slate-900">{{ $value }}</span></span>
-                        <a href="{{ route('dues.index', request()->except([...$keys, 'page'])) }}"
-                           aria-label="{{ $label }} filtresini kaldır: {{ $value }}"
-                           class="group grid size-10 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-sky-600">
-                            <span aria-hidden="true" class="grid size-6 place-items-center rounded-md bg-slate-100 text-base leading-none text-slate-600 group-hover:bg-sky-100 group-hover:text-sky-800">&times;</span>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        </section>
-    @endif
+    @include('components.active-list-filters', ['indexRoute' => 'dues.index', 'sortKeys' => ['sort_by', 'sort_direction', 'from']])
 
     {{-- Filter Modal --}}
     <div id="filter-modal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
@@ -125,8 +103,6 @@
                     </svg>
                 </button>
             </div>
-
-            @include('dues._recent-filters')
 
             <form id="filter-form" method="GET" action="{{ route('dues.index') }}" class="flex flex-col flex-1">
                 @if (request()->query('from') === 'menu')<input type="hidden" name="from" value="menu">@endif

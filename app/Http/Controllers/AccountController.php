@@ -67,6 +67,19 @@ class AccountController extends Controller
             return redirect()->route('subscriber.dashboard');
         }
 
+        $selectionKey = 'account_last_filter.'.auth()->id().'.'.($apartment?->id ?? 'none');
+        if ($request->boolean('clear_filters')) {
+            $request->session()->forget($selectionKey);
+
+            return redirect()->route('accounts.index', $request->only(['sort', 'direction']));
+        }
+
+        if ($request->query() === [] && ($savedFilters = $request->session()->get($selectionKey))) {
+            $request->session()->reflash();
+
+            return redirect()->route('accounts.index', $savedFilters);
+        }
+
         $filterSearch = $request->query('search');
         $filterType   = $request->query('type');
         $filterStatus = $request->query('status', 'active'); // Default: sadece aktifler
@@ -137,22 +150,10 @@ class AccountController extends Controller
             ->where('is_imported', true)
             ->exists() : false;
 
-        $historyKey = 'account_filters.'.auth()->id().'.'.($apartment?->id ?? 'none');
-        $recentFilters = $request->session()->get($historyKey, []);
-        $selection = array_filter(['type' => $filterType, 'status' => $filterStatus, 'search' => $filterSearch],
-            fn ($value) => $value !== null && $value !== '');
-        if (($filterType || $filterSearch || $filterStatus !== 'active') && ! $request->has('page')) {
-            $typeNames = ['owner' => 'Kat Maliki', 'tenant' => 'Kiracı', 'supplier' => 'Tedarikçi'];
-            $statusNames = ['active' => 'Aktif', 'inactive' => 'Pasif', 'all' => 'Tümü'];
-            $labels = [];
-            if ($filterType) $labels[] = $typeNames[$filterType] ?? $filterType;
-            $labels[] = $statusNames[$filterStatus] ?? $filterStatus;
-            if ($filterSearch) $labels[] = 'Arama: '.$filterSearch;
-            $recentFilters = array_values(array_filter($recentFilters, fn ($item) => $item['values'] !== $selection));
-            array_unshift($recentFilters, ['values' => $selection, 'label' => implode(' · ', $labels),
-                'summary' => implode(' · ', array_slice($labels, 0, 2)), 'extra' => max(0, count($labels) - 2)]);
-            $recentFilters = array_slice($recentFilters, 0, 3);
-            $request->session()->put($historyKey, $recentFilters);
+        if (! $request->has('page') && $request->hasAny(['type', 'status', 'search'])) {
+            $selection = array_filter(['type' => $filterType, 'status' => $filterStatus === 'active' ? null : $filterStatus, 'search' => $filterSearch],
+                fn ($value) => $value !== null && $value !== '');
+            $request->session()->put($selectionKey, $selection);
         }
         $listUrl = route('accounts.index', $request->only(['type', 'status', 'search', 'sort', 'direction', 'page']));
         $returnKey = 'account_return.'.auth()->id();
@@ -166,7 +167,7 @@ class AccountController extends Controller
         return view('accounts.index', compact(
             'accounts', 'apartment', 'filters',
             'orphanPaymentsCount', 'orphanPaymentsTotal', 'isOwner', 'hasImported',
-            'sortBy', 'sortDir', 'recentFilters', 'outstandingCompensation'
+            'sortBy', 'sortDir', 'outstandingCompensation'
         ));
     }
 

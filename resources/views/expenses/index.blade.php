@@ -22,6 +22,17 @@
         @endif
     </div>
 
+    @php
+        $statusLabels = ['paid' => 'Ödendi', 'overdue' => 'Ödenmedi', 'pending' => 'Bekliyor'];
+        $activeCategory = $filters['filterCategory'] ? $categories->get($filters['filterCategory']) : null;
+        $activeFilters = array_filter([
+            'Dönem' => [$filters['filterPeriod'] ? $periodLabel : null, ['period', 'period_end']],
+            'Durum' => [implode(', ', array_map(fn ($status) => $statusLabels[$status], $filters['filterStatus'])), ['status']],
+            'Kategori' => [$activeCategory ?? $filters['filterCategory'], ['category']],
+        ], static fn ($filter) => filled($filter[0]));
+        $activeFilterCount = count($activeFilters);
+    @endphp
+
     {{-- Arama + Filtre --}}
     <div class="mb-4 flex flex-row items-center justify-between gap-3">
         {{-- Arama --}}
@@ -47,65 +58,24 @@
                 class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
             <button type="submit" class="h-9 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
             @if ($filters['filterSearch'] ?? '')
-                <a href="{{ route('expenses.index', request()->except('search')) }}"
+                <a href="{{ route('expenses.index', [...request()->except(['search', 'page']), 'search' => '']) }}"
                    class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">✕</a>
             @endif
         </form>
-
-        @php
-            $activeFilterCount = 0;
-            if ($filters['filterPeriod']) $activeFilterCount++;
-            if ($filters['filterStatus']) $activeFilterCount++;
-            if ($filters['filterCategory']) $activeFilterCount++;
-        @endphp
 
         <button type="button" onclick="openFilterModal()"
             class="h-9 ml-auto flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.238 2.022l-3.158 1.579A2.25 2.25 0 018.25 20.05v-5.83a2.25 2.25 0 00-.659-1.591L2.659 7.197A2.25 2.25 0 012 5.606V4.562c0-.54.384-1.006.917-1.096A49.32 49.32 0 0112 3z"/>
             </svg>
-            <span class="hidden md:inline">Filitrele</span>
+            <span class="hidden md:inline">Filtrele</span>
             @if ($activeFilterCount > 0)
                 <span class="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-bold text-slate-950">{{ $activeFilterCount }}</span>
             @endif
         </button>
     </div>
 
-    @php
-        $statusLabels = ['paid' => 'Ödendi', 'overdue' => 'Ödenmedi', 'pending' => 'Bekliyor'];
-        $activeCategory = $filters['filterCategory'] ? $categories->get($filters['filterCategory']) : null;
-    @endphp
-
-    @if ($activeFilterCount > 0)
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-            <span class="text-xs font-medium text-slate-500">Aktif filtreler:</span>
-            @if ($filters['filterPeriod'])
-                <a href="{{ route('expenses.index', request()->except(['period', 'period_end', 'page'])) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $periodLabel }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            @if ($filters['filterStatus'])
-                <a href="{{ route('expenses.index', request()->except('status')) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ implode(', ', array_map(fn ($status) => $statusLabels[$status], $filters['filterStatus'])) }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            @if ($filters['filterCategory'] && $activeCategory)
-                <a href="{{ route('expenses.index', request()->except('category')) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $activeCategory }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            <a href="{{ route('expenses.index', request()->only(['search', 'sort_by', 'sort_direction'])) }}"
-               class="ml-1 text-xs font-medium text-slate-400 hover:text-slate-600 underline">
-                Tümünü temizle
-            </a>
-        </div>
-    @endif
+    @include('components.active-list-filters', ['indexRoute' => 'expenses.index', 'sortKeys' => ['sort_by', 'sort_direction']])
 
     {{-- Filter Modal --}}
     <div id="filter-modal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
@@ -119,8 +89,6 @@
                     </svg>
                 </button>
             </div>
-
-            @include('expenses._recent-filters')
 
             <form id="filter-form" method="GET" action="{{ route('expenses.index') }}" class="flex flex-col flex-1">
                 @if ($filters['filterSearch'] ?? '')

@@ -45,6 +45,20 @@ class DueController extends Controller
             return redirect()->route('residence.home');
         }
 
+        $filterKeys = ['period', 'period_end', 'status', 'search', 'unit_id', 'due_type'];
+        $selectionKey = 'due_last_filter.'.auth()->id().'.'.($apartment?->id ?? 'none');
+        $isScopedList = $request->filled('batch_id') || $request->filled('source') || $request->filled('plan');
+
+        if ($request->boolean('clear_filters')) {
+            $request->session()->forget($selectionKey);
+
+            return redirect()->route('dues.index', $request->only(['sort_by', 'sort_direction', 'from']));
+        }
+
+        if ($request->query() === ['from' => 'menu'] && ($savedFilters = $request->session()->get($selectionKey))) {
+            return redirect()->route('dues.index', ['from' => 'menu', ...$savedFilters]);
+        }
+
         $sortBy = $request->query('sort_by', 'created_at');
         $sortDirection = $request->query('sort_direction', 'desc');
         $validSortColumns = ['created_at', 'unit_id', 'due_date', 'amount', 'status'];
@@ -138,32 +152,11 @@ class DueController extends Controller
         $dueTypeOptions = DueType::options();
         $filters = compact('filterPeriod', 'filterPeriodEnd', 'filterStatus', 'filterSource', 'filterBatchId', 'filterSearch', 'filterUnitId', 'filterDueType', 'filterPlan');
 
-        $historyKey = 'due_filters.'.auth()->id().'.'.($apartment?->id ?? 'none');
-        $recentFilters = array_values(array_filter($request->session()->get($historyKey, []),
-            fn ($item) => !isset($item['values']['source']) && !isset($item['values']['plan']) && !isset($item['values']['batch_id'])));
-        $request->session()->put($historyKey, $recentFilters);
-        $selection = array_filter([
-            'period' => $filterPeriod, 'period_end' => $filterPeriodEnd, 'status' => $filterStatus,
-            'batch_id' => $filterBatchId, 'search' => $filterSearch,
-            'unit_id' => $filterUnitId, 'due_type' => $filterDueType,
-        ], fn ($value) => $value !== null && $value !== '');
-        if ($selection !== [] && ! $request->has('page') && ! $request->filled('batch_id')) {
-            $labels = [];
-            if ($filterPeriod) {
-                $labels[] = \Carbon\Carbon::parse($filterPeriod.'-01')->locale('tr')->translatedFormat('F Y')
-                    .($filterPeriodEnd !== $filterPeriod ? ' – '.\Carbon\Carbon::parse($filterPeriodEnd.'-01')->locale('tr')->translatedFormat('F Y') : '');
-            }
-            if ($filterDueType) $labels[] = collect($dueTypeOptions)->firstWhere('value', $filterDueType)['label'] ?? 'Hesap Açılış Bakiyesi';
-            $statusNames = ['open' => 'Tüm Açık Borçlar', 'unpaid' => 'Vadesi Gelmemiş', 'partial' => 'Kısmen Ödendi', 'paid' => 'Ödendi', 'overdue' => 'Gecikmiş'];
-            if ($filterStatus) $labels[] = $statusNames[$filterStatus];
-            if ($filterUnitId) $labels[] = 'Daire '.($units->firstWhere('id', $filterUnitId)?->unit_no ?? $filterUnitId);
-            if ($filterSearch) $labels[] = 'Arama: '.$filterSearch;
-            $recentFilters = array_values(array_filter($recentFilters, fn ($item) => $item['values'] !== $selection));
-            array_unshift($recentFilters, ['values' => $selection, 'label' => implode(' · ', $labels),
-                'summary' => implode(' · ', array_slice($labels, 0, 2)), 'extra' => max(0, count($labels) - 2)]);
-            $recentFilters = array_slice($recentFilters, 0, 3);
-            $request->session()->put($historyKey, $recentFilters);
+        if (! $isScopedList && ! $request->has('page') && $request->hasAny($filterKeys)) {
+            $selection = array_filter($request->only($filterKeys), fn ($value) => filled($value));
+            $request->session()->put($selectionKey, $selection);
         }
+
         $listUrl = route('dues.index', $request->only(['from', 'period', 'period_end', 'status', 'source', 'batch_id', 'search', 'unit_id', 'due_type', 'plan', 'sort_by', 'sort_direction', 'page']));
         $returnKey = 'due_return.'.auth()->id();
         $returnUrls = $request->session()->get($returnKey, []);
@@ -174,7 +167,7 @@ class DueController extends Controller
         $request->session()->put($returnKey, array_slice($returnUrls, -100, null, true));
         app(\App\Services\LateCompensationBalances::class)->attach($apartment, $dues->getCollection());
 
-        return view('dues.index', compact('dues', 'apartment', 'sortBy', 'sortDirection', 'filters', 'isOwner', 'units', 'cashBoxes', 'dueTypeOptions', 'recentFilters'));
+        return view('dues.index', compact('dues', 'apartment', 'sortBy', 'sortDirection', 'filters', 'isOwner', 'units', 'cashBoxes', 'dueTypeOptions'));
     }
 
     public function create(CurrentApartment $currentApartment, Request $request)
