@@ -78,10 +78,18 @@ class DuePageTest extends TestCase
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
         $this->get(route('dues.index', ['period' => '2025-12', 'period_end' => '2026-01', 'from' => 'menu']))
             ->assertOk()->assertSee('Aralık 2025 – Ocak 2026')
+            ->assertSee('aria-label="Dönem filtresini kaldır: Aralık 2025 – Ocak 2026"', false)
             ->assertViewHas('dues', fn ($rows) => $rows->total() === 2)
             ->assertSee('name="period_end" value="2026-01"', false)
             ->assertSee('filter-select-dialog')->assertSee('2025-12-01')->assertSee('2026-01-31')
             ->assertDontSee('2025-11-30')->assertDontSee('2026-02-01');
+        $this->get(route('dues.index', [
+            'from' => 'menu', 'period' => '2025-12', 'period_end' => '2026-01',
+            'status' => 'paid', 'search' => 'Test', 'sort_by' => 'amount', 'page' => 2,
+        ]))
+            ->assertOk()
+            ->assertSee('href="'.e(route('dues.index', ['from' => 'menu', 'status' => 'paid', 'search' => 'Test', 'sort_by' => 'amount'])).'"', false)
+            ->assertSee('href="'.e(route('dues.index', ['search' => 'Test', 'sort_by' => 'amount', 'from' => 'menu'])).'"', false);
         $this->get(route('dues.index', ['period' => '2025-12']))->assertOk()
             ->assertViewHas('dues', fn ($rows) => $rows->total() === 1);
         $this->get(route('dues.index', ['period' => '2026-02', 'period_end' => '2026-01']))
