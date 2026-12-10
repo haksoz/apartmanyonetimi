@@ -291,6 +291,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
         Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
         Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
+        Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
         Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
         Route::get('financial-plans', [FinancialPlanController::class, 'index'])->name('financial-plans.index');
         Route::get('financial-plans/create', [FinancialPlanController::class, 'create'])->name('financial-plans.create');

@@ -18,9 +18,12 @@ use App\Services\LateCompensationBalances;
 use App\Services\LateCompensationCalculator;
 use App\Support\CurrentApartment;
 use App\Support\ExpensePaymentGuard;
+use App\Support\PdfDownload;
+use App\Support\TurkishMoneyWords;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class PaymentController extends Controller
 {
@@ -300,6 +303,36 @@ class PaymentController extends Controller
             ->map(fn ($waivers) => $waivers->sum('amount'));
 
         return view('payments.show', compact('payment', 'settlementWaivers', 'discountByDue'));
+    }
+
+    public function receipt(CurrentApartment $currentApartment, Payment $payment, PdfDownload $pdf): Response
+    {
+        $apartment = $currentApartment->getFor(auth()->user());
+        abort_unless($apartment && $payment->apartment_id === $apartment->id, 404);
+
+        $payment->load('account.unit');
+        abort_unless($payment->canIssueCollectionReceipt() && $payment->account->apartment_id === $apartment->id, 404);
+
+        $cashBox = $payment->cashTransactions()
+            ->where('apartment_id', $apartment->id)
+            ->where('type', 'income')
+            ->where('is_active', true)
+            ->with(['cashBox' => fn ($query) => $query->withTrashed()->where('apartment_id', $apartment->id)])
+            ->orderBy('id')
+            ->first()?->cashBox;
+        $method = match (mb_strtolower(trim($payment->method ?? ''))) {
+            'bank', 'bank_transfer', 'transfer', 'havale', 'eft', 'fast' => 'Banka transferi',
+            'cash', 'nakit' => 'Nakit',
+            default => match (true) {
+                ! $cashBox => 'Kayıtta belirtilmemiş',
+                filled($cashBox->bank_name) || filled($cashBox->iban) || filled($cashBox->account_number) => 'Banka transferi',
+                default => 'Nakit',
+            },
+        };
+        $amountInWords = TurkishMoneyWords::fromDecimal($payment->amount);
+        $filename = 'tahsilat-makbuzu-'.preg_replace('/[^A-Za-z0-9_-]/', '-', $payment->reference_number);
+
+        return $pdf->inline('payments.receipt-pdf', compact('apartment', 'payment', 'method', 'amountInWords'), $filename, route('payments.show', $payment));
     }
 
     public function edit(CurrentApartment $currentApartment, Payment $payment)

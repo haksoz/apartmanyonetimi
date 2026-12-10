@@ -43,6 +43,14 @@ class Payment extends Model
         return $this->belongsTo(Account::class);
     }
 
+    public function canIssueCollectionReceipt(): bool
+    {
+        return ! $this->is_opening
+            && $this->amount > 0
+            && filled($this->reference_number)
+            && in_array($this->account?->type, [Account::TYPE_OWNER, Account::TYPE_TENANT], true);
+    }
+
     public function apartment(): BelongsTo
     {
         return $this->belongsTo(Apartment::class);

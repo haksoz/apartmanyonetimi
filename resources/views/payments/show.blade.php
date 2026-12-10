@@ -15,6 +15,7 @@
         $labelLower = $isTahsilat ? 'tahsilat' : 'ödeme';
 
         $labelAccusative = $isTahsilat ? 'Tahsilatı' : 'Ödemeyi';
+        $canIssueReceipt = $payment->canIssueCollectionReceipt();
 
         $hasDueAllocations = $payment->allocations->contains(fn ($allocation) => $allocation->due_id !== null);
         $linkedRecordsLabel = $hasDueAllocations ? 'aidatlar' : 'giderler';
@@ -31,6 +32,9 @@
         <div class="flex items-center justify-end gap-2 shrink-0">
         {{-- Masaüstü butonlar --}}
         <div class="hidden lg:flex flex-wrap items-center gap-2">
+            @if ($canIssueReceipt)
+                <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Tahsilat Makbuzu</a>
+            @endif
 
             @if ($payment->unallocated_amount > 0)
 
@@ -69,6 +73,9 @@
                 </svg>
             </summary>
             <div class="absolute right-0 top-full z-20 mt-2 flex w-44 flex-col gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-200">
+                @if ($canIssueReceipt)
+                    <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="block w-full rounded-xl bg-slate-950 px-4 py-2.5 text-left text-sm font-semibold text-white hover:bg-slate-800">Tahsilat Makbuzu</a>
+                @endif
 
                 @if ($payment->unallocated_amount > 0)
 
