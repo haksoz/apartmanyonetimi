@@ -2,7 +2,7 @@
 
 @section('content_width', 'max-w-none')
 @section('content')
-@include('meters._nav')
+@include('meters._nav', ['navigationType' => isset($setting) ? $filters['consumption_type'] : null])
 <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
 @foreach($tabs as $type => $label)
 <a href="{{ route('meters.index', ['consumption_type' => $type]) }}" @if($filters['consumption_type'] === $type) aria-current="page" @endif class="rounded-2xl border p-4 font-semibold {{ $filters['consumption_type'] === $type ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-400' }}">{{ $label }}</a>
@@ -16,24 +16,26 @@
     $isAmount = $setting->method === \App\Models\ConsumptionSetting::EXPENSE_AMOUNT;
 @endphp
 <p class="mb-4 text-sm text-slate-500">{{ $apartment->name }} · Kullanım dönemini seçip dairelerin değerlerini girin.</p>
-<details class="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
-<summary class="cursor-pointer text-sm font-semibold">{{ \App\Models\ConsumptionSetting::METHODS[$setting->method] }} · {{ $setting->measurement_unit }} <span class="font-normal text-slate-500">— Ölçüm ayarları</span></summary>
-<form method="POST" action="{{ route('meters.settings.update') }}" class="mt-4 grid items-end gap-3 sm:grid-cols-3">
-@csrf @method('PUT') @foreach($filters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
-<label class="text-sm">Ölçüm yöntemi<select name="method" id="meter-method" class="mt-1 block w-full rounded-xl border border-slate-300 p-2">@foreach(\App\Models\ConsumptionSetting::methodsFor($filters['consumption_type']) as $key => $label)<option value="{{ $key }}" @selected($setting->method === $key)>{{ $label }}</option>@endforeach</select></label>
-<label class="text-sm" id="meter-unit-field" @if($isAmount) hidden @endif>Ölçüm birimi<input id="meter-unit" name="measurement_unit" @disabled($isAmount) required maxlength="30" value="{{ $setting->measurement_unit }}" class="mt-1 block w-full rounded-xl border border-slate-300 p-2"></label>
-<button class="rounded-xl border border-slate-300 p-2 font-semibold">Ayarları Kaydet</button>
-<p class="text-xs text-slate-500 sm:col-span-3">Bu ayarlar seçili tüketim türü için tüm dairelerde geçerlidir. Geçmiş ölçümler kendi birim ve yöntemleriyle korunur. Yöntem veya birim değişirse ilk endeks girişinde önceki okuma yeniden istenir. Ayar değiştirmeden önce girilmiş okumaları kaydedin.</p>
-</form></details>
 <p class="mb-4 text-sm text-slate-500">{{ \App\Models\ConsumptionSetting::METHODS[$setting->method] }} · {{ $setting->measurement_unit }}</p>
-<div class="mb-4 flex flex-wrap justify-between gap-2 text-sm"><h2 class="font-semibold">{{ $tabs[$filters['consumption_type']] }}</h2><p class="text-slate-500">Boş alan kaydedilmez. {{ $isAmount ? 'Sıfır tutar' : 'Sıfır tüketim' }} için 0 girin.</p></div>
 <form method="POST" action="{{ route('meters.readings.store') }}">
 @csrf @foreach($filters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
 <input type="hidden" name="method" value="{{ $setting->method }}"><input type="hidden" name="measurement_unit" value="{{ $setting->measurement_unit }}">
-<div class="mb-5 grid gap-3 rounded-2xl bg-white p-4 sm:grid-cols-2">
-<label class="text-sm">Başlangıç tarihi<input type="date" id="reading-start-date" name="start_date" @if($minimumStart) min="{{ $minimumStart }}" @endif required value="{{ $startDate }}" class="mt-1 block w-full rounded-xl border border-slate-300 p-2"></label>
-<label class="text-sm">Bitiş tarihi<input type="date" name="end_date" required value="{{ old('end_date', now()->format('Y-m-d')) }}" class="mt-1 block w-full rounded-xl border border-slate-300 p-2"></label>
-<p class="text-xs text-slate-500 sm:col-span-2">Başlangıç son okuma döneminin bitişinden önce olamaz. Tarihleri ve dairelerin değerlerini girip kaydedin.</p>
+<div class="mb-3 space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+    <div>
+        <h2 class="text-sm font-semibold text-slate-950">{{ $tabs[$filters['consumption_type']] }}</h2>
+        <p class="mt-1 text-xs text-slate-600">Boş alan kaydedilmez. {{ $isAmount ? 'Sıfır tutar' : 'Sıfır tüketim' }} için 0 girin.</p>
+    </div>
+    <div class="grid w-full max-w-sm grid-cols-2 gap-2 sm:w-fit sm:gap-3">
+        <label class="min-w-0 text-xs font-medium text-slate-700">
+            Başlangıç tarihi
+            <input type="date" id="reading-start-date" name="start_date" @if($minimumStart) min="{{ $minimumStart }}" @endif required value="{{ $startDate }}" aria-describedby="reading-period-hint" class="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-sm sm:w-40">
+        </label>
+        <label class="min-w-0 text-xs font-medium text-slate-700">
+            Bitiş tarihi
+            <input type="date" name="end_date" required value="{{ old('end_date', now()->format('Y-m-d')) }}" class="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-sm sm:w-40">
+        </label>
+        <p id="reading-period-hint" class="col-span-2 text-xs text-slate-600">Başlangıç, son okuma döneminin bitişinden önce olamaz.</p>
+    </div>
 </div>
 <div class="max-h-[65vh] overflow-auto rounded-2xl border border-slate-200 bg-white">
 <table class="w-full min-w-[480px] text-left text-sm">
@@ -43,7 +45,7 @@
 <th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">Önceki Okuma</th>
 <th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">Yeni Okuma</th>
 @endif
-<th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">{{ $isAmount ? 'Gider Paylaşım Tutarı' : ($setting->method === 'index' ? 'Tüketim' : 'Dönemsel Tüketim') }} ({{ $setting->measurement_unit }})</th>
+<th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">{{ $isAmount ? 'Gider Paylaşım Tutarı' : ($setting->method === 'index' ? 'Endeks Farkı' : 'Dönemsel Tüketim') }} ({{ $setting->measurement_unit }})</th>
 </tr></thead>
 <tbody class="divide-y divide-slate-100">
 @forelse($units as $unit)
@@ -71,14 +73,6 @@ $priorReadings = $unitRecords->map(fn ($r) => ['end' => $r->readingPeriod->end_d
 @if($units->isNotEmpty())<button class="mt-5 w-full rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white sm:w-auto">{{ $isAmount ? 'Tutarları Kaydet' : 'Okumaları Kaydet' }}</button>@endif
 </form>
 <script>
-const meterMethod = document.getElementById('meter-method');
-const meterUnit = document.getElementById('meter-unit');
-meterMethod.addEventListener('change', () => {
-    const isAmount = meterMethod.value === @json(\App\Models\ConsumptionSetting::EXPENSE_AMOUNT);
-    document.getElementById('meter-unit-field').hidden = isAmount;
-    meterUnit.disabled = isAmount;
-    if (!isAmount && @json($isAmount) && meterUnit.value === 'TL') meterUnit.value = 'Pay birimi';
-});
 const expenseTotal = document.getElementById('expense-amount-total');
 if (expenseTotal) {
     const inputs = Array.from(document.querySelectorAll('[data-reading-input]'));

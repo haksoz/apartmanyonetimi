@@ -55,6 +55,26 @@ class MeterModuleTest extends TestCase
         $this->get('/meters/1/edit')->assertNotFound();
     }
 
+    public function test_measurement_settings_have_a_dedicated_page(): void
+    {
+        $this->setupApartment();
+        $type = ['consumption_type' => 'hot_water'];
+        $settingsUrl = route('meters.settings', $type);
+
+        $this->get(route('meters.index', $type))->assertOk()
+            ->assertSee($settingsUrl)
+            ->assertDontSee('Ayarları Kaydet');
+
+        $this->get($settingsUrl)->assertOk()->assertSee('Ayarları Kaydet');
+
+        $this->put(route('meters.settings.update'), $type + [
+            'method' => 'direct',
+            'measurement_unit' => 'litre',
+        ])->assertRedirect($settingsUrl);
+
+        $this->get($settingsUrl)->assertOk()->assertSee('value="litre"', false);
+    }
+
     public function test_custom_types_are_scoped_and_keep_their_history_when_deactivated(): void
     {
         [$apartment, $unit] = $this->setupApartment();

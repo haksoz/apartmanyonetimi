@@ -212,6 +212,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
             Route::get('/', 'readings')->name('index');
             Route::get('readings', 'readings')->name('readings');
             Route::post('readings', 'storeReadings')->name('readings.store');
+            Route::get('settings', 'settings')->name('settings');
             Route::put('settings', 'updateSettings')->name('settings.update');
             Route::get('history', 'history')->name('history');
             Route::get('history/{period}', 'historyDetail')->name('history.detail');

@@ -27,12 +27,17 @@ class MeterController extends Controller
         return $request->validate(['consumption_type' => ['required', Rule::in(array_keys(ConsumptionSetting::labelsFor($apartment->id)))], 'period_id' => ['nullable', 'integer']]);
     }
 
+    private function readingTypes(Apartment $apartment): array
+    {
+        return array_diff_key(ConsumptionSetting::TYPES, ['electricity' => true])
+            + ConsumptionSetting::customTypes($apartment->id)->where('is_active', true)->orderBy('name')->pluck('name', 'consumption_type')->all();
+    }
+
     public function readings(Request $request, CurrentApartment $current)
     {
         $apartment = $this->apartment($current);
         $filters = $this->selection($request, $apartment);
-        $tabs = array_diff_key(ConsumptionSetting::TYPES, ['electricity' => true])
-            + ConsumptionSetting::customTypes($apartment->id)->where('is_active', true)->orderBy('name')->pluck('name', 'consumption_type')->all();
+        $tabs = $this->readingTypes($apartment);
         if (! ConsumptionSetting::enabledFor($filters['consumption_type'])) {
             return view('meters.readings', compact('apartment', 'filters', 'tabs'));
         }
@@ -55,6 +60,17 @@ class MeterController extends Controller
         return view('meters.readings', compact('apartment', 'units', 'records', 'filters', 'setting', 'suggestedStart', 'startDate', 'minimumStart', 'tabs'));
     }
 
+    public function settings(Request $request, CurrentApartment $current)
+    {
+        $apartment = $this->apartment($current);
+        $type = $this->selection($request, $apartment)['consumption_type'];
+        $types = array_filter($this->readingTypes($apartment), [ConsumptionSetting::class, 'enabledFor'], ARRAY_FILTER_USE_KEY);
+        abort_unless(isset($types[$type]), 403);
+        $setting = ConsumptionSetting::forType($apartment->id, $type);
+
+        return view('meters.settings', compact('type', 'types', 'setting'));
+    }
+
     public function updateSettings(Request $request, CurrentApartment $current)
     {
         $apartment = $this->apartment($current);
@@ -73,7 +89,7 @@ class MeterController extends Controller
             ConsumptionSetting::updateOrCreate(['apartment_id' => $apartment->id, 'consumption_type' => $filters['consumption_type']], $data);
         });
 
-        return redirect()->route('meters.index', $filters)->with('status', 'Bu tüketim türünün apartman genelindeki ayarları kaydedildi. Geçmiş kayıtlar korunur.');
+        return redirect()->route('meters.settings', ['consumption_type' => $filters['consumption_type']])->with('status', 'Bu tüketim türünün apartman genelindeki ayarları kaydedildi. Geçmiş kayıtlar korunur.');
     }
 
     public function storeReadings(Request $request, CurrentApartment $current, MeterReadingService $service)
