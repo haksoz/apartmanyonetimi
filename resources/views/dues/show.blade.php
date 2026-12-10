@@ -72,6 +72,7 @@
         $paidPrincipal = $due->amount - $due->remaining_amount;
         $paidAmount = $paidPrincipal + $paidCompensation;
         $remainingAmount = $showCompensation ? $summary['total'] / 100 : $due->remaining_amount;
+        $highlightPaidAmount = $paidAmount > 0 && $remainingAmount <= 0;
         $isOverdue = $due->status !== 'paid' && $due->due_date && $due->due_date->isPast();
         $statusInfo = match(true) {
             $due->status === 'paid' => ['label' => 'Ödendi', 'class' => 'bg-emerald-50 text-emerald-600 border border-emerald-200'],
@@ -88,7 +89,7 @@
         <div class="p-4 md:p-6">
 
             <div class="mb-6 sm:mb-7">
-                <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div class="-mx-4 -mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-emerald-50 p-4 shadow-[inset_0_-1px_0_var(--color-emerald-100)] md:-mx-6 md:-mt-6 md:p-6">
                     <div class="min-w-0">
                         <p class="break-words text-sm font-semibold text-slate-600">
                             {{ $due->is_opening ? 'Açılış Borcu' : $due->due_type_label }}{{ ! $due->is_opening && $due->category ? ' · '.$due->category->name : '' }}
@@ -98,7 +99,7 @@
                     <span class="inline-flex shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold {{ $statusInfo['class'] }}">{{ $statusInfo['label'] }}</span>
                 </div>
 
-                <div class="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
+                <div class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
                     @if ($due->account)
                         <div class="flex min-w-0 items-center gap-3">
                             <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
@@ -150,13 +151,13 @@
                         </dl>
                     @endif
                 </div>
-                <div class="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 sm:p-4">
+                <div class="min-w-0 rounded-xl border p-3.5 sm:p-4 {{ $highlightPaidAmount ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50' }}">
                     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block">
-                        <h2 class="text-sm font-semibold text-emerald-700">Tahsil Edilen</h2>
-                        <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-emerald-700 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($paidAmount, 2, ',', '.') }} TL</p>
+                        <h2 class="text-sm font-semibold {{ $highlightPaidAmount ? 'text-emerald-700' : 'text-slate-600' }}">Tahsil Edilen</h2>
+                        <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:mt-1.5 md:text-2xl {{ $highlightPaidAmount ? 'text-emerald-700' : 'text-slate-950' }}">{{ number_format($paidAmount, 2, ',', '.') }} TL</p>
                     </div>
                     @if ($showCompensation)
-                        <dl class="{{ $breakdownClasses }} border-emerald-200/70 text-emerald-700">
+                        <dl class="{{ $breakdownClasses }} {{ $highlightPaidAmount ? 'border-emerald-200/70 text-emerald-700' : 'border-slate-200 text-slate-700' }}">
                             <div class="flex items-baseline justify-between gap-1">
                                 <dt class="min-w-0 break-words">Ana Tahsilat</dt>
                                 <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($paidPrincipal, 2, ',', '.') }} TL</dd>

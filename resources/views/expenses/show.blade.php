@@ -37,8 +37,10 @@
 
 
     {{-- Header --}}
-    <div class="mb-3 flex justify-end">
-        <div class="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <p class="text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">Gider</p>
+
+        <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
             <div class="flex items-center gap-1 sm:gap-2">
                 @unless ($expense->is_paid)
                     <button type="button" data-expense-id="{{ $expense->id }}" data-amount="{{ $expense->remaining_amount ?? $expense->amount }}" data-description="{{ $expenseTitle }}" data-category="{{ $expenseCategory }}" data-supplier="{{ $expense->account?->name }}" onclick="openExpensePaymentModal(Number(this.dataset.expenseId), Number(this.dataset.amount), this.dataset.description, this.dataset.category, this.dataset.supplier)" class="inline-flex h-11 w-24 items-center justify-center whitespace-nowrap text-center sm:h-auto sm:w-auto rounded-xl bg-emerald-600 px-1 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm font-semibold text-white hover:bg-emerald-700">Öde</button>

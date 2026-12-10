@@ -10,16 +10,16 @@
 @endphp
 
 <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <div class="p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-            <div class="min-w-0">
-                <p class="text-sm font-semibold text-slate-600"><a href="{{ route('ledger.index') }}" class="hover:underline">{{ $label }}</a></p>
-                <h1 class="mt-1.5 break-words text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $payment->description ?: $label }}</h1>
-            </div>
-            <span class="inline-flex shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold {{ $status[1] }}">{{ $status[0] }}</span>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-sky-50 p-4 shadow-[inset_0_-1px_0_var(--color-sky-100)] md:p-6">
+        <div class="min-w-0">
+            <p class="text-sm font-semibold text-slate-600"><a href="{{ route('ledger.index') }}" class="hover:underline">{{ $label }}</a></p>
+            <h1 class="mt-1.5 break-words text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $payment->description ?: $label }}</h1>
         </div>
+        <span class="inline-flex shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold {{ $status[1] }}">{{ $status[0] }}</span>
+    </div>
 
-        <div class="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
+    <div class="px-4 pt-3 pb-4 md:px-6 md:pb-6">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
             @if ($payment->account)
                 <div class="flex min-w-0 items-center gap-3">
                     <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
@@ -57,13 +57,13 @@
                     <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-slate-950 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($payment->amount, 2, ',', '.') }} TL</p>
                 </div>
             </div>
-            <div class="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 sm:p-4">
+            <div class="min-w-0 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sky-700 sm:p-4">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block">
-                    <h2 class="text-sm font-semibold text-emerald-700">Bağlanan</h2>
-                    <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-emerald-700 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($allocated, 2, ',', '.') }} TL</p>
+                    <h2 class="text-sm font-semibold">Bağlanan</h2>
+                    <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($allocated, 2, ',', '.') }} TL</p>
                 </div>
                 @if ($compensation > 0)
-                    <dl class="mt-1 border-t border-emerald-200/70 pt-px text-xs leading-4 text-emerald-700 sm:text-[11px] lg:text-xs">
+                    <dl class="mt-1 border-t border-sky-200/70 pt-px text-xs leading-4 sm:text-[11px] lg:text-xs">
                         <div class="flex items-baseline justify-between gap-1">
                             <dt class="min-w-0 break-words">Ana Para</dt>
                             <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($allocated - $compensation, 2, ',', '.') }} TL</dd>

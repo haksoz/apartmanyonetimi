@@ -26,6 +26,8 @@
 
     <div class="mb-3 flex min-w-0 items-center gap-2 sm:gap-3 justify-end">
 
+        <p class="mr-auto text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $label }}</p>
+
         <div class="flex items-center justify-end gap-2 shrink-0">
         {{-- Masaüstü butonlar --}}
         <div class="hidden lg:flex flex-wrap items-center gap-2">

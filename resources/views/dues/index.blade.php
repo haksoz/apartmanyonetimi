@@ -217,7 +217,7 @@
                     @php
                         $isOverdue = $due->status !== 'paid' && $due->due_date && $due->due_date->isPast();
                     @endphp
-                    <tr class="cursor-pointer transition-colors even:bg-slate-50/50 hover:bg-sky-50/70 focus-within:bg-sky-50/70" data-id="{{ $due->id }}" onclick="window.location.href='{{ route('dues.show', $due) }}'">
+                    <tr class="cursor-pointer transition-colors even:bg-slate-50/50 hover:bg-emerald-50/70 focus-within:bg-emerald-50/70" data-id="{{ $due->id }}" onclick="window.location.href='{{ route('dues.show', $due) }}'">
                         <td class="px-3 py-3" onclick="event.stopPropagation()">
                             @unless ($due->is_opening)<input type="checkbox" class="row-check rounded border-slate-300 text-slate-700 cursor-pointer" value="{{ $due->id }}" data-status="{{ $due->status }}">@endunless
                         </td>

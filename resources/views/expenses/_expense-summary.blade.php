@@ -10,7 +10,7 @@
 
 <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div class="p-4 md:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div class="-mx-4 -mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-emerald-50 p-4 shadow-[inset_0_-1px_0_var(--color-emerald-100)] md:-mx-6 md:-mt-6 md:p-6">
             <div class="min-w-0">
                 <p class="break-words text-sm font-semibold text-slate-600">{{ $expense->expense_relation->label() }}{{ $expenseCategory ? ' · '.$expenseCategory : '' }}</p>
                 <h1 class="mt-1.5 break-words text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $expenseTitle }}</h1>
@@ -18,7 +18,7 @@
             <span class="inline-flex shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold {{ $status[1] }}">{{ $status[0] }}</span>
         </div>
 
-        <div class="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
+        <div class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
             @if ($expense->account)
                 <div class="flex min-w-0 items-center gap-3">
                     <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
@@ -54,10 +54,10 @@
                     <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-slate-950 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($expense->amount, 2, ',', '.') }} TL</p>
                 </div>
             </div>
-            <div class="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 sm:p-4">
+            <div class="min-w-0 rounded-xl border p-3.5 sm:p-4 {{ $paid > 0 ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50' }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block">
-                    <h2 class="text-sm font-semibold text-emerald-700">Ödenen</h2>
-                    <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-emerald-700 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($paid, 2, ',', '.') }} TL</p>
+                    <h2 class="text-sm font-semibold {{ $paid > 0 ? 'text-emerald-700' : 'text-slate-600' }}">Ödenen</h2>
+                    <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:mt-1.5 md:text-2xl {{ $paid > 0 ? 'text-emerald-700' : 'text-slate-950' }}">{{ number_format($paid, 2, ',', '.') }} TL</p>
                 </div>
             </div>
             <div class="min-w-0 rounded-xl border p-3.5 sm:p-4 {{ $remaining > 0 ? 'border-amber-200 bg-amber-100/70' : 'border-slate-200 bg-slate-50' }}">

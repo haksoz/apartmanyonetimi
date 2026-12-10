@@ -185,7 +185,7 @@
                         $isOverdue = ! $expense->is_paid && $expense->due_date && $expense->due_date->isPast();
                         $remaining = $expense->remaining_amount ?? $expense->amount;
                     @endphp
-                    <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="window.location.href='{{ route('expenses.show', $expense) }}'">
+                    <tr class="cursor-pointer transition-colors hover:bg-emerald-50/70 focus-within:bg-emerald-50/70" onclick="window.location.href='{{ route('expenses.show', $expense) }}'">
                         <td class="px-3 py-3">
                             <div class="text-slate-900 font-medium">
                                 {{ $expense->description ?? '-' }}
@@ -194,7 +194,9 @@
                                 @endif
                             </div>
                             @if ($expense->account)
-                                <div class="text-xs text-slate-500 mt-1">{{ $expense->account->name }}</div>
+                                <div class="mt-1.5">
+                                    <span class="inline-block max-w-full break-words rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">{{ $expense->account->name }}</span>
+                                </div>
                             @endif
                         </td>
                         <td class="px-3 py-3">
