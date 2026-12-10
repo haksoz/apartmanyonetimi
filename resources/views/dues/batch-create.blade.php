@@ -155,7 +155,7 @@
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                         <input type="hidden" name="due_type" value="{{ $selectedDueType }}">
                         <p class="text-sm font-semibold text-emerald-800">{{ \App\Enums\DueType::from($selectedDueType)->label() }}</p>
-                        <p class="mt-1 text-xs text-emerald-700">{{ $selectedDueType === 'aidat' ? 'Apartmanın ortak kullanım ve düzenli giderleri için borçlandırma.' : 'Demirbaş, yenileme ve benzeri işler için kat maliklerine borçlandırma.' }}</p>
+                        <p class="mt-1 text-xs text-emerald-700">{{ \App\Enums\DueType::from($selectedDueType)->description() }}</p>
                         @error('due_type')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                     </div>
 
@@ -261,11 +261,7 @@
                     Borçlanacak Kişiler <span class="font-normal text-slate-500">(Borç türüne göre otomatik belirlenir.)</span>
                 </h3>
                 <p id="target-audience-summary" aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                    @if($selectedDueType === 'malik_payi')
-                        Sadece kat malikleri borçlandırılır.
-                    @else
-                        <strong>Kiracı öncelikli</strong>: varsa <strong>kiracı</strong>, yoksa <strong>kat maliki</strong> borçlandırılır.
-                    @endif
+                    @include('dues._type-recipient', ['dueType' => \App\Enums\DueType::from($selectedDueType)])
                 </p>
             </div>
 

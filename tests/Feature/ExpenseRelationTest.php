@@ -106,7 +106,7 @@ class ExpenseRelationTest extends TestCase
     {
         $this->get(route('expenses.index'))->assertOk()->assertSee('Gider Türünü Seçin')
             ->assertSeeText('Daire Sakini Gideri')
-            ->assertSeeText('Temizlik, elektrik, su, ısınma vb. kullanım ve işletme giderleri. Dairelerin tüketimlerine göre paylaştırılan giderler de bu kapsamdadır.');
+            ->assertSeeText('Temizlik, elektrik, su, ısınma gibi daire sakinlerinin karşılayacağı kullanım ve işletme giderleri.');
         $this->get(route('expenses.create'))->assertOk()->assertViewIs('expenses.select-type');
         $this->get(route('expenses.create', ['expense_relation' => 'invalid']))
             ->assertOk()->assertViewIs('expenses.select-type');
@@ -168,8 +168,8 @@ class ExpenseRelationTest extends TestCase
         $this->get(route('expenses.edit', $expense))->assertOk()
             ->assertSee('Gider Türü')->assertDontSee('Gideri İlişkilendir')
             ->assertSee('Daire Sakini Gideri')->assertDontSee('İşletme Gideri')
-            ->assertSee('Temizlik, elektrik, su, ısınma vb. kullanım ve işletme giderleri. Dairelerin tüketimlerine göre paylaştırılan giderler de bu kapsamdadır.')
-            ->assertSee('Demirbaş, yenileme vb. kat maliklerinin karşılayacağı giderler.')
+            ->assertSee('Temizlik, elektrik, su, ısınma gibi daire sakinlerinin karşılayacağı kullanım ve işletme giderleri.')
+            ->assertSee('Demirbaş ve bina yatırımları gibi kat maliklerinin karşılayacağı giderler.')
             ->assertSee('Bu seçim tek başına borçlandırma oluşturmaz.')
             ->assertSeeInOrder(['id="expense-type-field"', 'for="account_id"', 'for="category_id"'], false)
             ->assertSee('name="expense_relation" value="'.$relation.'"', false);

@@ -15,6 +15,14 @@ enum DueType: string
         };
     }
 
+    public function description(): string
+    {
+        return match ($this) {
+            self::Aidat => 'Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.',
+            self::MalikPayi => 'Demirbaş ve bina yatırımları gibi giderler için borçlandırma.',
+        };
+    }
+
     public static function options(): array
     {
         return array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], self::cases());

@@ -109,6 +109,8 @@ class DuePageTest extends TestCase
             ->actingAs($user)
             ->get(route('dues.index'))
             ->assertStatus(200)
+            ->assertSee('<strong>Varsa kiracıya, yoksa kat malikine</strong>', false)
+            ->assertSee('<strong>yalnızca kat malikine</strong>', false)
             ->assertSee('Henüz aidat kaydı yok.');
     }
 
@@ -1552,6 +1554,13 @@ class DuePageTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
+            ->get(route('dues.edit', $due))
+            ->assertOk()
+            ->assertSeeText('Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.')
+            ->assertSee('<strong>Varsa kiracıya, yoksa kat malikine</strong>', false);
+
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->actingAs($user)
             ->patch(route('dues.update', $due), [
                 'account_id' => $account->id,
                 'due_type' => \App\Enums\DueType::Aidat->value,
@@ -1800,8 +1809,8 @@ class DuePageTest extends TestCase
             ->assertViewHas('accounts', fn ($accounts) => $accounts->contains('id', $owner->id) && ! $accounts->contains('id', $tenant->id))
             ->assertViewHas('categories', fn ($categories) => $categories->every(fn ($category) => $category->allow_malik_payi));
         $this->get(route('dues.batch.create', ['due_type' => 'aidat']))->assertOk()
-            ->assertSee('Apartmanın ortak kullanım ve düzenli giderleri için borçlandırma.')
-            ->assertSee('<strong>Kiracı öncelikli</strong>: varsa <strong>kiracı</strong>, yoksa <strong>kat maliki</strong> borçlandırılır.', false)
+            ->assertSee('Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.')
+            ->assertSee('<strong>Varsa kiracıya, yoksa kat malikine</strong> borç yazılır.', false)
             ->assertSee('type="hidden" name="due_type" value="aidat"', false)
             ->assertDontSee('type="radio" name="due_type"', false)
             ->assertDontSee('<select id="due_type"', false)

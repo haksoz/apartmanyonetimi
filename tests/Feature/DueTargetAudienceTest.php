@@ -88,9 +88,11 @@ class DueTargetAudienceTest extends TestCase
             ->assertSee('Borç Türünü Seçin')
             ->assertSeeTextInOrder([
                 'Daire Sakini Borcu',
-                'Aidat, kullanım, işletme ve tüketim giderleri için borçlandırma. Varsa kiracıya, yoksa kat malikine uygulanır.',
+                'Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.',
+                'Varsa kiracıya, yoksa kat malikine',
                 'Kat Maliki Borcu',
-                'Demirbaş, yenileme vb. işler için kat maliklerine borçlandırma.',
+                'Demirbaş ve bina yatırımları gibi giderler için borçlandırma.',
+                'yalnızca kat malikine',
             ])
             ->assertSee('data-due-picker-type="aidat"', false)
             ->assertSee('data-due-picker-type="malik_payi"', false);

@@ -8,6 +8,7 @@
         $individualTitle = \App\Enums\DueType::from($selectedDueType)->label().' Oluştur';
         $lockedAccount = $accounts->firstWhere('id', (int) ($selectedAccountId ?? 0));
         $selectedDueType = $lockedAccount?->type === \App\Models\Account::TYPE_TENANT ? 'aidat' : old('due_type', $selectedDueType);
+        $dueType = \App\Enums\DueType::from($selectedDueType);
     @endphp
 
     @if ($selectedAccount)
@@ -48,8 +49,9 @@
             <div class="grid gap-5 md:grid-cols-2 {{ $selectedAccount ? 'mt-5 border-t border-slate-100 pt-5' : '' }}">
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 md:col-span-2">
                         <input type="hidden" name="due_type" value="{{ $selectedDueType }}">
-                        <p class="text-sm font-semibold text-emerald-800">{{ \App\Enums\DueType::from($selectedDueType)->label() }}</p>
-                        <p class="mt-1 text-xs text-emerald-700">{{ $selectedDueType === 'aidat' ? 'Apartmanın ortak kullanım ve düzenli giderleri için borçlandırma.' : 'Demirbaş, yenileme ve benzeri işler için kat maliklerine borçlandırma.' }}</p>
+                        <p class="text-sm font-semibold text-emerald-800">{{ $dueType->label() }}</p>
+                        <p class="mt-1 text-xs text-emerald-700">{{ $dueType->description() }}</p>
+                        <p class="mt-1 text-xs text-emerald-900">@include('dues._type-recipient')</p>
                         @error('due_type')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                     </div>
                 <div class="min-w-0">

@@ -6,11 +6,13 @@
     <div id="due-picker-types" class="space-y-2">
         <button type="button" data-due-picker-type="aidat" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
             <span data-due-picker-label class="block text-sm font-semibold">{{ \App\Enums\DueType::Aidat->label() }}</span>
-            <span class="mt-1 block text-xs leading-relaxed text-slate-500">Aidat, kullanım, işletme ve tüketim giderleri için borçlandırma. Varsa kiracıya, yoksa kat malikine uygulanır.</span>
+            <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ \App\Enums\DueType::Aidat->description() }}</span>
+            <span data-due-picker-recipient class="mt-2 block text-xs text-emerald-900">@include('dues._type-recipient', ['dueType' => \App\Enums\DueType::Aidat])</span>
         </button>
         <button type="button" data-due-picker-type="malik_payi" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">
             <span data-due-picker-label class="block text-sm font-semibold">{{ \App\Enums\DueType::MalikPayi->label() }}</span>
-            <span class="mt-1 block text-xs leading-relaxed text-slate-500">Demirbaş, yenileme vb. işler için kat maliklerine borçlandırma.</span>
+            <span class="mt-1 block text-xs leading-relaxed text-slate-500">{{ \App\Enums\DueType::MalikPayi->description() }}</span>
+            <span data-due-picker-recipient class="mt-2 block text-xs text-emerald-900">@include('dues._type-recipient', ['dueType' => \App\Enums\DueType::MalikPayi])</span>
             <span id="due-picker-tenant-note" hidden class="mt-2 block text-xs text-amber-700">Kiracı hesabına Kat Maliki Borcu yazılamaz. Kat malikinin hesap sayfasından ilerleyin.</span>
         </button>
     </div>
@@ -19,7 +21,7 @@
             <p id="due-picker-selection" class="text-sm font-semibold text-emerald-700"></p>
             <button type="button" id="due-picker-back" class="text-xs font-semibold text-slate-600 hover:text-slate-950">Geri</button>
         </div>
-        <p class="mb-4 text-sm text-slate-500">Borçlandırma yöntemini seçin.</p>
+        <p id="due-picker-method-recipient" class="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900"></p>
         <div class="space-y-2">
             @foreach (['fixed' => ['Sabit Tutar', 'Her daireye aynı tutarı uygula'], 'manual' => ['Tutardan Hesapla', 'Toplam tutarı dairelere dağıt'], 'expenses' => ['Giderden Hesapla', 'Dönem giderlerini dairelere dağıt']] as $method => [$title, $description])
                 <button type="button" data-due-picker-method="{{ $method }}" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
@@ -71,6 +73,10 @@
             }
             title.textContent = 'Borçlandırma Yöntemini Seçin';
             document.getElementById('due-picker-selection').textContent = button.querySelector('[data-due-picker-label]').textContent;
+            const recipient = button.querySelector('[data-due-picker-recipient]');
+            document.getElementById('due-picker-method-recipient').replaceChildren(
+                ...Array.from(recipient.childNodes, node => node.cloneNode(true))
+            );
             types.hidden = true;
             methods.hidden = false;
             document.getElementById('due-picker-back').focus();

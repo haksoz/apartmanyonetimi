@@ -100,7 +100,7 @@
         <dl class="mt-3 space-y-2 text-sm">
             <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-sky-950">
                 <dt class="font-semibold">Aidat kime yazılır?</dt>
-                <dd class="mt-1 leading-relaxed">Aidat, dönemde kiracı varsa <strong>kiracıya</strong>, yoksa <strong>kat malikine</strong> yazılır.</dd>
+                <dd class="mt-1 leading-relaxed">@include('dues._type-recipient', ['dueType' => \App\Enums\DueType::Aidat])</dd>
             </div>
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-950">
                 <dt class="font-semibold">Aidat ne zaman oluşturulur?</dt>

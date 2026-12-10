@@ -1655,7 +1655,7 @@ class FinancialPlanningTest extends TestCase
                 'Oluşturma ve Durum',
                 'Oluşacak Aidat Açıklaması',
                 'Aidat kime yazılır?',
-                'Aidat, dönemde kiracı varsa kiracıya, yoksa kat malikine yazılır.',
+                'Varsa kiracıya, yoksa kat malikine borç yazılır.',
                 'Aidat ne zaman oluşturulur?',
                 'Aktif planın aidatları her ay belirlediğiniz oluşturma gününde otomatik oluşturulur.',
                 'Kayıt Öncesi Özeti İncele',
