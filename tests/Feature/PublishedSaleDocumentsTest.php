@@ -40,11 +40,11 @@ class PublishedSaleDocumentsTest extends TestCase
         [$ahmet, $apartment] = $this->apartmentFor('Ahmet');
 
         $this->actingAs($ahmet)
-            ->get(route('subscriber.dashboard'))
+            ->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->assertOk()
             ->assertSee('AİDATCEP MESAFELİ SATIŞ SÖZLEŞMESİ')
             ->assertSee('AİDATCEP ÖN BİLGİLENDİRME FORMU')
-            ->assertDontSee('Bu sayfa için içerik hazırlanmaktadır.');
+            ->assertDontSee('Bu kabul sırasında belge metni saklanmamış.');
 
         $order = $this->place($ahmet, $apartment);
 

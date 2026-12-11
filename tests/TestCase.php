@@ -6,6 +6,29 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+        // Validate resolved Laravel config before any database-testing trait runs.
+        // This remains effective even if PHPUnit's bootstrap is overridden.
+        $driver = $app['config']->get('database.default');
+        $database = (string) $app['config']->get('database.connections.'.$driver.'.database');
+        if (! (($driver === 'sqlite' && $database === ':memory:')
+            || ($driver === 'mysql' && preg_match('/^aidatcep_[a-z0-9]+_test_[a-z0-9_]+$/D', $database)))) {
+            throw new \RuntimeException('Application databases are forbidden in tests; resolved config is not an isolated test database.');
+        }
+        if ($driver === 'mysql' && getenv('CONTRACT_TEST_MYSQL_DATADIR')) {
+            $connection = $app['db']->connection();
+            $identity = $connection->selectOne('SELECT @@datadir AS datadir, @@port AS port');
+            if (realpath($identity->datadir) !== realpath(getenv('CONTRACT_TEST_MYSQL_DATADIR'))
+                || (int) $identity->port !== (int) getenv('DB_PORT') || (int) $identity->port === 3306) {
+                throw new \RuntimeException('Resolved MySQL test server identity mismatch.');
+            }
+        }
+
+        return $app;
+    }
+
     protected function saveAssessmentPlan(string $url, array $payload, string $method = 'post'): \Illuminate\Testing\TestResponse
     {
         $preview = $this->{$method}($url, $payload);

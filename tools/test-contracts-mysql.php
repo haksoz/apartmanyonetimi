@@ -1,0 +1,89 @@
+<?php
+
+// Separate MySQL process, datadir and port. Never reads .env or connects to the app server.
+require dirname(__DIR__).'/vendor/autoload.php';
+
+use Symfony\Component\Process\Process;
+
+$root = dirname(__DIR__);
+$runId = bin2hex(random_bytes(8));
+$directory = $root.'/storage/framework/testing/contracts-mysql-'.$runId;
+mkdir($directory, 0700, true);
+file_put_contents($directory.'/.gitignore', "*\n!.gitignore\n");
+$dataDirectory = $directory.'/data';
+mkdir($dataDirectory, 0700);
+$binaries = 'C:/Program Files/MySQL/MySQL Server 8.0/bin';
+$socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+if (! $socket) {
+    throw new RuntimeException('Cannot allocate isolated test port.');
+}
+$port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+fclose($socket);
+if ($port === 3306 || $port < 1024) {
+    throw new RuntimeException('Unsafe test port.');
+}
+$initialize = new Process([$binaries.'/mysqld.exe', '--no-defaults', '--initialize-insecure', '--basedir='.dirname($binaries), '--datadir='.$dataDirectory, '--console']);
+$initialize->setTimeout(120);
+$initialize->mustRun();
+$server = new Process([$binaries.'/mysqld.exe', '--no-defaults', '--basedir='.dirname($binaries), '--datadir='.$dataDirectory,
+    '--port='.$port, '--bind-address=127.0.0.1', '--mysqlx=0', '--skip-log-bin', '--innodb-flush-log-at-trx-commit=2', '--console']);
+$server->setTimeout(null);
+$server->start();
+$pdo = null;
+$exitCode = 1;
+try {
+    $deadline = microtime(true) + 45;
+    while ($pdo === null) {
+        if (! $server->isRunning() || microtime(true) > $deadline) {
+            throw new RuntimeException('Isolated MySQL did not start: '.$server->getErrorOutput());
+        }
+        try {
+            $pdo = new PDO('mysql:host=127.0.0.1;port='.$port.';charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        } catch (PDOException $e) {
+            usleep(100000);
+        }
+    }
+    $identity = $pdo->query('SELECT @@datadir AS datadir, @@port AS port, VERSION() AS version')->fetch(PDO::FETCH_ASSOC);
+    if (realpath($identity['datadir']) !== realpath($dataDirectory) || (int) $identity['port'] !== $port || ! preg_match('/^8\.0\.45(?:$|-)/', $identity['version'])) {
+        throw new RuntimeException('Test server identity mismatch.');
+    }
+    $database = 'aidatcep_contract_test_'.$runId;
+    $pdo->exec('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    $environment = [
+        'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_URL' => '',
+        'DB_HOST' => '127.0.0.1', 'DB_PORT' => (string) $port, 'DB_DATABASE' => $database,
+        'DB_USERNAME' => 'root', 'DB_PASSWORD' => '',
+        'CONTRACT_TEST_MYSQL_DATADIR' => realpath($dataDirectory),
+        'APP_CONFIG_CACHE' => $directory.'/unused-config.php', 'APP_ROUTES_CACHE' => $directory.'/unused-routes.php',
+    ];
+    echo 'Motor: MySQL '.$identity['version'].'; ayrı sunucu portu: '.$port.'; test veritabanı: '.$database.PHP_EOL;
+    $process = new Process([
+        PHP_BINARY, 'vendor/bin/phpunit', '--bootstrap', 'tests/Support/contract-test-bootstrap.php',
+        '--stop-on-error', '--log-junit', $directory.'/junit.xml',
+        'tests/Feature/Admin/ContractManagementTest.php',
+        'tests/Feature/Admin/ContractManagementMigrationTest.php',
+        'tests/Feature/LegalDocumentVersionTest.php',
+        'tests/Feature/LegalPlaceholderTest.php',
+        'tests/Feature/LegalConsentTest.php',
+        'tests/Feature/PublishedSaleDocumentsTest.php',
+        'tests/Feature/Admin/ContractPublicationConcurrencyTest.php',
+    ], $root, $environment);
+    $process->setTimeout(600);
+    $exitCode = $process->run(function ($type, $output) use ($directory) {
+        file_put_contents($directory.'/test-output.txt', $output, FILE_APPEND);
+        echo $output;
+    });
+} finally {
+    if ($pdo) {
+        try {
+            $pdo->exec('SHUTDOWN');
+        } catch (PDOException $e) {
+        }
+    }
+    if ($server->isRunning()) {
+        $server->wait();
+    }
+    file_put_contents($directory.'/server-output.txt', $server->getErrorOutput());
+    echo 'Ayrı test sunucusu kapatıldı; uygulama sunucusuna bağlanılmadı.'.PHP_EOL;
+}
+exit($exitCode);

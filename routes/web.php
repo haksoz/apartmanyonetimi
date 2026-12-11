@@ -355,6 +355,14 @@ Route::post('admin/impersonate/leave', [AdminImpersonateController::class, 'leav
     ->middleware('auth');
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
+    Route::prefix('contracts')->name('contracts.')->controller(\App\Http\Controllers\Admin\AdminContractController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('{contract}/edit', 'edit')->name('edit');
+        Route::put('{contract}', 'update')->name('update');
+        Route::post('{contract}/preview', 'preview')->name('preview');
+        Route::post('{contract}/publish', 'publish')->name('publish');
+        Route::get('{contract}/versions/{version}', 'show')->name('versions.show');
+    });
     Route::get('checkout-journeys', [\App\Http\Controllers\Admin\AdminCheckoutJourneyController::class, 'index'])->name('checkout-journeys.index');
     Route::get('checkout-journeys/{journey}', [\App\Http\Controllers\Admin\AdminCheckoutJourneyController::class, 'show'])->name('checkout-journeys.show');
     Route::get('card-transactions', [\App\Http\Controllers\Admin\AdminCardTransactionController::class, 'index'])->name('card-transactions.index');

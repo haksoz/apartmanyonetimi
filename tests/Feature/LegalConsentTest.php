@@ -107,7 +107,7 @@ class LegalConsentTest extends TestCase
 
     public function test_apartment_opening_ignores_paid_choice_and_does_not_store_a_sale(): void
     {
-        $user = User::factory()->withBankTransfer()->create();
+        $user = User::factory()->withBankTransfer()->withApartmentQuota(1)->create();
         $payload = [
             'name' => 'Ücretli Blok',
             'address' => 'Adres',
