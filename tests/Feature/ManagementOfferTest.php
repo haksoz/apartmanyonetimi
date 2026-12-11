@@ -76,7 +76,7 @@ class ManagementOfferTest extends TestCase
         $this->actingAs($member)
             ->get(route('management-offers.show', $offer))
             ->assertOk()
-            ->assertSee('Kat maliki ve kiracı verileri bildirimini');
+            ->assertSee('Kat maliki ve kiracı bilgilerini girmeye yetkiliyim.');
 
         $this->actingAs($member)
             ->post(route('management-offers.accept', $offer), [
@@ -219,9 +219,9 @@ class ManagementOfferTest extends TestCase
         $this->actingAs($manager)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertSee('apartman yönetmek istiyorum', false)
-            ->assertSee('Ücretsiz 1 apartman oluşturabilir ve yönetebilirsiniz.', false)
-            ->assertSee('Kuruluma git', false);
+            ->assertDontSee('id="apartment-management"', false)
+            ->assertSee('Apartman Oluştur')
+            ->assertSee(route('profile.open-apartment'), false);
 
         $former = User::factory()->create(['role' => 'manager']);
         UserQuotaOverride::query()->create([
@@ -233,8 +233,8 @@ class ManagementOfferTest extends TestCase
         $this->actingAs($former)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertSee('apartman yönetmek istiyorum', false)
-            ->assertSee('Kuruluma git', false);
+            ->assertDontSee('id="apartment-management"', false)
+            ->assertSee(route('profile.open-apartment'), false);
 
         $this->actingAs($former)
             ->post(route('profile.open-apartment'))
@@ -262,9 +262,11 @@ class ManagementOfferTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'Onaylanan belgeler',
-                "AidatCep'te apartman yönetmek istiyorum",
-                UserApartmentQuota::CONTACT_MESSAGE,
-            ]);
+                'AidatCep’te apartman yönetimi',
+                'Apartman oluşturma hakkı talep etmek',
+            ])
+            ->assertSee('mailto:info@aidatcep.com', false)
+            ->assertDontSee(route('profile.open-apartment'), false);
 
         $this->actingAs($member)
             ->post(route('profile.open-apartment'))
@@ -305,14 +307,14 @@ class ManagementOfferTest extends TestCase
         $this->actingAs($manager)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertDontSee("AidatCep'te apartman yönetmek istiyorum");
+            ->assertDontSee('id="apartment-management"', false);
 
         app(LegalConsent::class)->recordMembership($member, request());
 
         $this->actingAs($member)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertDontSee("AidatCep'te apartman yönetmek istiyorum");
+            ->assertDontSee('id="apartment-management"', false);
     }
 
     public function test_registering_an_existing_email_sends_the_person_to_login_or_the_invite(): void

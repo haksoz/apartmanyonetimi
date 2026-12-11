@@ -45,11 +45,11 @@ class ReportDueTypeEnhancementsTest extends TestCase
 
         $aidat = $this->get(route('reports.due-collection', ['year' => 2026, 'due_type' => 'aidat']))->assertOk();
         $this->assertSame('partial', $aidat->viewData('matrix')[$this->resident->id][1]);
-        $this->assertSame('Aidat Tahsilat Raporu', $aidat->viewData('reportTitle'));
+        $this->assertSame('Daire Sakini Borçları Tahsilat Raporu', $aidat->viewData('reportTitle'));
 
         $malik = $this->get(route('reports.due-collection', ['year' => 2026, 'due_type' => 'malik_payi']))->assertOk();
         $this->assertSame('overdue', $malik->viewData('matrix')[$this->resident->id][1]);
-        $this->assertSame('Kat Maliki Payı Tahsilat Raporu', $malik->viewData('reportTitle'));
+        $this->assertSame('Kat Maliki Borçları Tahsilat Raporu', $malik->viewData('reportTitle'));
     }
 
     public function test_overdue_and_annual_reports_filter_by_due_type(): void
@@ -66,7 +66,7 @@ class ReportDueTypeEnhancementsTest extends TestCase
 
         $annual = $this->get(route('reports.annual-activity', ['year' => 2026, 'due_type' => 'malik_payi']))->assertOk();
         $this->assertSame(350.0, $annual->viewData('totalDues'));
-        $this->assertSame('Kat Maliki Payı', $annual->viewData('dueTypeLabel'));
+        $this->assertSame('Kat Maliki Borcu', $annual->viewData('dueTypeLabel'));
         $this->assertSame(300.0, $annual->viewData('monthlyData')[1]['dues']);
         $this->assertSame(50.0, $annual->viewData('monthlyData')[2]['dues']);
         $this->assertSame(0.0, $annual->viewData('monthlyData')[10]['dues']);

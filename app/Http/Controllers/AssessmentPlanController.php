@@ -13,6 +13,7 @@ use App\Support\AssessmentPlanSummary;
 use App\Support\AssessmentWorkCategory;
 use App\Support\CurrentApartment;
 use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,8 @@ use Illuminate\Validation\Rule;
 
 class AssessmentPlanController extends Controller
 {
+    private const CLOSED_EDIT_MESSAGE = 'Oluşturulmayı bekleyen taksit kalmadığı için plan düzenlenemez.';
+
     public function __construct(private readonly AssessmentPlanGenerator $generator) {}
 
     public function create(CurrentApartment $currentApartment)
@@ -48,12 +51,12 @@ class AssessmentPlanController extends Controller
         }
         $this->authorizeFeature($apartment);
         $input = $request->validate([
-            'total_amount' => ['required', 'numeric', 'min:0.01'],
+            'total_amount' => ['required', 'numeric', 'min:1', 'multiple_of:1'],
             'installment_count' => ['required', 'integer', 'min:1', 'max:60'],
             'distribution_type' => ['required', Rule::in([
                 DuePlan::DISTRIBUTION_EQUAL, DuePlan::DISTRIBUTION_SQUARE_METERS, DuePlan::DISTRIBUTION_SHARE_COEFFICIENT,
             ])],
-        ]);
+        ], ['total_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.']);
 
         return response()->json($this->generator->groupedPreview(new AssessmentPlan([
             ...$input, 'apartment_id' => $apartment->id,
@@ -75,32 +78,42 @@ class AssessmentPlanController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'due_type' => ['required', Rule::in(array_column(AssessmentPlan::debtTypes(), 'value'))],
-            'total_amount' => ['required', 'numeric', 'min:0.01'],
-            'distribution_type' => ['required', Rule::in([
-                DuePlan::DISTRIBUTION_EQUAL,
-                DuePlan::DISTRIBUTION_SQUARE_METERS,
-                DuePlan::DISTRIBUTION_SHARE_COEFFICIENT,
-            ])],
+            ...$this->scheduleRules($apartment),
+            'total_amount' => ['required', 'numeric', 'min:1', 'multiple_of:1'],
             'category_mode' => ['required', Rule::in(['new', 'existing'])],
             'category_name' => ['exclude_unless:category_mode,new', 'required', 'string', 'max:255'],
             'category_id' => ['exclude_unless:category_mode,existing', 'required', 'integer',
                 Rule::exists('categories', 'id')->where('apartment_id', $apartment->id)
                     ->where(DueType::tryFrom((string) $request->input('due_type'))?->categoryPermission() ?? 'allow_malik_payi', true)->where('is_active', true)->whereNull('deleted_at')],
-            'installment_count' => ['required', 'integer', 'min:1', 'max:60'],
-            'start_period' => ['required', 'date_format:Y-m'],
-            'due_day' => ['required', 'integer', 'min:1', 'max:28'],
-            'due_interval_months' => ['required', 'integer', 'min:1', 'max:12'],
-            'generation_mode' => ['required', Rule::in([
-                AssessmentPlan::GENERATION_CREATE_ALL_NOW,
-                AssessmentPlan::GENERATION_ON_SCHEDULE,
-            ])],
             'generate_day' => ['required', 'integer', 'min:1', 'max:28'],
             'include_past_installments' => ['nullable', 'boolean'],
             'is_active' => ['boolean'],
+        ], [
+            'start_period.after_or_equal' => 'Başlangıç ayı, apartmanın açılış ayından önce olamaz.',
+            'total_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.',
         ]);
 
 
         return $this->preview($request, $apartment, $validated);
+    }
+
+    private function scheduleRules(Apartment $apartment): array
+    {
+        $minimumStartPeriod = $apartment->account_opening_date?->format('Y-m');
+
+        return [
+            'total_amount' => ['required', 'numeric', 'min:0.01'],
+            'distribution_type' => ['required', Rule::in([
+                DuePlan::DISTRIBUTION_EQUAL, DuePlan::DISTRIBUTION_SQUARE_METERS, DuePlan::DISTRIBUTION_SHARE_COEFFICIENT,
+            ])],
+            'installment_count' => ['required', 'integer', 'min:1', 'max:60'],
+            'start_period' => ['bail', 'required', 'date_format:Y-m', ...($minimumStartPeriod ? ['after_or_equal:'.$minimumStartPeriod] : [])],
+            'due_day' => ['required', 'integer', 'min:1', 'max:28'],
+            'due_interval_months' => ['required', 'integer', 'min:1', 'max:12'],
+            'generation_mode' => ['required', Rule::in([
+                AssessmentPlan::GENERATION_CREATE_ALL_NOW, AssessmentPlan::GENERATION_ON_SCHEDULE,
+            ])],
+        ];
     }
 
     public function show(CurrentApartment $currentApartment, AssessmentPlan $assessmentPlan, Request $request)
@@ -117,7 +130,7 @@ class AssessmentPlanController extends Controller
         $assessmentPlan->load([
             'installments.lines.unit',
             'installments.lines.due',
-            'unitShares.unit',
+            'unitShares',
             'category',
         ]);
 
@@ -151,12 +164,14 @@ class AssessmentPlanController extends Controller
         }
         abort_unless($assessmentPlan->apartment_id === $apartment->id && $installment->assessment_plan_id === $assessmentPlan->id, 404);
         $this->authorizeFeature($apartment);
-        abort_unless($installment->status === AssessmentInstallment::STATUS_GENERATED, 422);
+        $pending = $installment->status === AssessmentInstallment::STATUS_PENDING;
+        abort_unless($pending || $installment->status === AssessmentInstallment::STATUS_GENERATED, 422);
 
         $count = $this->generator->generateInstallment($assessmentPlan, $installment);
+        $status = $pending ? "{$count} borç oluşturuldu." : "{$count} eksik borç oluşturuldu. Mevcut borçlar korundu.";
 
         return redirect()->route('assessment-plans.show', $assessmentPlan)
-            ->with('status', $count > 0 ? "{$count} eksik borç oluşturuldu. Mevcut borçlar korundu." : 'Yeni borç oluşturulmadı. Plan durumunu ve daire hesaplarını kontrol edin.');
+            ->with('status', $count > 0 ? $status : 'Yeni borç oluşturulmadı. Plan durumunu ve daire hesaplarını kontrol edin.');
     }
 
     public function update(Request $request, CurrentApartment $currentApartment, AssessmentPlan $assessmentPlan)
@@ -170,32 +185,83 @@ class AssessmentPlanController extends Controller
         }
         $this->authorizeFeature($apartment);
 
+        if (! $assessmentPlan->hasPendingInstallments()) {
+            return redirect()->route('assessment-plans.show', $assessmentPlan)->with('error', self::CLOSED_EDIT_MESSAGE);
+        }
+
+        $scheduleRules = $this->scheduleRules($apartment);
+        $editingSchedule = $request->hasAny(array_keys($scheduleRules));
+        if ($editingSchedule && ! $assessmentPlan->canReviseDistribution()) {
+            return redirect()->route('assessment-plans.show', $assessmentPlan)
+                ->with('error', 'Oluşturulmuş veya iptal edilmiş taksitler varken planın tutarı ve takvimi değiştirilemez.');
+        }
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'generate_day' => ['required', 'integer', 'min:1', 'max:28'],
             'is_active' => ['required', 'boolean'],
+            ...($editingSchedule ? $scheduleRules : []),
+        ], [
+            'start_period.after_or_equal' => 'Başlangıç ayı, apartmanın açılış ayından önce olamaz.',
         ]);
 
-        return $this->preview($request, $apartment, $validated, $assessmentPlan);
+        $rebuildDistribution = false;
+        if ($editingSchedule) {
+            $validated['total_amount'] = (float) $validated['total_amount'];
+            $schedule = array_intersect_key($validated, $scheduleRules);
+            $rebuildDistribution = array_diff_assoc($schedule, $assessmentPlan->scheduleSettings()) !== [];
+            if ($rebuildDistribution) {
+                $request->validate(['total_amount' => 'required|numeric|min:1|multiple_of:1'], [
+                    'total_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.',
+                ]);
+            } else {
+                $validated = array_diff_key($validated, $scheduleRules);
+            }
+        }
+
+        return $this->preview($request, $apartment, $validated, $assessmentPlan, $rebuildDistribution);
     }
 
-    private function preview(Request $request, Apartment $apartment, array $input, ?AssessmentPlan $plan = null)
+    private function preview(Request $request, Apartment $apartment, array $input, ?AssessmentPlan $plan = null, bool $rebuildDistribution = false)
     {
         unset($input['include_past_installments']);
         $input['is_active'] = $request->boolean('is_active', true);
         $pending = [
             'apartment_id' => $apartment->id, 'user_id' => auth()->id(), 'plan_id' => $plan?->id,
-            'input' => $input, 'include_past' => false, 'current_action' => null,
+            'input' => $input, 'include_past' => false, 'current_action' => null, 'rebuild_distribution' => $rebuildDistribution,
         ];
+        if ($plan === null || $rebuildDistribution) {
+            $pending['include_past'] = $input['generation_mode'] === AssessmentPlan::GENERATION_ON_SCHEDULE
+                && $input['start_period'] < now()->format('Y-m');
+            $pending = $this->applyPastSchedule($pending);
+        }
 
         return $this->confirmationView($request, $pending, $plan);
+    }
+
+    private function applyPastSchedule(array $pending): array
+    {
+        $input = $pending['input'];
+        $lastPeriod = CarbonImmutable::createFromFormat('!Y-m', $input['start_period'])
+            ->addMonthsNoOverflow(((int) $input['installment_count'] - 1) * (int) $input['due_interval_months']);
+
+        if ($lastPeriod->lt(now()->startOfMonth())) {
+            $pending['input']['generation_mode'] = AssessmentPlan::GENERATION_CREATE_ALL_NOW;
+            $pending['include_past'] = true;
+            $pending['past_required'] = true;
+        }
+
+        return $pending;
     }
 
     private function confirmationView(Request $request, array $pending, ?AssessmentPlan $plan, bool $changed = false)
     {
         $proposed = $plan ? clone $plan : new AssessmentPlan(['apartment_id' => $pending['apartment_id'], 'due_type' => DueType::MalikPayi]);
         $proposed->fill($pending['input']);
-        $summary = app(AssessmentPlanSummary::class)->build($proposed, $pending['input'], $pending['include_past'], $pending['current_action']);
+        $rebuildDistribution = $pending['rebuild_distribution'] ?? false;
+        if ($rebuildDistribution) {
+            $proposed->skipped_periods = [];
+        }
+        $summary = app(AssessmentPlanSummary::class)->build($proposed, $pending['input'], $pending['include_past'], $pending['current_action'], $rebuildDistribution);
         $summary['category'] = app(AssessmentWorkCategory::class)->proposal($proposed, $pending['input']);
         $pending['token'] = (string) Str::uuid();
         $pending['fingerprint'] = hash('sha256', json_encode($summary));
@@ -203,6 +269,7 @@ class AssessmentPlanController extends Controller
 
         return view('assessment-plans.confirm', [
             'proposed' => $proposed, 'summary' => $summary, 'changed' => $changed, 'token' => $pending['token'],
+            'pastRequired' => $pending['past_required'] ?? false,
         ]);
     }
 
@@ -230,20 +297,38 @@ class AssessmentPlanController extends Controller
         ]);
         $pending['include_past'] = (bool) ($decisions['include_past_installments'] ?? $pending['include_past']);
         $pending['current_action'] = $decisions['current_month_action'] ?? $pending['current_action'];
+        $rebuildDistribution = $pending['rebuild_distribution'] ?? false;
+        if ($plan === null || $rebuildDistribution) {
+            $pending = $this->applyPastSchedule($pending);
+        }
 
-        return DB::transaction(function () use ($request, $apartment, $pending, $plan) {
-            Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($request, $apartment, $pending, $plan, $rebuildDistribution) {
+            $apartment = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $locked = $plan ? AssessmentPlan::whereKey($plan->id)->lockForUpdate()->firstOrFail()
                 : new AssessmentPlan(['apartment_id' => $apartment->id, 'due_type' => DueType::MalikPayi]);
+            if ($locked->exists && ! $locked->hasPendingInstallments()) {
+                $request->session()->forget('assessment_plan_confirmation');
+
+                return redirect()->route('assessment-plans.show', $locked)->with('error', self::CLOSED_EDIT_MESSAGE);
+            }
+            if ($rebuildDistribution && ! $locked->canReviseDistribution()) {
+                $request->session()->forget('assessment_plan_confirmation');
+
+                return redirect()->route('assessment-plans.show', $locked)
+                    ->with('error', 'Planın taksit durumu değişti. Tutar ve takvim ayarlarını kaydetmeden önce planı yeniden inceleyin.');
+            }
             $proposed = clone $locked;
             $proposed->fill($pending['input']);
-            $summary = app(AssessmentPlanSummary::class)->build($proposed, $pending['input'], $pending['include_past'], $pending['current_action']);
+            if ($rebuildDistribution) {
+                $proposed->skipped_periods = [];
+            }
+            $summary = app(AssessmentPlanSummary::class)->build($proposed, $pending['input'], $pending['include_past'], $pending['current_action'], $rebuildDistribution);
             $summary['category'] = app(AssessmentWorkCategory::class)->proposal($proposed, $pending['input']);
             $changed = ! hash_equals($pending['fingerprint'], hash('sha256', json_encode($summary)));
             if ($changed || $request->boolean('update_summary') || ($summary['current_eligible'] && $pending['current_action'] === null)) {
                 return $this->confirmationView($request, $pending, $locked->exists ? $locked : null, $changed);
             }
-            $skipped = $locked->skipped_periods ?? [];
+            $skipped = $proposed->skipped_periods ?? [];
             if ($summary['current_eligible']) {
                 $skipped = array_values(array_diff($skipped, [now()->format('Y-m')]));
                 if ($pending['current_action'] === 'skip') {
@@ -257,7 +342,11 @@ class AssessmentPlanController extends Controller
             }
             $locked->skipped_periods = $skipped;
             $locked->save();
-            if ($creating) {
+            if ($rebuildDistribution) {
+                $locked->installments()->delete();
+                $locked->unitShares()->delete();
+            }
+            if ($creating || $rebuildDistribution) {
                 $this->generator->buildDistribution($locked, array_map(fn ($row) => ['due_date' => $row['due_date']], $summary['rows']));
             }
             $installments = $locked->installments()->get()->keyBy('sequence');
@@ -269,7 +358,10 @@ class AssessmentPlanController extends Controller
             }
             $request->session()->forget('assessment_plan_confirmation');
 
-            return redirect()->route('assessment-plans.show', $locked)->with('status', "Taksitli borç planı kaydedildi. {$created} borç kaydı oluşturuldu. Mevcut taksitler ve borçlar korundu.");
+            $detail = $rebuildDistribution ? 'Taksit takvimi ve daire payları güncellendi.' : 'Mevcut taksitler ve borçlar korundu.';
+
+            return redirect()->route('assessment-plans.show', $locked)
+                ->with('status', "Taksitli borç planı kaydedildi. {$created} borç kaydı oluşturuldu. {$detail}");
         });
     }
 

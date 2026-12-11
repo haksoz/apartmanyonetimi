@@ -1,8 +1,9 @@
-<div class="mb-6 space-y-4">
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <h1 class="text-2xl font-bold text-slate-950">Sayaç ve Pay Ölçer</h1>
-    <nav class="flex flex-wrap gap-2" aria-label="Sayaç modülü">
-        @foreach(['index' => 'Tüketim Girişi', 'history' => 'Tüketim Geçmişi'] as $page => $label)
-            <a href="{{ route('meters.'.$page) }}" class="rounded-xl border px-4 py-2 text-sm font-semibold {{ request()->routeIs('meters.'.$page) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-700 border-slate-300' }}">{{ $label }}</a>
+    <nav class="ml-auto flex flex-wrap justify-end gap-2" aria-label="Sayaç modülü">
+        @foreach(['index' => 'Tüketim Girişi', 'history' => 'Tüketim Geçmişi', 'settings' => 'Ölçüm Ayarları'] as $page => $label)
+            @php($isCurrent = request()->routeIs('meters.'.$page))
+            <a href="{{ route('meters.'.$page, isset($navigationType) && $page !== 'history' ? ['consumption_type' => $navigationType] : []) }}" @if($isCurrent) aria-current="page" @endif class="rounded-xl border px-4 py-2.5 text-sm font-semibold {{ $isCurrent ? 'border-transparent bg-slate-950 text-white hover:bg-slate-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50' }}">{{ $label }}</a>
         @endforeach
     </nav>
 </div>

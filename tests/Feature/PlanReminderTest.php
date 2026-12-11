@@ -11,6 +11,7 @@ use App\Models\AssessmentPlan;
 use App\Models\Category;
 use App\Models\Due;
 use App\Models\DuePlan;
+use App\Models\ExpensePlan;
 use App\Models\PlanReminderDismissal;
 use App\Models\Unit;
 use App\Models\User;
@@ -100,8 +101,41 @@ class PlanReminderTest extends TestCase
         $installment->update(['status' => 'cancelled']);
         $this->assertCount(1, $this->notices($apartment, $user));
         $installment->update(['status' => 'pending']);
+        $this->assertCount(2, $this->notices($apartment, $user));
+        $plan->update(['generate_day' => 25]);
         $this->assertCount(1, $this->notices($apartment, $user));
         $this->assertSame(1, Due::count());
+    }
+
+    public function test_dashboard_summarizes_zero_record_aidat_and_missing_expense_without_generating_records(): void
+    {
+        [$user, $apartment] = $this->setupCase();
+        Due::query()->delete();
+        $category = Category::where('apartment_id', $apartment->id)->where('allow_expense', true)->firstOrFail();
+        $supplier = $apartment->accounts()->create(['type' => Account::TYPE_SUPPLIER, 'name' => 'Temizlik Hizmeti', 'is_active' => true]);
+        $expense = ExpensePlan::create([
+            'apartment_id' => $apartment->id, 'name' => 'Ortak Alan Temizliği',
+            'category_id' => $category->id, 'account_id' => $supplier->id, 'amount' => 500, 'start_date' => '2026-11-01',
+            'generate_day' => 10, 'generation_mode' => ExpensePlan::GENERATION_ON_SCHEDULE, 'is_active' => true,
+        ]);
+        $connection = \Illuminate\Support\Facades\DB::connection();
+        if ($connection->getDriverName() === 'sqlite') {
+            $connection->getPdo()->sqliteCreateFunction('DATE_FORMAT', fn ($date, $format) => $date ? substr($date, 0, 7) : null, 2);
+        }
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSee('data-header-notifications', false)
+            ->assertSee('Bildirimler, 2 bildirim')
+            ->assertDontSee('<dialog id="plan-reminders"', false)
+            ->assertSee('Aidat Planı · 2 / 2 eksik')
+            ->assertSee('Gider Planı · 1 / 1 eksik')
+            ->assertSee(route('expense-plans.show', $expense));
+        $this->assertDatabaseCount('expenses', 0);
+        $this->assertSame(0, Due::count());
+        $this->post(route('plan-reminders.dismiss'), ['plan_type' => 'expense', 'plan_id' => $expense->id, 'period' => '2026-11'])
+            ->assertRedirect(route('dashboard'));
+        $this->assertSame(['aidat'], array_column($this->notices($apartment, $user), 'type'));
+        $this->get(route('due-plans.index', ['year' => 2026]))->assertOk()
+            ->assertSee('Bildirimler, 1 bildirim')->assertDontSee('Ortak Alan Temizliği');
     }
 
     public function test_dismissal_is_apartment_scoped_and_requires_owner_role(): void

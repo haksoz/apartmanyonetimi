@@ -1,28 +1,12 @@
 @extends('layouts.app')
 
 @section('content')
-    @php
-        $selectedAccount = $accounts->firstWhere('id', (int) old('account_id', $selectedAccountId ?? 0));
-    @endphp
-
-    {{-- Breadcrumb + Hızlı Buton --}}
-    <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div class="flex items-center gap-2 text-sm text-slate-400">
-            <a href="{{ route('accounts.index') }}" class="hover:text-slate-600">Hesaplar</a>
-            @if ($selectedAccount)
-                <span>/</span>
-                <a href="{{ route('accounts.show', $selectedAccount) }}" class="text-slate-500 hover:text-slate-600">
-                    @if ($selectedAccount->unit)
-                        Daire {{ str_pad($selectedAccount->unit->unit_no, 2, '0', STR_PAD_LEFT) }}
-                    @else
-                        {{ $selectedAccount->type_label }}
-                    @endif
-                </a>
-            @endif
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-950">Gider Ekle</h1>
+            <p class="mt-1 text-sm text-slate-500">{{ $apartment->name }} için yeni gider kaydı oluşturun.</p>
         </div>
-        <div class="flex gap-2">
-            <a href="{{ route('expenses.index') }}" class="flex-1 md:flex-none rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 text-center hover:bg-slate-50">Giderlere Dön</a>
-        </div>
+        <a href="{{ route('expenses.index') }}" class="shrink-0 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Giderlere Dön</a>
     </div>
 
     <form id="expense-create-form" method="POST" action="{{ route('expenses.store') }}" enctype="multipart/form-data" class="space-y-4">
@@ -31,12 +15,8 @@
         <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
 
         <div class="rounded-2xl bg-white p-6 shadow-sm">
-            <h1 class="text-2xl font-bold text-slate-950">Gider Ekle</h1>
-            <p class="mt-2 text-sm font-semibold text-sky-700">{{ $selectedRelation === 'aidat' ? 'Ortak Kullanım Gideri' : 'Kat Maliki Gideri' }}</p>
             @error('expense_relation')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
-            <p class="mt-1 text-sm text-slate-500">{{ $apartment->name }} için yeni gider kaydı oluşturun.</p>
-
-            <div class="mt-5 grid gap-5 border-t border-slate-100 pt-5 md:grid-cols-2">
+            <div class="grid gap-5 md:grid-cols-2">
                 <div>
                     <div class="mb-2 flex items-center justify-between">
                         <label for="account_id" class="text-sm font-medium text-slate-600">Hesap / Tedarikçi</label>
@@ -60,7 +40,7 @@
                         @endforeach
                     </select>
                     @if ($categories->isEmpty())
-                        <p class="mt-2 text-sm text-amber-700">Bu gider türüne uygun aktif kategori bulunamadı. Kategoriler ekranından gider türüne uygun bir kategori tanımlayın.</p>
+                        <p id="expense-category-empty" class="mt-2 text-sm text-amber-700">Bu gider türüne uygun aktif kategori bulunamadı. Yeni Tedarikçi Ekle penceresinden veya Kategoriler ekranından kategori tanımlayabilirsiniz.</p>
                     @endif
                     @error('category_id')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
@@ -264,7 +244,7 @@
     <div id="supplier-modal" class="fixed inset-0 z-50 hidden">
         <div class="fixed inset-0 bg-black/50" id="modal-overlay"></div>
         <div class="fixed inset-0 flex items-center justify-center p-4">
-            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div class="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
                 <div class="mb-4 flex items-center justify-between">
                     <h3 class="text-lg font-bold text-slate-950">Yeni Tedarikçi Ekle</h3>
                     <button type="button" id="close-supplier-modal" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -273,6 +253,10 @@
                         </svg>
                     </button>
                 </div>
+                <form id="supplier-category-form" method="POST" action="{{ route('categories.store', [], false) }}">
+                    @csrf
+                    <input type="hidden" name="expense_relation" value="{{ $selectedRelation }}">
+                </form>
                 <form id="supplier-form" class="space-y-4">
                     <input type="hidden" name="type" value="supplier">
                     <input type="hidden" name="apartment_id" value="{{ $apartment->id }}">
@@ -284,13 +268,26 @@
                     </div>
 
                     <div>
-                        <label class="mb-2 block text-sm font-semibold text-slate-700">Kategori <span class="font-normal text-slate-400">(opsiyonel)</span></label>
-                        <select name="default_category_id" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                        <label for="supplier-category" class="mb-2 block text-sm font-semibold text-slate-700">Kategori <span class="font-normal text-slate-400">(opsiyonel)</span></label>
+                        <select id="supplier-category" name="default_category_id" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
                             <option value="">Kategori seçin</option>
                             @foreach ($categories as $category)
                                 <option value="{{ $category->id }}">{{ $category->name }}</option>
                             @endforeach
                         </select>
+                        <details id="supplier-category-quick-add" class="mt-2">
+                            <summary class="cursor-pointer text-sm font-semibold text-emerald-700">Yeni Kategori Ekle</summary>
+                            <div class="mt-2 grid gap-2 rounded-xl border border-slate-200 p-3">
+                                <label for="supplier-category-name" class="text-sm font-semibold text-slate-700">Kategori Adı</label>
+                                <input id="supplier-category-name" form="supplier-category-form" name="name" required maxlength="255"
+                                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                <p id="supplier-category-error" role="alert" class="text-sm text-red-700" hidden></p>
+                                <button id="supplier-category-save" form="supplier-category-form" type="submit"
+                                        class="justify-self-start rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                                    Kategoriyi Kaydet
+                                </button>
+                            </div>
+                        </details>
                     </div>
 
                     <div class="grid gap-4 md:grid-cols-2">
@@ -335,6 +332,13 @@
             const closeBtn = document.getElementById('close-supplier-modal');
             const cancelBtn = document.getElementById('cancel-supplier');
             const supplierForm = document.getElementById('supplier-form');
+            const supplierSubmit = supplierForm.querySelector('button[type="submit"]:not([form])');
+            const categoryForm = document.getElementById('supplier-category-form');
+            const categoryQuickAdd = document.getElementById('supplier-category-quick-add');
+            const categorySave = document.getElementById('supplier-category-save');
+            const categoryError = document.getElementById('supplier-category-error');
+            const supplierCategory = document.getElementById('supplier-category');
+            const expenseCategory = document.getElementById('category_id');
             const accountSelect = document.getElementById('account_id');
             const balanceInput = document.getElementById('supplier-balance');
             const openingSide = document.getElementById('supplier-opening-side');
@@ -355,9 +359,13 @@
             };
 
             const closeModal = () => {
+                if (categorySave.disabled) return;
                 modal.classList.add('hidden');
                 document.body.style.overflow = '';
                 supplierForm.reset();
+                categoryForm.reset();
+                categoryQuickAdd.open = false;
+                categoryError.hidden = true;
                 syncOpeningSide();
             };
 
@@ -368,14 +376,49 @@
             cancelBtn?.addEventListener('click', closeModal);
             overlay?.addEventListener('click', closeModal);
 
+            categoryForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (supplierSubmit.disabled || categorySave.disabled) return;
+
+                categoryError.hidden = true;
+                categorySave.disabled = true;
+                supplierSubmit.disabled = true;
+                try {
+                    const response = await fetch(categoryForm.action, {
+                        method: 'POST',
+                        body: new FormData(categoryForm),
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    const data = await response.json().catch(() => null);
+                    if (!response.ok || !data?.category) {
+                        throw new Error(data?.errors?.name?.[0] || data?.message || 'Kategori kaydedilemedi.');
+                    }
+
+                    const { id, name } = data.category;
+                    supplierCategory.add(new Option(name, id));
+                    supplierCategory.value = String(id);
+                    expenseCategory.add(new Option(name, id));
+                    document.getElementById('expense-category-empty')?.remove();
+                    categoryForm.reset();
+                    categoryQuickAdd.open = false;
+                    supplierCategory.focus();
+                } catch (error) {
+                    categoryError.textContent = error.message || 'Kategori kaydedilemedi.';
+                    categoryError.hidden = false;
+                } finally {
+                    categorySave.disabled = false;
+                    supplierSubmit.disabled = false;
+                }
+            });
+
             supplierForm?.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (supplierSubmit.disabled) return;
                 const formData = new FormData(supplierForm);
-                const submitBtn = supplierForm.querySelector('button[type="submit"]');
 
                 try {
-                    submitBtn.disabled = true;
-                    submitBtn.textContent = 'Kaydediliyor...';
+                    supplierSubmit.disabled = true;
+                    supplierSubmit.textContent = 'Kaydediliyor...';
 
                     const response = await fetch('{{ route('accounts.store', [], false) }}', {
                         method: 'POST',
@@ -410,8 +453,8 @@
                 } catch (error) {
                     alert('Hata: ' + error.message);
                 } finally {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = 'Kaydet';
+                    supplierSubmit.disabled = false;
+                    supplierSubmit.textContent = 'Kaydet';
                 }
             });
         })();

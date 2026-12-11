@@ -20,7 +20,7 @@ class DuePageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_recent_due_filters_are_compact_deduplicated_and_preserve_return_url(): void
+    public function test_last_due_filters_are_restored_from_menu_and_can_be_cleared(): void
     {
         $user = User::factory()->create();
         $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Filtre testi', 'unit_count' => 1]);
@@ -32,32 +32,30 @@ class DuePageTest extends TestCase
             'due_type' => \App\Enums\DueType::Aidat, 'created_at_manual' => '2026-01-15',
             'amount' => 100, 'remaining_amount' => 100, 'status' => 'unpaid', 'is_imported' => true]);
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
-        foreach (['2025-11', '2025-12', '2026-01', '2026-02', '2026-01'] as $month) {
-            $this->get(route('dues.index', ['period' => $month, 'due_type' => 'aidat', 'source' => 'import', 'unit_id' => $unit->id]))->assertOk();
-        }
-        $historyKey = 'due_filters.'.$user->id.'.'.$apartment->id;
-        $savedHistory = session($historyKey);
-        $this->withSession([$historyKey => [
-            ['values' => ['batch_id' => '44'], 'label' => 'Grup #44', 'summary' => 'Grup #44', 'extra' => 0],
-            ...$savedHistory,
-        ]]);
-        $this->get(route('dues.index', ['batch_id' => 44]))->assertOk()
-            ->assertViewHas('recentFilters', $savedHistory)
-            ->assertViewHas('filters', fn ($filters) => (string) $filters['filterBatchId'] === '44');
-        $this->get(route('dues.index', ['batch_id' => 44, 'period' => '2026-03', 'status' => 'unpaid']))->assertOk()
-            ->assertViewHas('recentFilters', $savedHistory);
-        $this->assertSame($savedHistory, session($historyKey));
-        $this->get(route('dues.index', ['from' => 'menu']))->assertOk()
-            ->assertSee('Son Kullanılan Filtreler')->assertSee('+1 seçim')
-            ->assertViewHas('recentFilters', fn ($items) => count($items) === 3
-                && array_column(array_column($items, 'values'), 'period') === ['2026-01', '2026-02', '2025-12']);
+        $menuUrl = route('dues.index', ['from' => 'menu']);
+        $filterUrl = route('dues.index', ['from' => 'menu', 'period' => '2026-01', 'due_type' => 'aidat']);
+        $this->get($filterUrl)->assertOk();
+        $this->get(route('dues.index', ['batch_id' => 44, 'period' => '2026-03']))->assertOk();
+        $this->get($menuUrl)->assertRedirect($filterUrl);
+
+        $remainingFilterUrl = route('dues.index', ['from' => 'menu', 'period' => '2026-01']);
+        $this->get(route('dues.index', ['from' => 'menu', 'period' => '2026-01', 'due_type' => '']))->assertOk();
+        $this->get($menuUrl)->assertRedirect($remainingFilterUrl);
+
         $url = route('dues.index', ['from' => 'menu', 'period' => '2026-01', 'page' => 1]);
         $this->get($url)->assertOk();
         $this->get(route('dues.show', $due))->assertOk()->assertSee('Aidatlara Dön')->assertSee(e($url), false);
+
         $other = Apartment::create(['user_id' => $user->id, 'name' => 'Diğer apartman', 'unit_count' => 1]);
         $other->members()->attach($user->id, ['role' => 'owner']);
-        $this->withSession([CurrentApartment::SESSION_KEY => $other->id])->get(route('dues.index'))
-            ->assertOk()->assertViewHas('recentFilters', []);
+        $this->withSession([CurrentApartment::SESSION_KEY => $other->id])->get($menuUrl)->assertOk();
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->get($menuUrl)->assertRedirect($remainingFilterUrl);
+
+        $this->get(route('dues.index', ['from' => 'menu', 'period' => '']))->assertOk();
+        $this->get($menuUrl)->assertOk()->assertDontSee('active-filters-heading', false);
+        $this->get($filterUrl)->assertOk();
+        $this->get(route('dues.index', ['from' => 'menu', 'clear_filters' => 1]))->assertRedirect($menuUrl);
+        $this->get($menuUrl)->assertOk()->assertDontSee('active-filters-heading', false);
     }
 
 
@@ -78,10 +76,18 @@ class DuePageTest extends TestCase
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
         $this->get(route('dues.index', ['period' => '2025-12', 'period_end' => '2026-01', 'from' => 'menu']))
             ->assertOk()->assertSee('Aralık 2025 – Ocak 2026')
+            ->assertSee('aria-label="Dönem filtresini kaldır: Aralık 2025 – Ocak 2026"', false)
             ->assertViewHas('dues', fn ($rows) => $rows->total() === 2)
             ->assertSee('name="period_end" value="2026-01"', false)
             ->assertSee('filter-select-dialog')->assertSee('2025-12-01')->assertSee('2026-01-31')
             ->assertDontSee('2025-11-30')->assertDontSee('2026-02-01');
+        $this->get(route('dues.index', [
+            'from' => 'menu', 'period' => '2025-12', 'period_end' => '2026-01',
+            'status' => 'paid', 'search' => 'Test', 'sort_by' => 'amount', 'page' => 2,
+        ]))
+            ->assertOk()
+            ->assertSee('href="'.e(route('dues.index', ['from' => 'menu', 'status' => 'paid', 'search' => 'Test', 'sort_by' => 'amount', 'period' => ''])).'"', false)
+            ->assertSee('href="'.e(route('dues.index', ['sort_by' => 'amount', 'from' => 'menu', 'clear_filters' => 1])).'"', false);
         $this->get(route('dues.index', ['period' => '2025-12']))->assertOk()
             ->assertViewHas('dues', fn ($rows) => $rows->total() === 1);
         $this->get(route('dues.index', ['period' => '2026-02', 'period_end' => '2026-01']))
@@ -103,6 +109,8 @@ class DuePageTest extends TestCase
             ->actingAs($user)
             ->get(route('dues.index'))
             ->assertStatus(200)
+            ->assertSee('<strong>Varsa kiracıya, yoksa kat malikine</strong>', false)
+            ->assertSee('<strong>yalnızca kat malikine</strong>', false)
             ->assertSee('Henüz aidat kaydı yok.');
     }
 
@@ -1144,7 +1152,14 @@ class DuePageTest extends TestCase
         $otherCategory = Category::create(['apartment_id' => $apartment->id, 'name' => 'Başka Kategori', 'allow_malik_payi' => true]);
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
         $page = $this->get(route('due-plans.index', ['year' => 2026, 'new' => 1]));
-        $page->assertOk()->assertSee('Borç Türü: Aidat')->assertSee('Kategori: Genel Aidat');
+        $page->assertOk()->assertSeeTextInOrder([
+            'Oluşacak Aidat Açıklaması',
+            'Borç Türü: Daire Sakini Borcu',
+            'Kategori: Genel Aidat',
+            'Borçlanacak Kişiler',
+            'Daire Sakinleri',
+            'İlgili dönemde dairede kiracı varsa borç kiracıya, yoksa kat malikine yazılır.',
+        ]);
         $this->assertSame(\App\Enums\DueType::Aidat, $page->viewData('plan')->due_type);
         $this->assertSame($apartment->default_aidat_category_id, $page->viewData('plan')->category_id);
 
@@ -1436,9 +1451,10 @@ class DuePageTest extends TestCase
                 'category_id' => $category->id,
                 'source_amount' => 500,
             ])
-            ->assertRedirect(route('dues.index'));
+            ->assertSessionHasErrors('category_id')
+            ->assertSessionMissing('status');
 
-        // Yine 1 borç olmalı (ikinci oluşturulmamış)
+        $this->assertDatabaseCount('due_batches', 0);
         $this->assertDatabaseCount('dues', 1);
     }
 
@@ -1535,6 +1551,13 @@ class DuePageTest extends TestCase
             'description' => 'Eski açıklama',
             'status' => 'unpaid',
         ]);
+
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->actingAs($user)
+            ->get(route('dues.edit', $due))
+            ->assertOk()
+            ->assertSeeText('Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.')
+            ->assertSee('<strong>Varsa kiracıya, yoksa kat malikine</strong>', false);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
@@ -1672,6 +1695,85 @@ class DuePageTest extends TestCase
         $this->assertDatabaseHas('dues', ['account_id' => $tenant->id, 'due_type' => 'aidat']);
     }
 
+    public function test_batch_whole_lira_preview_and_saved_dues_preserve_the_distributed_total(): void
+    {
+        $user = User::factory()->create();
+        $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Tam TL', 'unit_count' => 4]);
+        $apartment->members()->attach($user->id, ['role' => 'owner']);
+        Category::createDefaultsFor($apartment->id);
+        $apartment->refresh();
+        $this->grantPaidFeatures($apartment);
+        foreach ([1, 2, 3, 4] as $number) {
+            $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => (string) $number, 'square_meters' => 50 * $number]);
+            if ($number === 4) {
+                continue;
+            }
+            $owner = Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
+                'type' => Account::TYPE_OWNER, 'name' => 'Malik '.$number, 'is_active' => true]);
+            $unit->update(['owner_account_id' => $owner->id]);
+        }
+        $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
+
+        $payload = [
+            'source_type' => 'manual', 'distribution_type' => 'equal', 'due_type' => 'aidat',
+            'source_amount' => '1000', 'round_to_integer' => 1, 'category_id' => $apartment->default_aidat_category_id,
+            'created_at_manual' => '2026-07-01', 'due_date' => '2026-07-31',
+        ];
+        $this->postJson(route('dues.batch.preview-distribution'), [...$payload, 'source_amount' => '1000.01'])
+            ->assertUnprocessable()->assertJsonValidationErrors('source_amount');
+        $this->postJson(route('dues.batch.preview-distribution'), $payload)->assertOk()
+            ->assertExactJson(['total' => 1000, 'counts' => [333 => 2, 334 => 1]]);
+        $this->assertDatabaseCount('due_batches', 0);
+        $this->post(route('dues.store'), $payload)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $this->assertSame(['334.00', '333.00', '333.00'], Due::orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1000, DueBatch::sole()->source_amount);
+
+        foreach ([0, 1] as $wholeLira) {
+            $duplicate = [...$payload, 'round_to_integer' => $wholeLira];
+            $this->postJson(route('dues.batch.preview-distribution'), [...$duplicate, 'category_id' => null])
+                ->assertUnprocessable()->assertJsonValidationErrors('category_id');
+            $this->postJson(route('dues.batch.preview-distribution'), $duplicate)
+                ->assertUnprocessable()->assertJsonPath('errors.category_id.0', 'Temmuz ayında bir hesapta Genel Aidat borçlandırması olduğu için işlem yapılamaz.');
+            $this->post(route('dues.store'), $duplicate)
+                ->assertSessionHasErrors(['category_id' => 'Temmuz ayında bir hesapta Genel Aidat borçlandırması olduğu için işlem yapılamaz.'])
+                ->assertSessionMissing('status');
+            $this->assertDatabaseCount('due_batches', 1);
+            $this->assertDatabaseCount('dues', 3);
+            $this->assertDatabaseCount('account_transactions', 3);
+        }
+
+        $decimal = [...$payload, 'round_to_integer' => 0, 'source_amount' => '1000.25',
+            'created_at_manual' => '2026-10-01', 'due_date' => '2026-10-31'];
+        $this->postJson(route('dues.batch.preview-distribution'), $decimal)->assertOk()
+            ->assertExactJson(['total' => 1000.25, 'counts' => ['333.42' => 2, '333.41' => 1]]);
+        $this->assertDatabaseCount('due_batches', 1);
+
+        $weighted = [...$payload, 'distribution_type' => 'square_meters', 'created_at_manual' => '2026-08-01', 'due_date' => '2026-08-31'];
+        $this->postJson(route('dues.batch.preview-distribution'), $weighted)->assertOk()
+            ->assertExactJson(['total' => 1000, 'counts' => [167 => 1, 333 => 1, 500 => 1]]);
+        $this->post(route('dues.store'), $weighted)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $batch = DueBatch::latest('id')->firstOrFail();
+        $this->assertSame(['167.00', '333.00', '500.00'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1000, $batch->source_amount);
+
+        $expense = Expense::create(['apartment_id' => $apartment->id, 'description' => 'Bakım', 'amount' => '1000.25', 'expense_date' => '2026-09-02']);
+        $fromExpenses = [...$payload, 'source_type' => 'expenses', 'source_amount' => null, 'source_period' => '2026-09',
+            'created_at_manual' => '2026-09-01', 'due_date' => '2026-09-30', 'selected_expense_ids' => (string) $expense->id];
+        $this->postJson(route('dues.batch.preview-distribution'), $fromExpenses)->assertOk()
+            ->assertExactJson(['total' => 1001, 'source_total' => 1000.25, 'counts' => [333 => 1, 334 => 2]]);
+        $this->assertDatabaseCount('due_batches', 2);
+        $this->post(route('dues.store'), $fromExpenses)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $batch = DueBatch::latest('id')->firstOrFail();
+        $this->assertSame(['334.00', '334.00', '333.00'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1001, $batch->source_amount);
+        $this->assertEquals(1000.25, $expense->fresh()->amount);
+
+        $this->post(route('dues.store'), $decimal)->assertSessionHasNoErrors()->assertRedirect(route('dues.index'));
+        $batch = DueBatch::latest('id')->firstOrFail();
+        $this->assertSame(['333.42', '333.42', '333.41'], $batch->dues()->orderBy('unit_id')->pluck('amount')->all());
+        $this->assertEquals(1000.25, $batch->source_amount);
+    }
+
     public function test_batch_malik_payi_always_targets_owners_and_aidat_uses_tenant_priority(): void
     {
         // The batch form uses MySQL DATE_FORMAT for its expense preview.
@@ -1707,8 +1809,8 @@ class DuePageTest extends TestCase
             ->assertViewHas('accounts', fn ($accounts) => $accounts->contains('id', $owner->id) && ! $accounts->contains('id', $tenant->id))
             ->assertViewHas('categories', fn ($categories) => $categories->every(fn ($category) => $category->allow_malik_payi));
         $this->get(route('dues.batch.create', ['due_type' => 'aidat']))->assertOk()
-            ->assertSee('Apartmanın ortak kullanım ve düzenli giderleri için borçlandırma.')
-            ->assertSee('Kiracı öncelikli: varsa kiracı, yoksa kat maliki borçlandırılır.')
+            ->assertSee('Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.')
+            ->assertSee('<strong>Varsa kiracıya, yoksa kat malikine</strong> borç yazılır.', false)
             ->assertSee('type="hidden" name="due_type" value="aidat"', false)
             ->assertDontSee('type="radio" name="due_type"', false)
             ->assertDontSee('<select id="due_type"', false)

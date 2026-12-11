@@ -34,7 +34,7 @@ class ApartmentReset
 
     public function wipe(User $actor, Apartment $apartment, bool $skipArchiveCheck = false): ApartmentDataOperation
     {
-        $operation = $this->open($actor, $apartment, ApartmentDataOperation::ACTION_WIPE, null, 'Aidat, gider, tahsilat ve kasa hareketi');
+        $operation = $this->open($actor, $apartment, ApartmentDataOperation::ACTION_WIPE, null, 'Aidat, gider, tahsilat, kasa hareketi ve tüketim kayıtları');
 
         if (! $this->deleteAllowed($operation, $skipArchiveCheck)) {
             return $operation->fresh();

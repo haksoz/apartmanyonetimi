@@ -62,7 +62,7 @@ class LegalConsentTest extends TestCase
 
     public function test_free_apartment_opening_stores_resident_data_acceptance_without_a_sale(): void
     {
-        $user = User::factory()->withBankTransfer()->create();
+        $user = User::factory()->withBankTransfer()->withApartmentQuota(1)->create();
         $payload = [
             'name' => 'Ücretsiz Blok',
             'address' => 'Adres',

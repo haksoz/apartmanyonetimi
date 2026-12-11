@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Apartment;
+use App\Models\Due;
 use App\Models\SubscriptionItem;
 use App\Models\User;
 use App\Models\UserSubscription;
@@ -54,6 +55,26 @@ class DashboardSubscriptionTest extends TestCase
     {
         return $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->get(route('dashboard'))->assertOk();
+    }
+
+    public function test_uncollected_dues_card_includes_outstanding_compensation(): void
+    {
+        $user = User::factory()->create();
+        $apartment = $this->apartment($user, ['late_compensation_starts_on' => '2026-11-01']);
+        $apartment->lateCompensationPolicies()->create([
+            'effective_from' => '2026-11-01', 'is_active' => true, 'monthly_rate' => 15,
+        ]);
+        $account = $apartment->accounts()->create(['type' => 'owner', 'name' => 'Kat maliki', 'is_active' => true]);
+        Due::create([
+            'apartment_id' => $apartment->id, 'account_id' => $account->id, 'due_type' => 'aidat',
+            'amount' => 500, 'remaining_amount' => 500, 'due_date' => '2026-11-10',
+            'status' => 'unpaid', 'late_compensation_applies' => true,
+        ]);
+
+        $this->dashboard($user, $apartment)->assertSeeTextInOrder([
+            'Tahsil Edilmemiş Aidat', '512,50 TL', 'Gecikme tazminatı', '12,50 TL',
+            'Tahsil Edilmemiş Aidat', '512,50 TL', 'Gecikme tazminatı', '12,50 TL',
+        ]);
     }
 
     public function test_manager_logo_keeps_building_context_and_subscriber_panel_remains_in_user_menu(): void
@@ -203,7 +224,8 @@ class DashboardSubscriptionTest extends TestCase
     {
         $user = User::factory()->create();
         $free = $this->apartment($user);
-        $this->dashboard($user, $free)->assertSee('AidatCep Ücretsiz Kullanım')->assertSee('Aktif')
+        $this->dashboard($user, $free)->assertSeeText("AidatCep'i Ücretsiz Kullanıyorsunuz.")
+            ->assertDontSeeText('Abonelik detayları')
             ->assertDontSee('tracking-wide text-slate-400">Özet</p>', false)
             ->assertSee('AidatCep Ücretli Kullanım avantajlarından yararlanın.')
             ->assertSee('Aidatların otomatik oluşturulması')
@@ -286,7 +308,7 @@ class DashboardSubscriptionTest extends TestCase
             'account_id' => $accounts[0]->id, 'due_type' => 'aidat', 'category_id' => $apartment->default_aidat_category_id,
             'amount' => 50, 'remaining_amount' => 50, 'created_at_manual' => '2026-11-01', 'due_date' => '2026-11-20']);
         $response = $this->dashboard($user, $apartment);
-        $response->assertSee('Bu Ayın Planlı Aidatlarında Eksik Kayıt Var')->assertSee('İncele')
+        $response->assertSee('Bildirimler, 1 bildirim')->assertSee('İncele')
             ->assertSee('href="'.e(route('due-plans.period-detail', ['duePlan' => $plan->id, 'period' => '2026-11'])).'"', false)
             ->assertDontSee('Planlı Aidat Oluşturulma Hatası')->assertDontSee('Eksikleri Oluştur')
             ->assertDontSee('action="'.route('due-plans.generate-month', $plan).'"', false);

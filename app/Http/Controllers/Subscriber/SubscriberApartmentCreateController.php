@@ -95,6 +95,6 @@ class SubscriberApartmentCreateController extends Controller
         app(LegalConsent::class)->recordResidentData($user, $apartment, $request);
 
         return redirect()->route('apartments.wizard.manager', $apartment)
-            ->with('status', 'Apartman oluşturuldu. Şimdi yönetici bilgilerinizi tamamlayın.');
+            ->with('status', 'Apartman oluşturuldu.');
     }
 }

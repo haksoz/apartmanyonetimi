@@ -15,7 +15,13 @@ class SystemSetting extends Model
 
     protected $casts = [
         'subscription_tax_rate' => 'decimal:2',
+        'registration_enabled' => 'boolean',
     ];
+
+    public static function registrationEnabled(): bool
+    {
+        return (bool) (self::query()->first()?->registration_enabled ?? config('registration.enabled'));
+    }
 
     public function trialPackage()
     {

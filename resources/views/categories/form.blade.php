@@ -2,8 +2,10 @@
     $demirbas = $category?->exists && $category->isDemirbasCategory();
     $relationLocked = $category?->exists && $category->isExpenseRelationLocked();
     $locked = $category?->exists && $category->isLocked();
+    $aidatEditable = $category?->canEditOperatingAidatUsage() ?? false;
+    $usageLocked = fn ($key) => ($locked || $demirbas) && ! ($key === 'allow_aidat' && ($aidatEditable || $demirbas));
     $usageValues = collect(array_keys(\App\Models\Category::USAGE_PERMISSIONS))->mapWithKeys(fn ($key) => [$key =>
-        ($locked || ($demirbas && $key !== 'allow_aidat')) ? (bool) $category->{$key}
+        $usageLocked($key) ? (bool) $category->{$key}
         : (session()->hasOldInput() ? (bool) old($key, false) : (bool) ($category?->{$key} ?? false))])->all();
 @endphp
 <form method="POST" action="{{ $action }}" class="max-w-2xl rounded-2xl bg-white p-6 shadow-sm">
@@ -20,11 +22,11 @@
         </div>
 
         <fieldset>
-            <legend class="mb-2 text-sm font-semibold text-slate-700">Kullanım Alanları</legend>
+            <legend class="mb-2 text-sm font-semibold text-slate-700">Gösterilecek Yerler</legend>
             <div class="grid gap-3 sm:grid-cols-2">
                 @foreach (\App\Support\CategoryUsage::LABELS as $key => $label)
                     <label class="flex items-center gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
-                        <input type="checkbox" name="{{ $key }}" value="1" @checked($usageValues[$key]) @disabled($locked || ($demirbas && $key !== 'allow_aidat')) class="rounded border-slate-300">
+                        <input type="checkbox" name="{{ $key }}" value="1" @checked($usageValues[$key]) @disabled($usageLocked($key)) class="rounded border-slate-300">
                         {{ $label }}
                     </label>
                 @endforeach
@@ -43,7 +45,7 @@
         </fieldset>
         @endif
         <div class="flex items-center gap-3">
-            @unless($locked && ($relationLocked || !$category->allow_expense))
+            @unless($locked && !$aidatEditable && ($relationLocked || !$category->allow_expense))
                 <button type="submit" class="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800">{{ $buttonText }}</button>
             @endunless
             <a href="{{ route('categories.index') }}" class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Geri</a>

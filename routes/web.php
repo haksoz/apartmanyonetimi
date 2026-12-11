@@ -197,7 +197,12 @@ Route::middleware(['auth', 'apartment'])->group(function () {
     Route::middleware('owner')->group(function () {
         Route::post('plan-reminders/dismiss', [\App\Http\Controllers\PlanReminderController::class, 'dismiss'])->name('plan-reminders.dismiss');
 
+        Route::get('apartments/late-compensation', [ApartmentController::class, 'lateCompensation'])->name('apartments.late-compensation');
+        Route::get('apartments/data-and-setup', [ApartmentController::class, 'dataAndSetup'])->name('apartments.data-and-setup');
+        Route::redirect('apartments/data-import', '/apartments/data-and-setup')->name('apartments.data-import');
         Route::resource('apartments', ApartmentController::class)->except(['create', 'store']);
+        Route::put('apartments/{apartment}/late-compensation', [ApartmentController::class, 'updateLateCompensation'])->name('apartments.late-compensation.update');
+        Route::post('apartments/{apartment}/late-compensation/enrollments/{enrollment}/cancel', [ApartmentController::class, 'cancelLateCompensationEnrollment'])->whereNumber('enrollment')->name('apartments.late-compensation.enrollments.cancel');
         Route::post('apartments/{apartment}/destroy-all', [ApartmentController::class, 'destroyAll'])->name('apartments.destroy-all');
         Route::get('apartments/{apartment}/renew-setup', [ApartmentController::class, 'renewForm'])->name('apartments.renew-setup.create');
         Route::post('apartments/{apartment}/renew-setup', [ApartmentController::class, 'renewSetup'])->name('apartments.renew-setup');
@@ -207,9 +212,17 @@ Route::middleware(['auth', 'apartment'])->group(function () {
             Route::get('/', 'readings')->name('index');
             Route::get('readings', 'readings')->name('readings');
             Route::post('readings', 'storeReadings')->name('readings.store');
+            Route::get('settings', 'settings')->name('settings');
             Route::put('settings', 'updateSettings')->name('settings.update');
             Route::get('history', 'history')->name('history');
             Route::get('history/{period}', 'historyDetail')->name('history.detail');
+        });
+
+        Route::prefix('meters/types')->name('meters.types.')->middleware('building.panel')->controller(\App\Http\Controllers\ConsumptionTypeController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('{type}', 'updateStatus')->name('status');
+            Route::delete('{type}', 'destroy')->name('destroy');
         });
 
         // Bulk account import from Excel - MUST be before resource route
@@ -246,10 +259,16 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::post('categories/reorder', [CategoryController::class, 'reorder'])->name('categories.reorder');
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
+        Route::get('payments/amount-suggestion', [PaymentController::class, 'amountSuggestion'])->name('payments.amount-suggestion');
         Route::get('payments/preview-allocations', [PaymentController::class, 'previewAllocations'])->name('payments.preview-allocations');
+        Route::post('payments/discounted-settlement', [PaymentController::class, 'discountedSettlement'])->name('payments.discounted-settlement');
         Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
         Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
         Route::get('ledger', [LedgerController::class, 'index'])->name('ledger.index');
+        Route::get('ledger/late-compensation/{transaction}', [LedgerController::class, 'showLateCompensation'])
+            ->whereNumber('transaction')->name('ledger.late-compensation.show');
+        Route::get('ledger/late-compensation/receipts/{payment}', [LedgerController::class, 'showLateCompensationGroup'])
+            ->whereNumber('payment')->name('ledger.late-compensation.group');
         Route::get('dues/{due}/payment', [DueController::class, 'createPayment'])->name('dues.payment.create');
         Route::post('dues/{due}/payment', [DueController::class, 'storePayment'])->name('dues.payment.store');
         Route::post('accounts/{account}/dues/bulk-pay', [DueController::class, 'bulkPay'])->name('accounts.dues.bulk-pay');
@@ -257,9 +276,10 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::post('payments/{payment}/allocations', [PaymentAllocationController::class, 'store'])->name('payments.allocations.store');
         Route::get('payments/{payment}/supplier-allocations/create', [PaymentAllocationController::class, 'supplierCreate'])->name('payments.supplier-allocations.create');
         Route::post('payments/{payment}/supplier-allocations', [PaymentAllocationController::class, 'supplierStore'])->name('payments.supplier-allocations.store');
-        Route::delete('payments/{payment}/allocations/{allocation}', [PaymentAllocationController::class, 'destroy'])->name('payments.allocations.destroy');
         Route::delete('payments/{payment}/allocations/bulk', [PaymentAllocationController::class, 'bulkDestroy'])->name('payments.allocations.bulk-destroy');
+        Route::delete('payments/{payment}/allocations/{allocation}', [PaymentAllocationController::class, 'destroy'])->name('payments.allocations.destroy');
         Route::match(['get', 'post'], 'accounts/{account}/payments/multi-allocate', [PaymentAllocationController::class, 'multiCreate'])->name('accounts.payments.multi-allocate');
+        Route::post('accounts/{account}/payments/multi-allocate/preview', [PaymentAllocationController::class, 'multiPreview'])->name('accounts.payments.multi-allocate.preview');
         Route::post('accounts/{account}/payments/multi-allocate/store', [PaymentAllocationController::class, 'multiStore'])->name('accounts.payments.multi-allocate.store');
         Route::match(['get', 'post'], 'accounts/{account}/payments/multi-supplier-allocate', [PaymentAllocationController::class, 'multiSupplierCreate'])->name('accounts.payments.multi-supplier-allocate');
         Route::post('accounts/{account}/payments/multi-supplier-allocate/store', [PaymentAllocationController::class, 'multiSupplierStore'])->name('accounts.payments.multi-supplier-allocate.store');
@@ -271,12 +291,14 @@ Route::middleware(['auth', 'apartment'])->group(function () {
         Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
         Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
         Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
+        Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
         Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
         Route::get('financial-plans', [FinancialPlanController::class, 'index'])->name('financial-plans.index');
         Route::get('financial-plans/create', [FinancialPlanController::class, 'create'])->name('financial-plans.create');
         Route::post('financial-plans/select-type', [FinancialPlanController::class, 'selectType'])->name('financial-plans.select-type');
 
         Route::middleware('feature:auto_dues')->group(function () {
+            Route::get('due-plans/distribution-preview', [DuePlanController::class, 'previewDistribution'])->name('due-plans.distribution-preview');
             Route::get('due-plans/{duePlan}/periods/{period}', [DuePlanController::class, 'periodDetail'])->where('period', '[0-9]{4}-(0[1-9]|1[0-2])')->name('due-plans.period-detail');
             Route::post('due-plans/{duePlan}/periods/{period}/complete', [DuePlanController::class, 'completeInspectedPeriod'])->where('period', '[0-9]{4}-(0[1-9]|1[0-2])')->name('due-plans.period-complete');
             Route::post('due-plans/{duePlan}/generate-month', [DuePlanController::class, 'generateMonth'])->name('due-plans.generate-month');
@@ -311,6 +333,7 @@ Route::middleware(['auth', 'apartment'])->group(function () {
             Route::post('assessment-plans/{assessmentPlan}/cancel-future', [AssessmentPlanController::class, 'cancelFuture'])->name('assessment-plans.cancel-future');
         });
         Route::get('dues/batch/create', [DueController::class, 'createBatch'])->name('dues.batch.create');
+        Route::post('dues/batch/preview-distribution', [DueController::class, 'store'])->name('dues.batch.preview-distribution');
         Route::post('dues/consumption/confirm', [DueController::class, 'confirmConsumption'])->name('dues.consumption.confirm');
         Route::post('dues/consumption/{batch}/cancel', [DueController::class, 'cancelConsumptionBatch'])->name('dues.consumption.cancel');
         Route::post('dues/consumption/{batch}/repair-preview', [\App\Http\Controllers\ConsumptionRepairController::class, 'preview'])->name('dues.consumption.repair-preview');
@@ -387,6 +410,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
     Route::get('quote-requests', [AdminQuoteRequestController::class, 'index'])->name('quote-requests.index');
     Route::patch('quote-requests/{quoteRequest}', [AdminQuoteRequestController::class, 'update'])->name('quote-requests.update');
+    Route::get('apartment-quota-requests', [\App\Http\Controllers\Admin\AdminApartmentQuotaRequestController::class, 'index'])->name('apartment-quota-requests.index');
+    Route::patch('apartment-quota-requests/{quotaRequest}', [\App\Http\Controllers\Admin\AdminApartmentQuotaRequestController::class, 'resolve'])->name('apartment-quota-requests.resolve');
 
     Route::get('commercial', [AdminCommercialController::class, 'index'])->name('commercial.index');
     Route::patch('commercial/tax', [AdminCommercialController::class, 'updateTax'])->name('commercial.tax.update');
@@ -406,6 +431,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
     Route::get('settings', [AdminSettingsController::class, 'index'])->name('settings.index');
     Route::patch('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
+    Route::patch('settings/registration', [AdminSettingsController::class, 'updateRegistration'])->name('settings.registration.update');
 
     Route::resource('admin-users', AdminUserController::class)
         ->except(['show'])
@@ -416,6 +442,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
 Route::prefix('subscriber')->name('subscriber.')->middleware(['auth'])->group(function () {
     Route::get('/', SubscriberDashboardController::class)->name('dashboard');
+    Route::post('apartment-quota-requests', [\App\Http\Controllers\Subscriber\SubscriberApartmentQuotaRequestController::class, 'store'])
+        ->middleware('throttle:5,1')->name('apartment-quota-requests.store');
 
     Route::middleware('subscription.access')->group(function () {
         Route::get('apartments', [SubscriberApartmentController::class, 'index'])->name('apartments.index');

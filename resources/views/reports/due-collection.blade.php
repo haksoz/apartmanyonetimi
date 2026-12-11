@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
+@if (($receipts->compensation ?? 0) > 0)
+    <p class="mb-3 text-sm">Ana para tahsilatı {{ number_format($receipts->principal, 2, ',', '.') }} TL · Tahsil edilen Gecikme Tazminatı {{ number_format($receipts->compensation, 2, ',', '.') }} TL</p>
+@endif
     @if(!isset($pdfMode))
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -32,8 +37,8 @@
         <div>
             <label class="block text-xs text-slate-500 mb-1">Borç Türü</label>
             <select name="due_type" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
-                <option value="aidat" @selected($filterDueType === 'aidat')>Aidat Borçları</option>
-                <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Payı Borçları</option>
+                <option value="aidat" @selected($filterDueType === 'aidat')>Daire Sakini Borçları</option>
+                <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Borçları</option>
             </select>
         </div>
         <div>

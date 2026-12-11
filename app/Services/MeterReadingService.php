@@ -37,8 +37,11 @@ class MeterReadingService
 
     public function saveWithPeriod(int $apartmentId, string $type, ?int $periodId, array $dates, array $data): array
     {
+        abort_unless(ConsumptionSetting::enabledFor($type), 403);
+
         return DB::transaction(function () use ($apartmentId, $type, $periodId, $dates, $data) {
             Apartment::whereKey($apartmentId)->lockForUpdate()->firstOrFail();
+            abort_unless(ConsumptionSetting::allowsReadings($apartmentId, $type), 403);
             if ($periodId) {
                 throw ValidationException::withMessages(['period_id' => 'Kaydedilmiş dönemlere bu ekrandan okuma eklenemez.']);
             }
@@ -64,13 +67,17 @@ class MeterReadingService
 
     public function save(int $apartmentId, string $type, int $periodId, array $values, array $initials, array $expected): int
     {
+        abort_unless(ConsumptionSetting::enabledFor($type), 403);
+
         return DB::transaction(function () use ($apartmentId, $type, $periodId, $values, $initials, $expected) {
             // Serializes settings and readings, including the first ever submission.
             Apartment::whereKey($apartmentId)->lockForUpdate()->firstOrFail();
+            abort_unless(ConsumptionSetting::allowsReadings($apartmentId, $type), 403);
             $setting = ConsumptionPeriod::where('apartment_id', $apartmentId)->where('consumption_type', $type)->findOrFail($periodId);
             if ($setting->method !== $expected['method'] || $setting->measurement_unit !== $expected['measurement_unit']) {
                 throw ValidationException::withMessages(['settings' => 'Ölçüm ayarları değişti. Sayfayı yenileyin.']);
             }
+            $isAmount = $setting->method === ConsumptionSetting::EXPENSE_AMOUNT;
             $count = 0;
             foreach ($values as $id => $value) {
                 if ($value === null || $value === '') {
@@ -84,7 +91,7 @@ class MeterReadingService
                     throw ValidationException::withMessages(["values.$id" => 'Bu daire için bu dönemde tüketim zaten kayıtlı.']);
                 }
                 $previous = null;
-                $consumption = self::scaled((string) $value);
+                $consumption = $isAmount ? 0 : self::scaled((string) $value);
                 $next = null;
                 if ($setting->method === 'index') {
                     $prior = (clone $query)->join('consumption_periods', 'consumption_periods.id', '=', 'unit_consumptions.consumption_period_id')->select('unit_consumptions.*')->where('consumption_periods.end_date', '<=', $setting->start_date->format('Y-m-d'))->orderByDesc('consumption_periods.end_date')->get();
@@ -111,7 +118,8 @@ class MeterReadingService
                 UnitConsumption::create([
                     'apartment_id' => $apartmentId, 'unit_id' => $id, 'consumption_type' => $type, 'consumption_period_id' => $periodId,
                     'method' => $setting->method, 'measurement_unit' => $setting->measurement_unit,
-                    'value' => $value, 'previous_value' => $previous, 'consumption' => self::decimal($consumption),
+                    'expense_amount' => $isAmount ? $value : null,
+                    'value' => $isAmount ? 0 : $value, 'previous_value' => $previous, 'consumption' => self::decimal($consumption),
                 ]);
                 if ($next) {
                     $next->update(['previous_value' => $value, 'consumption' => self::decimal(self::scaled($next->value) - self::scaled((string) $value))]);
@@ -119,7 +127,7 @@ class MeterReadingService
                 $count++;
             }
             if (! $count) {
-                throw ValidationException::withMessages(['values' => 'En az bir ölçüm girin. Sıfır tüketim için 0 yazın.']);
+                throw ValidationException::withMessages(['values' => $isAmount ? 'En az bir tutar girin. Sıfır tutar için 0 yazın.' : 'En az bir ölçüm girin. Sıfır tüketim için 0 yazın.']);
             }
 
             return $count;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ExpenseRelation;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Due;
@@ -10,7 +11,9 @@ use App\Models\ExpensePlan;
 use App\Models\AssessmentPlan;
 use App\Models\Apartment;
 use App\Models\Expense;
+use App\Support\CategoryUsage;
 use App\Support\CurrentApartment;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -87,13 +90,35 @@ class CategoryController extends Controller
 
         $validated = $this->validateCategory($request, $apartment->id);
 
-        Category::create([
-            'apartment_id' => $apartment->id,
-            'name' => $validated['name'],
-            'type' => Category::TYPE_ALL,
-            'is_active' => true,
-            ...\App\Support\CategoryUsage::attributes($this->permissions($request)),
-        ]);
+        $expenseRelation = $request->validate([
+            'expense_relation' => ['sometimes', Rule::in([ExpenseRelation::Aidat->value, ExpenseRelation::MalikPayi->value])],
+        ])['expense_relation'] ?? null;
+        if ($expenseRelation === ExpenseRelation::MalikPayi->value
+            && in_array($validated['name'], Category::OPERATING_EXPENSE_CATEGORIES, true)) {
+            throw ValidationException::withMessages([
+                'name' => 'Bu ad Daire Sakini Gideri kategorisine ayrılmıştır. Başka bir kategori adı girin.',
+            ]);
+        }
+        $permissions = $expenseRelation === null ? $this->permissions($request) : [
+            'allow_expense' => true,
+            'allow_'.$expenseRelation => true,
+        ];
+
+        try {
+            $category = Category::create([
+                'apartment_id' => $apartment->id,
+                'name' => $validated['name'],
+                'type' => Category::TYPE_ALL,
+                'is_active' => true,
+                ...CategoryUsage::attributes($permissions),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['name' => 'Bu adla bir kategori zaten kayıtlı.']);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['category' => $category->only('id', 'name')], 201);
+        }
 
         return redirect()->route('categories.index')->with('status', 'Kategori oluşturuldu.');
     }
@@ -120,10 +145,20 @@ class CategoryController extends Controller
         }
 
         if ($category->isLocked()) {
+            $aidatEditable = $category->canEditOperatingAidatUsage();
+            $protectedFields = $aidatEditable
+                ? ['is_active', 'allow_malik_payi', 'allow_expense']
+                : ['is_active', ...array_keys(Category::USAGE_PERMISSIONS)];
             $protectedChange = ($request->has('name') && $request->input('name') !== $category->name)
-                || collect(['is_active', ...array_keys(Category::USAGE_PERMISSIONS)])->contains(fn ($key) => $request->has($key) && $request->boolean($key) !== (bool) $category->{$key});
+                || collect($protectedFields)->contains(fn ($key) => $request->has($key) && $request->boolean($key) !== (bool) $category->{$key});
             if ($protectedChange) {
                 return redirect()->route('categories.index')->with('error', $category->name.' kategorisinin adı, aktifliği ve kullanım yetkileri değiştirilemez.');
+            }
+            if ($aidatEditable) {
+                $request->validate(['allow_aidat' => ['nullable', 'boolean'], 'expense_relations' => ['prohibited']]);
+                $category->update(['allow_aidat' => $request->boolean('allow_aidat')]);
+
+                return redirect()->route('categories.index')->with('status', 'Kategori güncellendi.');
             }
             if ($category->allow_expense && ! $category->isExpenseRelationLocked()) {
                 $usage = \App\Support\CategoryUsage::attributes($category->only(array_keys(Category::USAGE_PERMISSIONS)));

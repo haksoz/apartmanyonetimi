@@ -1,26 +1,6 @@
 @extends('layouts.app')
 
 @section('content')
-    @if(count($planReminders))
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-        <div role="dialog" aria-modal="true" aria-labelledby="partial-aidat-title" class="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-amber-300 bg-white p-6 shadow-2xl">
-            <h2 id="partial-aidat-title" class="text-lg font-bold text-amber-800">{{ count($planReminders) === 1 && $planReminders[0]['type'] === 'aidat' ? 'Bu Ayın Planlı Aidatlarında Eksik Kayıt Var' : 'Bu Ayın Planlı Borçlarında Eksik Kayıt Var' }}</h2>
-            @foreach($planReminders as $notice)
-            <section class="mt-4 rounded-xl border border-slate-200 p-4">
-                <h3 class="text-sm font-semibold text-slate-800">{{ $notice['type'] === 'aidat' ? 'Aidat Planı' : 'Taksitli Borç Planı' }} · {{ $notice['name'] }}</h3>
-                <p class="mt-2 text-sm leading-6 text-slate-600">{{ \Carbon\Carbon::parse($notice['period'].'-01')->locale('tr')->isoFormat('MMMM YYYY') }} dönemi için beklenen {{ $notice['expected'] }} kayıttan {{ $notice['existing'] }} tanesi mevcut, {{ $notice['missing'] }} tanesi eksik. Ayrıntıları plan sayfasından inceleyebilirsiniz.</p>
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-                    <form method="POST" action="{{ route('plan-reminders.dismiss') }}">@csrf<input type="hidden" name="plan_type" value="{{ $notice['type'] }}"><input type="hidden" name="plan_id" value="{{ $notice['plan_id'] }}"><input type="hidden" name="period" value="{{ $notice['period'] }}"><button class="text-left text-xs font-semibold text-slate-600 underline">Bu dönem için tekrar hatırlatma</button></form>
-                    <a href="{{ $notice['url'] }}" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">İncele</a>
-                </div>
-            </section>
-            @endforeach
-            <p class="mt-4 text-xs text-slate-500">Hatırlatmayı kapatmak eksik kayıtları değiştirmez. Tercihiniz yalnızca kendi hesabınızda bu plan ve dönem için geçerlidir.</p>
-            <div class="mt-4 flex justify-end"><button type="button" onclick="this.closest('.fixed').remove()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Şimdi Değil</button></div>
-        </div>
-    </div>
-    @endif
-
     <div class="mb-5">
         <div class="min-w-0">
             <h1 class="mt-1 text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
@@ -86,7 +66,7 @@
         </div>
         <div class="rounded-2xl bg-white p-5 shadow-sm">
             <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tahsil Edilmemiş Aidat</div>
-            <div class="mt-2 text-2xl font-bold text-amber-600">{{ number_format($uncollectedDues, 2, ',', '.') }} TL</div>
+            @include('partials.dashboard-uncollected-dues', ['amountClass' => 'mt-2 text-2xl'])
         </div>
     </div>
 
@@ -102,9 +82,11 @@
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Ödenmemiş Gider</span>
             <span class="text-lg font-bold text-red-600">{{ number_format($expenseUnpaid, 2, ',', '.') }} TL</span>
         </div>
-        <div class="flex items-center justify-between px-5 py-4">
+        <div class="flex items-start justify-between gap-2 px-5 py-4">
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tahsil Edilmemiş Aidat</span>
-            <span class="text-lg font-bold text-amber-600">{{ number_format($uncollectedDues, 2, ',', '.') }} TL</span>
+            <div class="shrink-0 text-right">
+                @include('partials.dashboard-uncollected-dues', ['amountClass' => 'text-lg'])
+            </div>
         </div>
     </div>
 

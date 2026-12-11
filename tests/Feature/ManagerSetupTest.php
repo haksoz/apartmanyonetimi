@@ -34,7 +34,7 @@ class ManagerSetupTest extends TestCase
 
     public function test_new_apartment_creation_enters_the_manager_step(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withApartmentQuota(1)->create();
         $response = $this->actingAs($user)->post(route('subscriber.apartments.store'), [
             'name' => 'Yeni Apartman', 'address' => 'Adres', 'unit_count' => 4,
             'account_opening_date' => '2026-01-01', 'accept_resident_data' => 1, 'accept_privacy' => 1,
@@ -43,8 +43,9 @@ class ManagerSetupTest extends TestCase
         $response->assertRedirect(route('apartments.wizard.manager', $apartment));
         $this->assertSame('manager', $apartment->nextSetupStep());
         $this->actingAs($user)->get(route('apartments.wizard.manager', $apartment))
-            ->assertOk()->assertSee('Yönetici ve Daire Bilgileri')->assertSee('min="2026-01-01"', false)
-            ->assertSee('Kat malikiyim')->assertSee('Kiracıyım')->assertSee('Yalnızca yöneticiyim')
+            ->assertOk()->assertSee('Yeni Apartman · 4 daire')
+            ->assertSee('Bu apartmanla ilişkiniz nedir?')->assertSee('min="2026-01-01"', false)
+            ->assertSee('Kat malikiyim')->assertSee('Kiracıyım')->assertSee('Dışarıdan yönetiyorum')
             ->assertDontSee('burada oturuyorum')->assertDontSee('burada oturmuyorum');
     }
 

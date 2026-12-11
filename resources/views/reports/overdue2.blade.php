@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @if(!isset($pdfMode))
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -28,7 +30,7 @@
     </div>
 
     @php
-        $dueTypeLabels = ['all' => 'Tüm Borçlar', 'aidat' => 'Aidat Borçları', 'malik_payi' => 'Kat Maliki Payı Borçları'];
+        $dueTypeLabels = ['all' => 'Tüm Borçlar', 'aidat' => 'Daire Sakini Borçları', 'malik_payi' => 'Kat Maliki Borçları'];
         $activeUnit = $filterUnit ? $units->firstWhere('id', $filterUnit) : null;
         $activeFilterCount = 0;
         if ($filterUnit) $activeFilterCount++;
@@ -107,8 +109,8 @@
                         <label class="block text-sm font-medium text-slate-700 mb-1.5">Borç Türü</label>
                         <select name="due_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 bg-white">
                             <option value="all" @selected($filterDueType === 'all')>Tüm Borçlar</option>
-                            <option value="aidat" @selected($filterDueType === 'aidat')>Aidat Borçları</option>
-                            <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Payı Borçları</option>
+                            <option value="aidat" @selected($filterDueType === 'aidat')>Daire Sakini Borçları</option>
+                            <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Borçları</option>
                         </select>
                     </div>
 
@@ -199,14 +201,18 @@
                                         <div class="text-xs">
                                             <span class="font-medium">{{ $due->created_at_manual?->format('d.m.Y') ?? $due->created_at?->format('d.m.Y') ?? '-' }}</span>
                                             <span class="mx-1 text-slate-300">|</span>
-                                            {{ number_format($due->remaining_amount, 2, ',', '.') }} ₺
+                                            {{ number_format($due->remaining_amount, 2, ',', '.') }} ₺@include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
                                             <span class="mx-1 text-slate-300">|</span>
                                             {{ $due->description ?? '-' }}
                                         </div>
                                     @endforeach
                                 </div>
                             </td>
-                            <td class="px-4 py-3 text-right font-semibold text-red-600 whitespace-nowrap">{{ number_format($group->total_remaining, 2, ',', '.') }} ₺</td>
+                            <td class="px-4 py-3 text-right font-semibold text-red-600 whitespace-nowrap">{{ number_format($group->total_remaining, 2, ',', '.') }} ₺
+    @include('late-compensation._payable', ['summary' => [
+        'remaining_compensation' => $group->remaining_compensation ?? 0,
+        'total' => (int) round($group->total_remaining * 100) + ($group->remaining_compensation ?? 0),
+    ]])</td>
                         </tr>
                     @empty
                         <tr><td colspan="{{ $hideAccountNames ? 3 : 4 }}" class="px-4 py-8 text-center text-slate-400">Borçlu hesap bulunamadı.</td></tr>

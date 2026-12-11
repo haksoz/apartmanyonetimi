@@ -28,7 +28,7 @@
             <a href="{{ route('pricing') }}" class="block text-slate-400 hover:text-slate-200">Fiyatlandırma</a>
             <a href="{{ route('faq') }}" class="block text-slate-400 hover:text-slate-200">Sık Sorulan Sorular</a>
             <a href="{{ route('login') }}" class="block text-slate-400 hover:text-slate-200">Giriş Yap</a>
-            @if (config('registration.enabled'))
+            @if (\App\Models\SystemSetting::registrationEnabled())
             <a href="{{ route('register') }}" class="block text-slate-400 hover:text-slate-200">Ücretsiz Başla</a>
             @endif
         </div>

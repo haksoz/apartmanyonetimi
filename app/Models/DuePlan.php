@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DueType;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -86,6 +87,11 @@ class DuePlan extends Model
                 $plan->generation_mode = self::GENERATION_ON_SCHEDULE;
             }
         });
+    }
+
+    public static function defaultPeriodDescription(CarbonInterface $period): string
+    {
+        return $period->copy()->locale('tr')->isoFormat('YYYY MMMM').' - Genel Aidat';
     }
 
     public function apartment(): BelongsTo

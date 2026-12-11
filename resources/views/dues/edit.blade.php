@@ -17,7 +17,10 @@
         </div>
     </div>
 
-    @php $isLocked = $due->status === 'paid' || $due->allocations->isNotEmpty(); @endphp
+    @php
+        $isLocked = $due->status === 'paid' || $due->allocations->isNotEmpty();
+        $datesLocked = $isLocked && $due->late_compensation_applies;
+    @endphp
 
     @if ($isLocked)
     <div class="mb-4 rounded-2xl bg-amber-50 border border-amber-200 p-4 flex items-start gap-3">
@@ -26,8 +29,16 @@
             <span class="font-semibold">
                 @if ($due->status === 'paid') Bu aidat ödenmiştir. @else Bu aidada ödeme tahsisi yapılmıştır. @endif
             </span>
-            Hesap, tutar ve dönem değiştirilemez. Yalnızca borç türü, kategori, tarih ve açıklama düzenlenebilir.
-            <a href="{{ route('dues.show', $due) }}" class="ml-1 underline font-semibold">Ödeme tahsislerini görüntüle →</a>
+            @if ($datesLocked)
+                Yalnızca kategori ve açıklama düzenlenebilir.
+            @else
+                Hesap, borç türü ve tutar değiştirilemez.
+                Kategori, oluşturulma tarihi, son ödeme tarihi ve açıklama düzenlenebilir.
+            @endif
+            @if ($datesLocked && $due->allocations->isNotEmpty())
+                <p class="mt-2">Tarihleri düzeltmek için önce ödeme tahsislerini geri alın.</p>
+            @endif
+            <a href="{{ route('dues.show', $due) }}#payment-allocations" class="mt-2 inline-block font-semibold underline">Ödeme tahsislerini görüntüle →</a>
         </div>
     </div>
     @endif
@@ -55,6 +66,10 @@
                     <label for="due_type" class="mb-2 block text-sm font-medium text-slate-600">Borç Türü <span class="text-red-500">*</span></label>
                     <input type="hidden" id="due_type" name="due_type" value="{{ $due->due_type->value }}">
                     <p class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">{{ $due->due_type_label }}</p>
+                    @unless ($due->is_opening)
+                        <p class="mt-2 text-xs text-slate-600">{{ $due->due_type->description() }}</p>
+                        <p class="mt-1 text-xs text-slate-700">@include('dues._type-recipient', ['dueType' => $due->due_type])</p>
+                    @endunless
                     <p class="mt-2 text-xs text-slate-500">Kaydedilmiş borcun türü değiştirilemez. Yanlış tür için iptal/düzeltme sürecini kullanın.</p>
                     @error('due_type')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
@@ -72,13 +87,13 @@
 
                 <div>
                     <label for="created_at_manual" class="mb-2 block text-sm font-medium text-slate-600">Oluşturulma Tarihi</label>
-                    <input id="created_at_manual" name="created_at_manual" type="date" required value="{{ old('created_at_manual', ($due->created_at_manual ? \Carbon\Carbon::parse($due->created_at_manual)->toDateString() : $due->created_at->toDateString())) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                    <input id="created_at_manual" name="created_at_manual" type="date" @readonly($datesLocked) required value="{{ $datesLocked ? $due->record_date?->toDateString() : old('created_at_manual', $due->record_date?->toDateString()) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none read-only:cursor-not-allowed read-only:bg-slate-100 read-only:text-slate-500">
                     @error('created_at_manual')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
 
                 <div>
                     <label for="due_date" class="mb-2 block text-sm font-medium text-slate-600">Son Ödeme Tarihi</label>
-                    <input id="due_date" name="due_date" type="date" value="{{ old('due_date', $due->due_date?->toDateString()) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                    <input id="due_date" name="due_date" type="date" @readonly($datesLocked) required value="{{ $datesLocked ? $due->due_date?->toDateString() : old('due_date', $due->due_date?->toDateString()) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none read-only:cursor-not-allowed read-only:bg-slate-100 read-only:text-slate-500">
                     @error('due_date')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                 </div>
 

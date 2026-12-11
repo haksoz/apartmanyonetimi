@@ -1,12 +1,14 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900">Finansal Planlama</h1>
-            <p class="mt-1 text-sm text-slate-500">Aidat, gider ve taksitli borç planlarını buradan yönetin.</p>
+            <h1 class="text-2xl font-bold text-slate-900">Aidat ve Gider Planla</h1>
+            <p class="mt-1 text-sm text-slate-500">Aidat, gider ve taksitli borç planlarınızı oluşturun ve takip edin.</p>
         </div>
-        <a href="{{ route('financial-plans.create') }}"
+        <a id="open-plan-type-picker" href="{{ route('financial-plans.create') }}" aria-haspopup="dialog"
            class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
             Yeni Plan Oluştur
         </a>
@@ -69,23 +71,23 @@
             <table class="hidden min-w-full text-sm md:table">
                 <thead class="bg-slate-50 text-left">
                     <tr>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Tür</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Ad</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Dönem</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturma Yöntemi</th>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Tutar</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Tür</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Ad</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Dönem</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturma Yöntemi</th>
+                        <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Tutar</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @foreach ($plans as $row)
                         <tr class="hover:bg-slate-50">
-                            <td class="px-5 py-3 text-slate-600">{{ $row['type_label'] }}</td>
-                            <td class="px-5 py-3 font-medium text-slate-900">
+                            <td class="px-3 py-3 text-slate-600">{{ $row['type_label'] }}</td>
+                            <td class="px-3 py-3 font-medium text-slate-900">
                                 <a href="{{ $row['url'] }}" class="underline hover:text-slate-700">{{ $row['name'] }}</a>
                             </td>
-                            <td class="px-5 py-3 text-slate-600">{{ $row['period_label'] }}</td>
-                            <td class="px-5 py-3">
+                            <td class="px-3 py-3 text-slate-600">{{ $row['period_label'] }}</td>
+                            <td class="px-3 py-3">
                                 @if ($row['is_expired'] ?? false)
                                     <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">Süresi Doldu</span>
                                 @elseif ($row['is_active'])
@@ -94,7 +96,7 @@
                                     <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Pasif</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3">
+                            <td class="px-3 py-3">
                                 @if ($row['generation_mode'] === 'on_schedule')
                                     <span class="inline-flex items-center gap-2 whitespace-nowrap text-sm text-slate-600" title="Aktif planlarda kayıtlar zamanı geldiğinde otomatik oluşturulur.">
                                         <svg class="h-5 w-5 shrink-0 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -112,7 +114,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3 text-right tabular-nums text-slate-900">
+                            <td class="px-3 py-3 text-right tabular-nums text-slate-900">
                                 {{ number_format((float) $row['amount'], 2, ',', '.') }} ₺
                             </td>
                         </tr>
@@ -121,4 +123,54 @@
             </table>
         @endif
     </div>
+    <dialog id="plan-type-picker" aria-label="Yeni Plan Oluştur" class="relative m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-xl overflow-auto rounded-2xl bg-white p-5 shadow-xl backdrop:bg-slate-950/50 sm:p-6">
+        <button type="button" data-close-plan-picker aria-label="Kapat" class="absolute right-3 top-3 rounded-lg px-2.5 py-1.5 text-slate-600 hover:bg-slate-100">×</button>
+        <div data-picker-content></div>
+        <p data-picker-loading role="status" class="text-sm text-slate-600" hidden>Plan türleri yükleniyor…</p>
+        <div data-picker-error hidden>
+            <p role="status" class="text-sm text-slate-700">Plan türleri yüklenemedi.</p>
+            <a href="{{ route('financial-plans.create') }}" class="mt-3 inline-block text-sm font-semibold text-emerald-800 underline">Plan türü seçim sayfasını aç</a>
+        </div>
+    </dialog>
+    <script>
+        (() => {
+            const trigger = document.getElementById('open-plan-type-picker');
+            const dialog = document.getElementById('plan-type-picker');
+            const content = dialog.querySelector('[data-picker-content]');
+            const loading = dialog.querySelector('[data-picker-loading]');
+            const error = dialog.querySelector('[data-picker-error]');
+            if (typeof dialog.showModal !== 'function') return;
+
+            trigger.addEventListener('click', async event => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+                event.preventDefault();
+                dialog.showModal();
+                if (!loading.hidden) return;
+
+                content.replaceChildren();
+                error.hidden = true;
+                loading.hidden = false;
+                const url = new URL(trigger.href);
+                url.searchParams.set('dialog', '1');
+
+                try {
+                    const response = await fetch(url, { cache: 'no-store' });
+                    if (!response.ok || response.redirected) throw new Error('Plan türleri yüklenemedi.');
+                    content.innerHTML = await response.text();
+                    if (dialog.open) content.querySelector('input:checked, [data-close-plan-picker]')?.focus();
+                } catch {
+                    error.hidden = false;
+                    if (dialog.open) error.querySelector('a').focus();
+                } finally {
+                    loading.hidden = true;
+                }
+            });
+
+            dialog.addEventListener('click', event => {
+                if (event.target.closest('[data-close-plan-picker]')) dialog.close();
+            });
+            dialog.addEventListener('close', () => trigger.focus());
+        })();
+    </script>
 @endsection

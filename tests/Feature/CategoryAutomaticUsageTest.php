@@ -54,6 +54,8 @@ class CategoryAutomaticUsageTest extends TestCase
         $this->get(route('categories.edit', $category))->assertOk();
         $this->assertSame($before, $category->fresh()->getAttributes());
         $this->post(route('categories.store'), ['name' => 'Geçersiz', 'allow_expense' => 1])->assertSessionHasErrors('allow_expense');
+        $html = $this->get(route('categories.create'))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<p data-usage-warning(?![^>]*\bhidden\b)[^>]*>Giderler seçiliyse en az bir Aidatlar seçeneğini de işaretleyin\.<\/p>/', $html));
         $this->put(route('categories.update', $category), ['name' => 'Eski Gider', 'allow_expense' => 1])->assertSessionHasErrors('allow_expense');
         $this->assertSame($before, $category->fresh()->getAttributes());
         $this->put(route('categories.update', $category), ['name' => 'Eski Gider', 'allow_aidat' => 1, 'allow_malik_payi' => 1, 'allow_expense' => 1, 'is_active' => 1])->assertSessionHasNoErrors();
@@ -64,7 +66,14 @@ class CategoryAutomaticUsageTest extends TestCase
     {
         $apartment = $this->setupCase();
         $this->get(route('categories.create'))->assertOk()->assertDontSee('name="expense_relations[]"', false)->assertDontSee('name="is_active"', false)
-            ->assertSee('Gider türleri, seçilen borçlandırma kullanım alanlarına göre otomatik belirlenir.')->assertSee('Kat Maliki Payı Borçlandırmasında Göster');
+            ->assertSeeTextInOrder([
+                'Gösterilecek Yerler',
+                'Aidatlar (Daire Sakini Borçlandırma)',
+                'Aidatlar (Kat Maliki Borçlandırma)',
+                'Giderler',
+                'Kullanım Alanları',
+                'Giderler seçildiğinde, gider türleri seçili Aidatlar seçeneklerine göre otomatik belirlenir.',
+            ]);
         $category = Category::create(['apartment_id' => $apartment->id, 'name' => 'Düzenle', 'allow_aidat' => true]);
         $html = $this->get(route('categories.edit', $category))->assertOk()->assertSee('Kategori Durumu')->assertSee('name="is_active"', false)->getContent();
         $this->assertLessThan(strpos($html, 'Kategori Durumu'), strpos($html, 'data-expense-type-info'));

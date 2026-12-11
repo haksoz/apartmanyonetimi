@@ -7,18 +7,23 @@ use App\Models\Account;
 use App\Models\AccountTransaction;
 use App\Models\Apartment;
 use App\Models\CashBox;
-use App\Models\CashTransaction;
 use App\Models\Category;
 use App\Models\Due;
 use App\Models\DueBatch;
 use App\Models\DuePlan;
 use App\Models\AssessmentPlan;
 use App\Models\Expense;
-use App\Models\Payment;
 use App\Models\Unit;
+use App\Services\DueCollection;
+use App\Services\DueCollectionGuard;
+use App\Services\DueCollectionReplay;
+use App\Services\LateCompensationCalculator;
 use App\Support\AidatPeriodReconciliation;
 use App\Support\CurrentApartment;
+use App\Support\DueProductionSource;
 use App\Support\DueTargeting;
+use App\Support\LateCompensationScope;
+use App\Support\WholeLiraDistribution;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -38,6 +43,20 @@ class DueController extends Controller
 
         if (! $this->isOwnerOf($apartment)) {
             return redirect()->route('residence.home');
+        }
+
+        $filterKeys = ['period', 'period_end', 'status', 'search', 'unit_id', 'due_type'];
+        $selectionKey = 'due_last_filter.'.auth()->id().'.'.($apartment?->id ?? 'none');
+        $isScopedList = $request->filled('batch_id') || $request->filled('source') || $request->filled('plan');
+
+        if ($request->boolean('clear_filters')) {
+            $request->session()->forget($selectionKey);
+
+            return redirect()->route('dues.index', $request->only(['sort_by', 'sort_direction', 'from']));
+        }
+
+        if ($request->query() === ['from' => 'menu'] && ($savedFilters = $request->session()->get($selectionKey))) {
+            return redirect()->route('dues.index', ['from' => 'menu', ...$savedFilters]);
         }
 
         $sortBy = $request->query('sort_by', 'created_at');
@@ -133,32 +152,11 @@ class DueController extends Controller
         $dueTypeOptions = DueType::options();
         $filters = compact('filterPeriod', 'filterPeriodEnd', 'filterStatus', 'filterSource', 'filterBatchId', 'filterSearch', 'filterUnitId', 'filterDueType', 'filterPlan');
 
-        $historyKey = 'due_filters.'.auth()->id().'.'.($apartment?->id ?? 'none');
-        $recentFilters = array_values(array_filter($request->session()->get($historyKey, []),
-            fn ($item) => !isset($item['values']['source']) && !isset($item['values']['plan']) && !isset($item['values']['batch_id'])));
-        $request->session()->put($historyKey, $recentFilters);
-        $selection = array_filter([
-            'period' => $filterPeriod, 'period_end' => $filterPeriodEnd, 'status' => $filterStatus,
-            'batch_id' => $filterBatchId, 'search' => $filterSearch,
-            'unit_id' => $filterUnitId, 'due_type' => $filterDueType,
-        ], fn ($value) => $value !== null && $value !== '');
-        if ($selection !== [] && ! $request->has('page') && ! $request->filled('batch_id')) {
-            $labels = [];
-            if ($filterPeriod) {
-                $labels[] = \Carbon\Carbon::parse($filterPeriod.'-01')->locale('tr')->translatedFormat('F Y')
-                    .($filterPeriodEnd !== $filterPeriod ? ' – '.\Carbon\Carbon::parse($filterPeriodEnd.'-01')->locale('tr')->translatedFormat('F Y') : '');
-            }
-            if ($filterDueType) $labels[] = collect($dueTypeOptions)->firstWhere('value', $filterDueType)['label'] ?? 'Hesap Açılış Bakiyesi';
-            $statusNames = ['open' => 'Tüm Açık Borçlar', 'unpaid' => 'Vadesi Gelmemiş', 'partial' => 'Kısmen Ödendi', 'paid' => 'Ödendi', 'overdue' => 'Gecikmiş'];
-            if ($filterStatus) $labels[] = $statusNames[$filterStatus];
-            if ($filterUnitId) $labels[] = 'Daire '.($units->firstWhere('id', $filterUnitId)?->unit_no ?? $filterUnitId);
-            if ($filterSearch) $labels[] = 'Arama: '.$filterSearch;
-            $recentFilters = array_values(array_filter($recentFilters, fn ($item) => $item['values'] !== $selection));
-            array_unshift($recentFilters, ['values' => $selection, 'label' => implode(' · ', $labels),
-                'summary' => implode(' · ', array_slice($labels, 0, 2)), 'extra' => max(0, count($labels) - 2)]);
-            $recentFilters = array_slice($recentFilters, 0, 3);
-            $request->session()->put($historyKey, $recentFilters);
+        if (! $isScopedList && ! $request->has('page') && $request->hasAny($filterKeys)) {
+            $selection = array_filter($request->only($filterKeys), fn ($value) => filled($value));
+            $request->session()->put($selectionKey, $selection);
         }
+
         $listUrl = route('dues.index', $request->only(['from', 'period', 'period_end', 'status', 'source', 'batch_id', 'search', 'unit_id', 'due_type', 'plan', 'sort_by', 'sort_direction', 'page']));
         $returnKey = 'due_return.'.auth()->id();
         $returnUrls = $request->session()->get($returnKey, []);
@@ -167,7 +165,9 @@ class DueController extends Controller
             $returnUrls[$due->id] = $listUrl;
         }
         $request->session()->put($returnKey, array_slice($returnUrls, -100, null, true));
-        return view('dues.index', compact('dues', 'apartment', 'sortBy', 'sortDirection', 'filters', 'isOwner', 'units', 'cashBoxes', 'dueTypeOptions', 'recentFilters'));
+        app(\App\Services\LateCompensationBalances::class)->attach($apartment, $dues->getCollection());
+
+        return view('dues.index', compact('dues', 'apartment', 'sortBy', 'sortDirection', 'filters', 'isOwner', 'units', 'cashBoxes', 'dueTypeOptions'));
     }
 
     public function create(CurrentApartment $currentApartment, Request $request)
@@ -296,8 +296,17 @@ class DueController extends Controller
             $expensesByCategory[$category->id] = $categoryExpenses;
         }
 
-        $consumptionPeriods = \App\Models\ConsumptionPeriod::where('apartment_id', $apartment->id)->unused()->orderByDesc('end_date')->get();
-        return view('dues.batch-create', compact('apartment', 'dueTypes', 'categories', 'expenseCategories', 'units', 'unitsData', 'expensesByPeriod', 'expensesByCategory', 'selectedDueType', 'consumptionPeriods'));
+        $consumptionPeriods = \App\Models\ConsumptionPeriod::where('apartment_id', $apartment->id)->unused()->billable($apartment->id)->orderByDesc('end_date')->get();
+        $consumptionLabels = array_filter(\App\Models\ConsumptionSetting::TYPES, [\App\Models\ConsumptionSetting::class, 'enabledFor'], ARRAY_FILTER_USE_KEY);
+        $legacyElectricity = $consumptionPeriods->contains('consumption_type', 'electricity');
+        if (! $legacyElectricity) {
+            unset($consumptionLabels['electricity']);
+        } else {
+            $consumptionLabels['electricity'] = 'Elektrik (Geçmiş Dönemler)';
+        }
+        $consumptionLabels += \App\Models\ConsumptionSetting::customTypes($apartment->id)
+            ->where('is_active', true)->orderBy('name')->pluck('name', 'consumption_type')->all();
+        return view('dues.batch-create', compact('apartment', 'dueTypes', 'categories', 'expenseCategories', 'units', 'unitsData', 'expensesByPeriod', 'expensesByCategory', 'selectedDueType', 'consumptionPeriods', 'consumptionLabels'));
     }
 
     public function getExpensesForPeriod(Request $request, CurrentApartment $currentApartment)
@@ -350,6 +359,12 @@ class DueController extends Controller
             abort(403, 'Bu işlem için yönetici yetkisi gereklidir.');
         }
 
+        $heating = $request->input('distribution_type') === DueBatch::DISTRIBUTION_CONSUMPTION
+            && $request->input('consumption_type') === 'heating';
+        if ($heating) {
+            abort_unless(\App\Models\ConsumptionSetting::enabledFor('heating'), 403);
+        }
+
         $validated = $request->validate([
             'source_type' => ['required', Rule::in([DueBatch::SOURCE_EXPENSES, DueBatch::SOURCE_MANUAL, DueBatch::SOURCE_INDIVIDUAL, DueBatch::SOURCE_FIXED])],
             'distribution_type' => ['required', Rule::in([DueBatch::DISTRIBUTION_EQUAL, DueBatch::DISTRIBUTION_INDIVIDUAL, DueBatch::DISTRIBUTION_SQUARE_METERS, DueBatch::DISTRIBUTION_SHARE_COEFFICIENT, DueBatch::DISTRIBUTION_CONSUMPTION])],
@@ -363,7 +378,7 @@ class DueController extends Controller
             'source_period' => ['required_if:source_type,'.DueBatch::SOURCE_EXPENSES, 'required_with:source_period_end', 'nullable', 'date_format:Y-m'],
             'source_period_end' => ['nullable', 'date_format:Y-m', 'after_or_equal:source_period'],
             'selected_expense_ids' => ['nullable', 'string'],
-            'source_amount' => ['required_if:source_type,'.DueBatch::SOURCE_MANUAL, 'nullable', 'numeric', 'min:0.01'],
+            'source_amount' => $heating ? ['exclude'] : ['required_if:source_type,'.DueBatch::SOURCE_MANUAL, 'nullable', 'numeric', 'min:0.01'],
             'fixed_amount'  => ['required_if:source_type,'.DueBatch::SOURCE_FIXED,  'nullable', 'numeric', 'min:0.01'],
             'account_id' => [
                 'required_if:source_type,'.DueBatch::SOURCE_INDIVIDUAL,
@@ -379,15 +394,19 @@ class DueController extends Controller
             ],
             'individual_amount' => ['required_if:source_type,'.DueBatch::SOURCE_INDIVIDUAL, 'nullable', 'numeric', 'min:0.01'],
             'round_to_integer' => ['nullable', 'boolean'],
-            'consumption_type' => ['required_if:distribution_type,consumption', 'nullable', Rule::in(array_keys(\App\Models\ConsumptionSetting::TYPES))],
+            'consumption_type' => ['required_if:distribution_type,consumption', 'nullable', Rule::in(array_keys(\App\Models\ConsumptionSetting::labelsFor($apartment->id)))],
             'consumption_period_id' => ['required_if:distribution_type,consumption', 'nullable', 'integer', Rule::exists('consumption_periods', 'id')->where('apartment_id', $apartment->id)],
         ], [
-            'account_id.exists' => 'Aktif bir kiracı veya kat maliki hesabı seçin. Kat Maliki Payı yalnızca kat maliki hesabına yazılabilir.',
+            'account_id.exists' => 'Aktif bir kiracı veya kat maliki hesabı seçin. Kat Maliki Borcu yalnızca kat maliki hesabına yazılabilir.',
         ]);
 
         if ($validated['distribution_type'] === DueBatch::DISTRIBUTION_CONSUMPTION
             && ! in_array($validated['source_type'], [DueBatch::SOURCE_MANUAL, DueBatch::SOURCE_EXPENSES], true)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['distribution_type' => 'Tüketime göre dağıtım toplam tutar veya dönem gideri üzerinden yapılır.']);
+        }
+
+        if ($heating && $validated['source_type'] !== DueBatch::SOURCE_MANUAL) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['source_type' => 'Isınma için Tutardan Hesapla seçeneğini kullanın.']);
         }
 
         // Period formdan gönderilmemişse oluşturulma tarihinden otomatik belirle
@@ -414,20 +433,35 @@ class DueController extends Controller
             return back()->withErrors(['distribution_type' => 'Birebir dağıtım yalnızca birebir borçlandırma kaynağıyla kullanılabilir.'])->withInput();
         }
 
-        $selectedExpenseIds = collect(explode(',', $request->input('selected_expense_ids', '')))
+        $selectedExpenseIds = collect(explode(',', $heating ? '' : $request->input('selected_expense_ids', '')))
             ->filter()
             ->map(fn ($id) => (int) $id)
             ->values()
             ->all();
-        $sourceAmount = $this->sourceAmount($apartment->id, $validated, $selectedExpenseIds);
+        $sourceAmount = $heating ? 0.0 : $this->sourceAmount($apartment->id, $validated, $selectedExpenseIds);
 
         $roundToInteger = filter_var($validated['round_to_integer'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        if ($roundToInteger && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION) {
+        $fromExpenses = $validated['source_type'] === DueBatch::SOURCE_EXPENSES;
+        $wholeLira = $roundToInteger && ! $heating
+            && ($validated['source_type'] === DueBatch::SOURCE_MANUAL || $fromExpenses);
+        $originalAmount = $sourceAmount;
+        if ($wholeLira && ! $fromExpenses) {
+            $request->validate(['source_amount' => 'required|numeric|min:1|multiple_of:1|max:9999999999'], [
+                'source_amount.multiple_of' => 'Dağıtılacak toplam tutarı tam TL olarak girin.',
+            ]);
+        } elseif ($roundToInteger && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION) {
             $sourceAmount = ceil($sourceAmount);
         }
 
-        if ($sourceAmount <= 0) {
-            return back()->withErrors(['source_amount' => 'Borçlandırılacak toplam tutar sıfırdan büyük olmalıdır.'])->withInput();
+        if (! $heating && $sourceAmount <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'source_amount' => 'Borçlandırılacak toplam tutar sıfırdan büyük olmalıdır.',
+            ]);
+        }
+        if ($wholeLira && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION && $sourceAmount > 9999999999) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'source_amount' => 'Tam TL dağıtım toplamı en fazla 9.999.999.999 TL olabilir.',
+            ]);
         }
 
         $validated['category_id'] = $this->resolveDueCategoryId(
@@ -436,11 +470,29 @@ class DueController extends Controller
             $validated['category_id'] ?? null,
         );
 
+
+        $usesTotal = in_array($validated['source_type'], [DueBatch::SOURCE_MANUAL, DueBatch::SOURCE_EXPENSES], true);
+        if ($request->routeIs('dues.batch.preview-distribution')) {
+            abort_unless($usesTotal && $validated['distribution_type'] !== DueBatch::DISTRIBUTION_CONSUMPTION, 422);
+            $rows = $this->batchShares($apartment, $validated, $sourceAmount, $wholeLira);
+            $counts = array_count_values(array_map(
+                fn (array $row) => $wholeLira ? $row['amount'] : number_format($row['amount'], 2, '.', ''),
+                $rows,
+            ));
+
+            return response()->json([
+                'total' => $wholeLira ? (int) $sourceAmount : round($sourceAmount, 2),
+                'counts' => $counts,
+                ...($fromExpenses ? ['source_total' => $originalAmount] : []),
+            ]);
+        }
+
         if ($validated['distribution_type'] === DueBatch::DISTRIBUTION_CONSUMPTION) {
             return $this->consumptionFlow($request, $apartment, $validated, $selectedExpenseIds, $sourceAmount);
         }
 
-        DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $roundToInteger) {
+        DB::transaction(function () use ($apartment, $validated, $selectedExpenseIds, $sourceAmount, $usesTotal, $wholeLira) {
+            $apartment = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
             $batch = DueBatch::create([
                 'apartment_id' => $apartment->id,
                 'due_type' => $validated['due_type'],
@@ -455,17 +507,25 @@ class DueController extends Controller
                 'created_by' => auth()->id(),
             ]);
 
-            if ($validated['source_type'] === DueBatch::SOURCE_INDIVIDUAL) {
-                $account = Account::query()->where('apartment_id', $apartment->id)->findOrFail($validated['account_id']);
-                $this->createDue($batch, $account->unit, $account, $sourceAmount, $validated);
+            if ($usesTotal) {
+                foreach ($this->batchShares($apartment, $validated, $sourceAmount, $wholeLira) as $row) {
+                    $this->createDue($batch, $row['unit'], $row['account'], $row['amount'], $validated);
+                }
+                if (round((float) $batch->dues()->sum('amount'), 2) !== round($sourceAmount, 2)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'source_amount' => 'Oluşturulan borçların toplamı dağıtılacak tutarla eşleşmedi. Bilgileri kontrol edip yeniden deneyin.',
+                    ]);
+                }
 
                 return;
             }
 
-            if ($validated['source_type'] === DueBatch::SOURCE_FIXED) {
+            if ($validated['source_type'] === DueBatch::SOURCE_INDIVIDUAL) {
+                $account = Account::query()->where('apartment_id', $apartment->id)->findOrFail($validated['account_id']);
+                $this->createDue($batch, $account->unit, $account, $sourceAmount, $validated);
+            } else {
                 $perUnitAmount = (float) $validated['fixed_amount'];
-                $periodStart   = \Carbon\Carbon::parse($validated['period'].'-01')->startOfMonth();
-                $periodEnd     = $periodStart->copy()->endOfMonth();
+                $periodStart = \Carbon\Carbon::parse($validated['period'].'-01')->startOfMonth();
 
                 $units = Unit::query()
                     ->with(['ownerAccount', 'accounts'])
@@ -479,98 +539,75 @@ class DueController extends Controller
                         $this->createDue($batch, $unit, $account, $perUnitAmount, $validated);
                     }
                 }
-
-                return;
             }
 
-            $periodStart = \Carbon\Carbon::parse($validated['period'].'-01')->startOfMonth();
-            $periodEnd = $periodStart->copy()->endOfMonth();
-
-            $units = Unit::query()
-                ->with(['ownerAccount', 'accounts'])
-                ->where('apartment_id', $apartment->id)
-                ->orderBy('unit_no')
-                ->get();
-
-            $unitAccounts = [];
-            foreach ($units as $unit) {
-                $account = app(DueTargeting::class)->accountFor($unit, $periodStart, DueType::from($validated['due_type']));
-                if ($account) {
-                    $unitAccounts[] = ['unit' => $unit, 'account' => $account];
-                }
-            }
-
-            if (empty($unitAccounts)) {
-                return;
-            }
-
-            $distributionType = $validated['distribution_type'];
-            $lastIndex = count($unitAccounts) - 1;
-            $billedTotal = 0.0;
-
-            if ($distributionType === DueBatch::DISTRIBUTION_EQUAL) {
-                $amountPerUnit = $roundToInteger
-                    ? (int) ceil($sourceAmount / count($unitAccounts))
-                    : round($sourceAmount / count($unitAccounts), 2);
-                $allocated = 0;
-                foreach ($unitAccounts as $index => $item) {
-                    $amount = $roundToInteger
-                        ? $amountPerUnit
-                        : ($index === $lastIndex ? round($sourceAmount - $allocated, 2) : $amountPerUnit);
-                    if (! $roundToInteger) {
-                        $allocated += $amount;
-                    }
-                    $billedTotal += $amount;
-                    $this->createDue($batch, $item['unit'], $item['account'], $amount, $validated);
-                }
-            } else {
-                // Ağırlıklı dağıtım (metrekare veya pay çarpanı)
-                $totalWeight = collect($unitAccounts)->sum(function ($item) use ($distributionType) {
-                    return $distributionType === DueBatch::DISTRIBUTION_SQUARE_METERS
-                        ? (float) ($item['unit']->square_meters ?? 0)
-                        : (float) ($item['unit']->share_coefficient ?? 0);
-                });
-
-                if ($totalWeight <= 0) {
-                    // Ağırlık bilgisi yoksa eşit dağıt
-                    $amountPerUnit = $roundToInteger
-                        ? (int) ceil($sourceAmount / count($unitAccounts))
-                        : round($sourceAmount / count($unitAccounts), 2);
-                    $allocated = 0;
-                    foreach ($unitAccounts as $index => $item) {
-                        $amount = $roundToInteger
-                            ? $amountPerUnit
-                            : ($index === $lastIndex ? round($sourceAmount - $allocated, 2) : $amountPerUnit);
-                        if (! $roundToInteger) {
-                            $allocated += $amount;
-                        }
-                        $billedTotal += $amount;
-                        $this->createDue($batch, $item['unit'], $item['account'], $amount, $validated);
-                    }
-                } else {
-                    $allocated = 0;
-                    foreach ($unitAccounts as $index => $item) {
-                        $weight = $distributionType === DueBatch::DISTRIBUTION_SQUARE_METERS
-                            ? (float) ($item['unit']->square_meters ?? 0)
-                            : (float) ($item['unit']->share_coefficient ?? 0);
-                        $amount = $roundToInteger
-                            ? (int) ceil($sourceAmount * $weight / $totalWeight)
-                            : ($index === $lastIndex ? round($sourceAmount - $allocated, 2) : round($sourceAmount * $weight / $totalWeight, 2));
-                        if (! $roundToInteger) {
-                            $allocated += $amount;
-                        }
-                        $billedTotal += $amount;
-                        $this->createDue($batch, $item['unit'], $item['account'], $amount, $validated);
-                    }
-                }
-            }
-
-            if ($roundToInteger) {
-                $batch->update(['source_amount' => $billedTotal]);
+            if (! $batch->dues()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'category_id' => 'Bu bilgilerle borçlandırılabilecek bir hesap bulunamadı.',
+                ]);
             }
         });
 
         return redirect()->route('dues.index')->with('status', 'Borçlandırma oluşturuldu.');
+    }
+
+    private function batchShares(Apartment $apartment, array $input, float $total, bool $wholeLira): array
+    {
+        $date = \Carbon\Carbon::parse($input['period'].'-01');
+        $type = DueType::from($input['due_type']);
+        $targeting = app(DueTargeting::class);
+        $units = Unit::where('apartment_id', $apartment->id)->with(['ownerAccount', 'accounts'])
+            ->orderBy('unit_no')->orderBy('id')->get();
+        $rows = [];
+        foreach ($units as $unit) {
+            $account = $targeting->accountFor($unit, $date, $type);
+            if ($account) {
+                $rows[] = ['unit' => $unit, 'account' => $account, 'weight' => match ($input['distribution_type']) {
+                    DueBatch::DISTRIBUTION_SQUARE_METERS => max(0, (float) $unit->square_meters),
+                    DueBatch::DISTRIBUTION_SHARE_COEFFICIENT => max(0, (float) $unit->share_coefficient),
+                    default => 1,
+                }];
+            }
+        }
+
+        if ($rows === []) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['source_amount' => 'Borçlandırılacak uygun hesap bulunamadı.']);
+        }
+
+        $weights = array_column($rows, 'weight');
+        if (array_sum($weights) <= 0) {
+            $weights = array_fill(0, count($rows), 1);
+        }
+
+        $weightTotal = array_sum($weights);
+        if ($wholeLira) {
+            $shares = WholeLiraDistribution::split((int) $total, $weights);
+        } else {
+            $shares = array_map(fn ($weight) => round($total * $weight / $weightTotal, 2), $weights);
+            $lastIndex = array_key_last($shares);
+            $shares[$lastIndex] = round($total - array_sum(array_slice($shares, 0, -1)), 2);
+            if ($shares[$lastIndex] < 0) {
+                $shares = array_map(fn (int $cents) => $cents / 100,
+                    WholeLiraDistribution::split((int) round($total * 100), $weights));
+            }
+        }
+        $aidatCategory = $type === DueType::Aidat ? $this->aidatReconciliation->categoryFor($apartment) : null;
+        $result = [];
+        foreach ($rows as $index => $row) {
+            if ($shares[$index] <= 0) {
+                continue;
+            }
+            if ($aidatCategory && (int) $input['category_id'] === $aidatCategory->id
+                && $this->aidatReconciliation->hasExistingAidatDue($apartment, $row['account']->id, $input['period'])) {
+                $month = $date->locale('tr')->translatedFormat('F');
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'category_id' => "{$month} ayında bir hesapta Genel Aidat borçlandırması olduğu için işlem yapılamaz.",
+                ]);
+            }
+            $result[] = [...$row, 'amount' => $shares[$index]];
+        }
+
+        return $result;
     }
 
     private function consumptionPreview(Request $request, Apartment $apartment, array $input, array $summary, bool $changed = false)
@@ -600,7 +637,7 @@ class DueController extends Controller
     private function consumptionFlow(Request $request, Apartment $apartment, array $input, array $expenseIds, float $amount)
     {
         return DB::transaction(function () use ($request, $apartment, $input, $expenseIds, $amount) {
-            Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
+            $apartment = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $summary = app(\App\Services\ConsumptionDistribution::class)->summary($apartment, $input, $amount);
             $pending = $request->session()->get('consumption_confirmation');
             $confirming = $request->routeIs('dues.consumption.confirm');
@@ -609,7 +646,7 @@ class DueController extends Controller
             }
             $batch = DueBatch::create(['apartment_id' => $apartment->id, 'due_type' => $input['due_type'], 'source_type' => $input['source_type'],
                 'distribution_type' => DueBatch::DISTRIBUTION_CONSUMPTION, 'consumption_period_id' => $summary['period_id'],
-                'assessment_date' => $input['created_at_manual'], 'source_period' => isset($input['source_period']) ? $input['source_period'].'-01' : null,
+                'assessment_date' => $input['created_at_manual'], 'source_period' => ! $summary['is_amount'] && isset($input['source_period']) ? $input['source_period'].'-01' : null,
                 'source_period_end' => $input['source_type'] === DueBatch::SOURCE_EXPENSES ? ($input['source_period_end'] ?? $input['source_period']).'-01' : null,
                 'source_amount' => $summary['billed_cents'] / 100, 'category_filter_ids' => $expenseIds, 'distribution_snapshot' => [...$summary, 'debt_fields' => [
                     'category_id' => $input['category_id'], 'due_date' => $input['due_date'],
@@ -628,7 +665,8 @@ class DueController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['consumption_period_id' => 'Borçlandırma tutarları değişti. Önizlemeyi yeniden oluşturun.']);
             }
             $request->session()->forget('consumption_confirmation');
-            return redirect()->route('dues.index', ['batch_id' => $batch->id])->with('status', 'Tüketime göre borçlandırma oluşturuldu.');
+            $status = $summary['is_amount'] ? 'Kayıtlı gider paylaşım tutarları borçlandırıldı.' : 'Tüketime göre borçlandırma oluşturuldu.';
+            return redirect()->route('dues.index', ['batch_id' => $batch->id])->with('status', $status);
         });
     }
 
@@ -640,6 +678,7 @@ class DueController extends Controller
         $periodId = DB::transaction(function () use ($apartment, $batch) {
             Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $batch = DueBatch::where('apartment_id', $apartment->id)->whereNotNull('consumption_period_id')->lockForUpdate()->findOrFail($batch);
+            abort_unless(\App\Models\ConsumptionSetting::enabledFor($batch->consumptionPeriod->consumption_type), 403);
             $dues = $batch->dues()->lockForUpdate()->get();
             foreach ($dues as $due) {
                 if ($due->allocations()->exists() || in_array($due->status, ['paid', 'partial'], true)) {
@@ -662,7 +701,11 @@ class DueController extends Controller
         $due->load([
             'allocations.payment' => fn ($q) => $q->withCount('allocations'),
             'transactions',
-            'batch.plan',
+            'batch' => fn ($query) => $query->where('apartment_id', $due->apartment_id),
+            'batch.plan' => fn ($query) => $query->where('apartment_id', $due->apartment_id),
+            'batch.assessmentPlan' => fn ($query) => $query->where('apartment_id', $due->apartment_id),
+            'batch.assessmentInstallment',
+            'batch.consumptionPeriod' => fn ($query) => $query->where('apartment_id', $due->apartment_id),
         ]);
 
         $unitId = $due->unit_id ?: $due->account?->unit_id;
@@ -683,7 +726,11 @@ class DueController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('dues.show', compact('due', 'transferableAccounts', 'cashBoxes'));
+        app(\App\Services\LateCompensationBalances::class)->attach($due->apartment, [$due]);
+        $lateCompensationWaivers = $due->late_compensation_applies && app(LateCompensationScope::class)->previewEnabled()
+            ? DB::table('late_compensation_waivers')->where('due_id', $due->id)->latest('id')->get() : collect();
+
+        return view('dues.show', compact('due', 'transferableAccounts', 'cashBoxes', 'lateCompensationWaivers'));
     }
 
     public function edit(CurrentApartment $currentApartment, Due $due)
@@ -782,33 +829,65 @@ class DueController extends Controller
             }
         }
 
-        $oldAmount = (float) $due->amount;
-        $newAmount = (float) $validated['amount'];
-        $remainingAmount = (float) $due->remaining_amount;
-
-        // remaining_amount'ı güncelle (henüz ödeme yoksa yeni amount'a eşitle)
-        // Floating point karşılaştırması için tolerans kullan
-        $tolerance = 0.01;
-        if (abs($remainingAmount - $oldAmount) < $tolerance) {
-            $validated['remaining_amount'] = $newAmount;
-        } else {
-            // Ödeme varsa, kalan tutarı orantılı olarak güncelle
-            $paidAmount = $oldAmount - $remainingAmount;
-            $validated['remaining_amount'] = max(0, $newAmount - $paidAmount);
-        }
-
         DB::transaction(function () use ($due, $validated) {
-            // Due'u güncelle
-            $due->update(collect($validated)->except('period')->all());
+            $guard = app(DueCollectionGuard::class);
+            if ($due->account_id !== null) {
+                $guard->lockAccount($due->apartment_id, $due->account_id);
+            }
+            $due = Due::whereKey($due->id)->lockForUpdate()->firstOrFail();
+            $replay = app(DueCollectionReplay::class);
+            if (array_key_exists('account_id', $validated) && $validated['account_id'] != $due->account_id
+                && ($guard->tracked($due) || $replay->applies($due->apartment_id, $due->account_id)
+                    || $replay->applies($due->apartment_id, $validated['account_id']))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'account_id' => 'Bu borcu taşımak için borç devir işlemini kullanın.',
+                ]);
+            }
+            $datesLocked = $due->late_compensation_applies && ($due->status === 'paid' || $due->allocations()->exists());
+            $dueDateChanged = $due->due_date?->toDateString() !== LateCompensationCalculator::day($validated['due_date'])->toDateString();
+            $recordDate = $datesLocked ? $due->record_date : $due->created_at_manual;
+            $recordDateChanged = $recordDate?->toDateString() !== LateCompensationCalculator::day($validated['created_at_manual'])->toDateString();
 
-            // İlgili account_transaction'ı güncelle
-            $transaction = $due->transactions()->first();
-            if ($transaction) {
-                $transaction->update([
+            if ($datesLocked && ($dueDateChanged || $recordDateChanged)) {
+                $errors = [];
+                if ($recordDateChanged) {
+                    $errors['created_at_manual'] = 'Gecikme tazminatı kapsamındaki tahsisli borcun oluşturulma tarihi değiştirilemez.';
+                }
+                if ($dueDateChanged) {
+                    $errors['due_date'] = 'Gecikme tazminatı kapsamındaki tahsisli borcun son ödeme tarihi değiştirilemez.';
+                }
+                throw \Illuminate\Validation\ValidationException::withMessages($errors);
+            }
+
+            $financialChange = LateCompensationCalculator::cents($due->amount) !== LateCompensationCalculator::cents($validated['amount'])
+                || $dueDateChanged || $recordDateChanged;
+            $change = function () use ($due, $validated, $datesLocked) {
+                $due->refresh();
+                $paid = LateCompensationCalculator::cents($due->amount) - LateCompensationCalculator::cents($due->remaining_amount);
+                $remaining = max(0, LateCompensationCalculator::cents($validated['amount']) - $paid);
+                $attributes = collect($validated)->except('period');
+                if ($datesLocked) {
+                    $attributes = $attributes->except(['due_date', 'created_at_manual']);
+                }
+                $due->update($attributes->all() + [
+                    'remaining_amount' => LateCompensationCalculator::money($remaining),
+                ]);
+                $due->transactions()->first()?->update([
                     'amount' => $validated['amount'],
-                    'transaction_date' => $validated['created_at_manual'],
+                    ...($datesLocked ? [] : ['transaction_date' => $validated['created_at_manual']]),
                     'description' => $validated['description'] ?? $due->category?->name.' borçlandırması',
                 ]);
+            };
+            if ($financialChange && $replay->applies($due->apartment_id, $due->account_id)) {
+                $firstPayment = \App\Models\Payment::whereHas('allocations', fn ($query) => $query->where('due_id', $due->id))
+                    ->where('apartment_id', $due->apartment_id)->where('account_id', $due->account_id)->min('payment_date');
+                $created = $due->created_at?->copy()->timezone('Europe/Istanbul')->toDateString() ?? $due->record_date->toDateString();
+                $replay->run($due->apartment_id, $due->account_id, $firstPayment ? min($created, substr($firstPayment, 0, 10)) : $created, $change);
+            } else {
+                if ($financialChange) {
+                    $guard->protectDue($due);
+                }
+                $change();
             }
         });
 
@@ -826,12 +905,20 @@ class DueController extends Controller
         }
 
 
-        if ($due->allocations()->exists()) {
+        $deleted = DB::transaction(function () use ($due) {
+            app(DueCollectionGuard::class)->lockAccount($due->apartment_id, $due->account_id);
+            $due = Due::whereKey($due->id)->lockForUpdate()->firstOrFail();
+            if ($due->allocations()->exists()) {
+                return false;
+            }
+            $due->transactions()->delete();
+            $due->delete();
+
+            return true;
+        });
+        if (! $deleted) {
             return redirect()->route('dues.show', $due)->with('error', 'Bu aidatı kapatan tahsilatlar olduğu için silinemez.');
         }
-
-        $due->transactions()->delete();
-        $due->delete();
 
         return redirect()->to(session('due_return.'.auth()->id().'.'.$due->id, route('dues.index')))->with('status', 'Aidat kaydı silindi.');
     }
@@ -851,16 +938,31 @@ class DueController extends Controller
             ->whereIn('id', $ids)
             ->where('apartment_id', $apartment->id)
             ->whereNotIn('status', ['paid', 'partial'])
+            ->where(fn ($query) => $query->where('late_compensation_applies', false)->orWhereDoesntHave('allocations'))
             ->get();
 
-        $skipped = count($ids) - $dues->count();
+        $deleted = DB::transaction(function () use ($dues, $apartment) {
+            $guard = app(DueCollectionGuard::class);
+            foreach ($dues->pluck('account_id')->filter()->unique()->sort() as $accountId) {
+                $guard->lockAccount($apartment->id, $accountId);
+            }
+            $count = 0;
+            foreach (Due::where('apartment_id', $apartment->id)->whereIn('id', $dues->modelKeys())
+                ->orderBy('id')->lockForUpdate()->get() as $due) {
+                if (in_array($due->status, ['paid', 'partial'], true)
+                    || ($due->late_compensation_applies && $due->allocations()->exists())) {
+                    continue;
+                }
+                $due->transactions()->delete();
+                $due->delete();
+                $count++;
+            }
 
-        foreach ($dues as $due) {
-            $due->transactions()->delete();
-            $due->delete();
-        }
+            return $count;
+        });
+        $skipped = count($ids) - $deleted;
 
-        $msg = "{$dues->count()} aidat kaydı silindi.";
+        $msg = "{$deleted} aidat kaydı silindi.";
         if ($skipped > 0) {
             $msg .= " {$skipped} ödenmiş/kısmen ödenmiş kayıt atlandı.";
         }
@@ -868,19 +970,26 @@ class DueController extends Controller
         return redirect()->back()->with('status', $msg);
     }
 
-    public function createPayment(CurrentApartment $currentApartment, Due $due)
+    public function createPayment(Request $request, CurrentApartment $currentApartment, Due $due)
     {
         if ($response = $this->authorizeDue($currentApartment, $due)) {
             return $response;
         }
 
-        $cashBoxes = CashBox::query()
-            ->where('apartment_id', $due->apartment_id)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
+        if (! $request->expectsJson()) {
+            return redirect()->route('dues.show', $due);
+        }
 
-        return view('dues.payment', compact('due', 'cashBoxes'));
+        $date = $request->validate(['payment_date' => ['nullable', 'date_format:Y-m-d']])['payment_date']
+            ?? now('Europe/Istanbul')->toDateString();
+        $tracked = app(DueCollectionGuard::class)->tracked($due);
+        $quote = app(DueCollection::class)->quoteBreakdown($due, $date);
+        return response()->json([
+            'amount' => LateCompensationCalculator::money($quote['total']),
+            'principal' => LateCompensationCalculator::money($quote['principal']),
+            'compensation' => LateCompensationCalculator::money($quote['compensation']),
+            'tracked' => $tracked,
+        ]);
     }
 
     public function storePayment(Request $request, CurrentApartment $currentApartment, Due $due)
@@ -895,61 +1004,15 @@ class DueController extends Controller
                 'integer',
                 Rule::exists('cash_boxes', 'id')->where('apartment_id', $due->apartment_id)->where('is_active', true),
             ],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:' . ($due->remaining_amount ?: $due->amount)],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'full_payment' => ['sometimes', 'boolean'],
             'payment_date' => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($due, $validated) {
-            $payment = Payment::create([
-                'apartment_id' => $due->apartment_id,
-                'account_id' => $due->account_id,
-                'amount' => $validated['amount'],
-                'unallocated_amount' => $validated['amount'],
-                'payment_date' => $validated['payment_date'],
-                'method' => null,
-                'description' => $validated['description'] ?? 'Aidat Tahsilatı',
-            ]);
-
-            CashTransaction::create([
-                'apartment_id' => $due->apartment_id,
-                'cash_box_id' => $validated['cash_box_id'],
-                'account_id' => $due->account_id,
-                'type' => 'income',
-                'description' => $validated['description'] ?? 'Aidat Tahsilatı',
-                'amount' => $validated['amount'],
-                'transaction_date' => $validated['payment_date'],
-                'is_active' => true,
-            ]);
-
-            AccountTransaction::create([
-                'apartment_id' => $due->apartment_id,
-                'account_id' => $due->account_id,
-                'transactionable_type' => Payment::class,
-                'transactionable_id' => $payment->id,
-                'type' => 'credit',
-                'description' => $validated['description'] ?? 'Aidat Tahsilatı',
-                'amount' => $validated['amount'],
-                'transaction_date' => $validated['payment_date'],
-            ]);
-
-            $due->remaining_amount = $due->remaining_amount ?: $due->amount;
-            $allocationAmount = min($payment->unallocated_amount, $due->remaining_amount);
-
-            if ($allocationAmount > 0) {
-                $payment->allocations()->create([
-                    'due_id' => $due->id,
-                    'amount' => $allocationAmount,
-                ]);
-
-                $due->remaining_amount = max(0, $due->remaining_amount - $allocationAmount);
-                $due->status = $due->remaining_amount <= 0 ? 'paid' : 'partial';
-                $due->save();
-
-                $payment->unallocated_amount = $payment->amount - $allocationAmount;
-                $payment->save();
-            }
-        });
+        app(DueCollection::class)->collect(
+            $due->apartment_id, $due->account_id, [$due->id], $validated, $validated['description'] ?? 'Aidat Tahsilatı',
+        );
 
         return redirect()->back()->with('status', 'Aidat ödemesi kaydedildi.');
     }
@@ -966,79 +1029,18 @@ class DueController extends Controller
 
         $validated = $request->validate([
             'due_ids'      => ['required', 'array', 'min:1'],
+            'expected_amount' => ['nullable', 'numeric', 'min:0.01'],
             'due_ids.*'    => ['integer', Rule::exists('dues', 'id')->where('apartment_id', $apartment->id)],
             'cash_box_id'  => ['required', 'integer', Rule::exists('cash_boxes', 'id')->where('apartment_id', $apartment->id)->where('is_active', true)],
             'payment_date' => ['required', 'date'],
             'description'  => ['nullable', 'string', 'max:255'],
         ]);
 
-        $dues = Due::query()
-            ->whereIn('id', $validated['due_ids'])
-            ->where('apartment_id', $apartment->id)
-            ->where('account_id', $account->id)
-            ->whereIn('status', ['pending', 'overdue', 'partial', 'unpaid'])
-            ->get();
+        $count = app(DueCollection::class)->collect(
+            $apartment->id, $account->id, $validated['due_ids'], $validated, ($validated['description'] ?? null) ?: 'Çoklu Aidat Tahsilatı',
+        );
 
-        if ($dues->isEmpty()) {
-            return back()->withErrors(['due_ids' => 'Seçilen aidatlar bulunamadı veya zaten ödendi.']);
-        }
-
-        $totalAmount = $dues->sum('remaining_amount');
-
-        DB::transaction(function () use ($dues, $account, $apartment, $validated, $totalAmount) {
-            $description = $validated['description'] ?: 'Çoklu Aidat Tahsilatı';
-
-            $payment = Payment::create([
-                'apartment_id'       => $apartment->id,
-                'account_id'         => $account->id,
-                'amount'             => $totalAmount,
-                'unallocated_amount' => $totalAmount,
-                'payment_date'       => $validated['payment_date'],
-                'method'             => null,
-                'description'        => $description,
-            ]);
-
-            CashTransaction::create([
-                'apartment_id'     => $apartment->id,
-                'cash_box_id'      => $validated['cash_box_id'],
-                'account_id'       => $account->id,
-                'type'             => 'income',
-                'description'      => $description,
-                'amount'           => $totalAmount,
-                'transaction_date' => $validated['payment_date'],
-                'is_active'        => true,
-            ]);
-
-            AccountTransaction::create([
-                'apartment_id'         => $apartment->id,
-                'account_id'           => $account->id,
-                'transactionable_type' => Payment::class,
-                'transactionable_id'   => $payment->id,
-                'type'                 => 'credit',
-                'description'          => $description,
-                'amount'               => $totalAmount,
-                'transaction_date'     => $validated['payment_date'],
-            ]);
-
-            foreach ($dues as $due) {
-                $allocationAmount = $due->remaining_amount;
-
-                $payment->allocations()->create([
-                    'due_id' => $due->id,
-                    'amount' => $allocationAmount,
-                ]);
-
-                $due->remaining_amount = 0;
-                $due->status = 'paid';
-                $due->save();
-
-                $payment->unallocated_amount -= $allocationAmount;
-            }
-
-            $payment->save();
-        });
-
-        return redirect()->route('accounts.show', $account)->with('status', $dues->count() . ' aidat tahsil edildi.');
+        return redirect()->route('accounts.show', $account)->with('status', $count . ' aidat tahsil edildi.');
     }
 
     private function authorizeDue(CurrentApartment $currentApartment, Due $due)
@@ -1138,6 +1140,11 @@ class DueController extends Controller
         }
 
         $due = Due::create([
+            ...app(LateCompensationScope::class)->dueAttributes(
+                $apartment, DueProductionSource::billing($validated['source_type'], $validated['distribution_type']),
+                $validated['due_type'],
+                $validated['category_id'],
+            ),
             'apartment_id' => $batch->apartment_id,
             'due_batch_id' => $batch->id,
             'unit_id' => $unit?->id ?? $account->unit_id,
@@ -1219,21 +1226,37 @@ class DueController extends Controller
         $fromAccountName = $sourceAccount->name;
 
         DB::transaction(function () use ($due, $targetAccount, $fromAccountName) {
+            $guard = app(DueCollectionGuard::class);
+            $sourceId = $due->account_id;
+            foreach (collect([$sourceId, $targetAccount->id])->filter()->unique()->sort() as $accountId) {
+                $guard->lockAccount($due->apartment_id, $accountId);
+            }
             $locked = Due::whereKey($due->id)->lockForUpdate()->firstOrFail();
             if (in_array($locked->status, ['paid', 'partial']) || $locked->allocations()->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['target_account_id' => 'Ödemesi veya ödeme tahsisi bulunan borç aktarılamaz.']);
             }
             app(DueTargeting::class)->assertAccount($targetAccount, $locked->due_type,
                 $locked->record_date->copy()->startOfMonth());
-            $due->update([
+            abort_unless($locked->account_id === $sourceId, 409);
+            $replay = app(DueCollectionReplay::class);
+            $date = now('Europe/Istanbul')->toDateString();
+            $sourceReplays = $replay->applies($locked->apartment_id, $sourceId);
+            $targetReplays = $replay->applies($locked->apartment_id, $targetAccount->id) || $sourceReplays;
+            $locked->update([
                 'account_id'  => $targetAccount->id,
                 'unit_id'     => $targetAccount->unit_id,
-                'description' => ($due->description ? $due->description . ' ' : '') . '[Devir: ' . $fromAccountName . ']',
-            ]);
+                'description' => ($locked->description ? $locked->description . ' ' : '') . '[Devir: ' . $fromAccountName . ']',
+            ] + ($targetReplays ? ['collection_account_since' => $date] : []));
 
             AccountTransaction::where('transactionable_type', Due::class)
                 ->where('transactionable_id', $due->id)
                 ->update(['account_id' => $targetAccount->id]);
+            if ($sourceReplays) {
+                $replay->run($locked->apartment_id, $sourceId, $date);
+            }
+            if ($targetReplays) {
+                $replay->run($locked->apartment_id, $targetAccount->id, $date);
+            }
         });
 
         return redirect()->route('accounts.show', $sourceAccount->id)
@@ -1294,6 +1317,8 @@ class DueController extends Controller
         }
 
         $dues = $dues->get();
+        $balances = app(\App\Services\LateCompensationBalances::class)->forDues($apartment, $dues);
+        $showCompensation = $balances->sum('remaining_compensation') > 0;
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -1304,11 +1329,15 @@ class DueController extends Controller
         $sheet->getStyle('A2')->getFont()->setBold(true);
 
         $headers = ['Daire', 'Hesap', 'Tip', 'Açıklama', 'Oluşturulma', 'Tutar (TL)', 'Kalan (TL)', 'Durum'];
+        if ($showCompensation) {
+            $headers = [...$headers, 'Gecikme Tazminatı (TL)', 'Toplam Ödenecek (TL)'];
+        }
+        $lastColumn = $showCompensation ? 'J' : 'H';
         foreach ($headers as $i => $h) {
             $sheet->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1).'4', $h);
         }
-        $sheet->getStyle('A4:H4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:H4')->getFill()
+        $sheet->getStyle('A4:'.$lastColumn.'4')->getFont()->setBold(true);
+        $sheet->getStyle('A4:'.$lastColumn.'4')->getFill()
             ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
             ->getStartColor()->setARGB('FFE2E8F0');
 
@@ -1327,10 +1356,15 @@ class DueController extends Controller
             $sheet->setCellValue('G'.$row, $due->remaining_amount ?? $due->amount);
             $sheet->getStyle('G'.$row)->getNumberFormat()->setFormatCode('#,##0.00');
             $sheet->setCellValue('H'.$row, $statusMap[$due->computed_status] ?? $due->computed_status);
+            if ($showCompensation) {
+                $entry = $balances[$due->id] ?? null;
+                $sheet->setCellValue('I'.$row, ($entry['remaining_compensation'] ?? 0) / 100);
+                $sheet->setCellValue('J'.$row, $entry ? $entry['total'] / 100 : (float) $due->remaining_amount);
+            }
             $row++;
         }
 
-        foreach (range('A', 'H') as $col) {
+        foreach (range('A', $lastColumn) as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 

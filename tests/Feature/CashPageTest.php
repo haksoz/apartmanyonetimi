@@ -54,9 +54,7 @@ class CashPageTest extends TestCase
             ->assertOk()
             ->assertSee('Kasa')
             ->assertSee(route('cash.index'), false)
-            ->assertSee('text-lg font-semibold text-slate-800', false)
-            ->assertSee('Site Kasası')
-            ->assertSee('Aidat tahsilatları')
+            ->assertSeeTextInOrder(['Düzenle', 'Site Kasası', 'Aidat tahsilatları', 'Gelir', 'Gider', 'Bakiye'])
             ->assertSee('history.back()', false)
             ->assertSee('Düzenle')
             ->assertDontSee('Kasalara Dön');
@@ -268,6 +266,10 @@ class CashPageTest extends TestCase
                 'transaction_date' => '2026-05-05',
             ])
             ->assertRedirect(route('cash.show', $transaction));
+
+        $this->get(route('cash.show', $transaction))->assertOk()
+            ->assertSeeTextInOrder(['Kasa Hareketi', 'Pasif', 'Yeni açıklama', '150,00 TL', 'İşlem Tarihi', '05.05.2026', 'Nakit Kasa'])
+            ->assertSee('href="'.route('cash.edit', $transaction).'"', false);
 
         $this->assertDatabaseHas('cash_transactions', [
             'id' => $transaction->id,

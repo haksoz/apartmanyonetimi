@@ -14,21 +14,22 @@ class DefaultCategoryTemplateTest extends TestCase
 
     public function test_new_apartment_has_the_nine_protected_categories_with_the_agreed_settings(): void
     {
-        $user = User::factory()->create();
-        $this->actingAs($user)->post(route('subscriber.apartments.store'), [
+        $user = User::factory()->withApartmentQuota(1)->create();
+        $response = $this->actingAs($user)->post(route('subscriber.apartments.store'), [
             'name' => 'Yeni Apartman', 'address' => 'Adres', 'unit_count' => 4,
             'account_opening_date' => '2026-01-01', 'accept_resident_data' => 1, 'accept_privacy' => 1,
-        ])->assertRedirect();
+        ])->assertSessionHasNoErrors();
         $apartment = Apartment::where('user_id', $user->id)->sole();
+        $response->assertRedirect(route('apartments.wizard.manager', $apartment));
         $expected = [
             // name, type, system, order, aidat, malik payı, gider, gider ilişkileri
             ['Genel Aidat', 'income', true, 1, true, false, false, []],
             ['Demirbaş', 'all', true, 2, true, true, true, ['aidat', 'malik_payi']],
-            ['Ortak Elektrik', 'expense', false, 3, true, false, true, ['aidat']],
-            ['Ortak Temizlik', 'expense', false, 4, true, false, true, ['aidat']],
-            ['Ortak Su', 'expense', false, 5, true, false, true, ['aidat']],
-            ['Ortak Asansör', 'expense', false, 6, true, false, true, ['aidat']],
-            ['Yönetim Giderleri', 'expense', false, 7, true, false, true, ['aidat']],
+            ['Ortak Elektrik', 'expense', false, 3, false, false, true, ['aidat']],
+            ['Ortak Temizlik', 'expense', false, 4, false, false, true, ['aidat']],
+            ['Ortak Su', 'expense', false, 5, false, false, true, ['aidat']],
+            ['Ortak Asansör', 'expense', false, 6, false, false, true, ['aidat']],
+            ['Yönetim Giderleri', 'expense', false, 7, false, false, true, ['aidat']],
             ['Bakım Onarım', 'expense', false, 8, true, true, true, ['aidat', 'malik_payi']],
             ['Diğer', 'all', true, 18, true, true, true, ['aidat', 'malik_payi']],
         ];
@@ -50,6 +51,8 @@ class DefaultCategoryTemplateTest extends TestCase
         Category::createDefaultsFor($apartment->id);
         $demirbas = $apartment->categories()->where('name', 'Demirbaş')->sole();
         $demirbas->forceFill(['allow_aidat' => false, 'expense_relations' => ['malik_payi'], 'sort_order' => 50])->save();
+        $operating = $apartment->categories()->where('name', 'Ortak Elektrik')->sole();
+        $operating->update(['allow_aidat' => true]);
         $custom = $apartment->categories()->create(['name' => 'Özel Kategori', 'allow_expense' => true]);
         $before = $demirbas->fresh()->getAttributes();
 
@@ -57,6 +60,7 @@ class DefaultCategoryTemplateTest extends TestCase
 
         $this->assertSame(10, $apartment->categories()->count());
         $this->assertSame($before, $demirbas->fresh()->getAttributes());
+        $this->assertTrue($operating->fresh()->allow_aidat);
         $this->assertNotNull($custom->fresh());
     }
 }

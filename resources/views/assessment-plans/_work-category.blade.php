@@ -22,10 +22,10 @@
             <input id="category_name" name="category_name" maxlength="255" value="{{ old('category_name', old('name', '')) }}" @required($categoryMode === 'new') @disabled($categoryMode !== 'new') aria-describedby="work-category-help" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
             <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
                 <span class="text-slate-500">Kullanım:</span>
-                <span id="work-category-debt-permission" class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">{{ old('due_type', 'malik_payi') === 'aidat' ? 'Aidat (Daire Sakini)' : 'Kat Maliki Payı' }}</span>
+                <span id="work-category-debt-permission" class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">{{ old('due_type', 'malik_payi') === 'aidat' ? 'Daire Sakini Borcu' : 'Kat Maliki Borcu' }}</span>
                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">Gider Girişi</span>
             </div>
-            <p class="mt-2 text-xs text-slate-500">Gider Türü: <span id="work-category-expense-type">{{ old('due_type', 'malik_payi') === 'aidat' ? 'Ortak Kullanım Gideri' : 'Kat Maliki Gideri' }}</span>.</p>
+            <p class="mt-2 text-xs text-slate-500">Gider Türü: <span id="work-category-expense-type">{{ (old('due_type', 'malik_payi') === 'aidat' ? \App\Enums\ExpenseRelation::Aidat : \App\Enums\ExpenseRelation::MalikPayi)->label() }}</span>.</p>
             <p id="work-category-help" role="status" class="mt-2 text-xs text-slate-500">Plan adından önerilir; değiştirebilirsiniz.</p>
             @error('category_name')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
         </div>
@@ -34,7 +34,7 @@
             <select id="category_id" name="category_id" @required($categoryMode === 'existing') @disabled($categoryMode !== 'existing') class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
                 <option value="">Kategori seçin</option>
                 @foreach ($categories as $category)
-                    <option value="{{ $category->id }}" data-usages="{{ collect(['aidat' => $category->allow_aidat, 'malik_payi' => $category->allow_malik_payi])->filter()->keys()->implode(',') }}" data-rule="{{ collect(['Aidat (Daire Sakini)' => $category->allow_aidat, 'Kat Maliki Payı' => $category->allow_malik_payi, 'Gider Girişi' => $category->allow_expense])->filter()->keys()->implode(' · ') }}" @selected((string) old('category_id') === (string) $category->id)>{{ $category->name }}</option>
+                    <option value="{{ $category->id }}" data-usages="{{ collect(['aidat' => $category->allow_aidat, 'malik_payi' => $category->allow_malik_payi])->filter()->keys()->implode(',') }}" data-rule="{{ collect(['Daire Sakini Borcu' => $category->allow_aidat, 'Kat Maliki Borcu' => $category->allow_malik_payi, 'Gider Girişi' => $category->allow_expense])->filter()->keys()->implode(' · ') }}" @selected((string) old('category_id') === (string) $category->id)>{{ $category->name }}</option>
                 @endforeach
             </select>
             <p class="mt-2 text-xs text-slate-500">Seçilen borç türüne uygun aktif kategoriler listelenir.</p>
@@ -62,9 +62,13 @@
                     ? 'Bu ad kullanılamıyor. Farklı bir ad yazın veya Mevcut kategoriyi kullan seçeneğini seçin.'
                     : 'Plan adından önerilir; değiştirebilirsiniz.';
                 debtPermission.textContent = dueTypeLabels[dueType?.value] ? dueTypeLabels[dueType.value] : '';
-                document.getElementById('work-category-expense-type').textContent = dueType?.value === 'aidat' ? 'Ortak Kullanım Gideri' : 'Kat Maliki Gideri';
-                const target = document.getElementById('assessment-target-summary');
-                if (target) target.textContent = dueType?.value === 'aidat' ? 'İlgili dönemde kiracı varsa kiracıya, yoksa kat malikine borçlandırılır.' : 'Sadece Kat Malikleri';
+                document.getElementById('work-category-expense-type').textContent = dueType?.value === 'aidat'
+                    ? @js(\App\Enums\ExpenseRelation::Aidat->label())
+                    : @js(\App\Enums\ExpenseRelation::MalikPayi->label());
+                const targetType = dueType?.value === 'aidat' ? 'aidat' : 'malik_payi';
+                document.querySelectorAll('#assessment-target-summary [data-debt-audience]').forEach(target => {
+                    target.hidden = target.dataset.debtAudience !== targetType;
+                });
             };
             const updateMode = () => {
                 const isNew = document.querySelector('input[name="category_mode"]:checked')?.value === 'new';

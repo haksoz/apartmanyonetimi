@@ -39,7 +39,7 @@
             @forelse ($transactions as $tx)
                 <tr>
                     <td>{{ $tx->transaction_date?->format('d.m.Y') ?? '-' }}</td>
-                    <td>{{ $tx->is_opening ? 'Hesap Açılış Bakiyesi' : ($tx->description ?: ($tx->type === 'debit' ? 'Borç' : 'Alacak')) }}</td>
+                    <td>@include('accounts._statement-description', ['metaClass' => 'text-small'])</td>
                     <td class="text-right text-red">{{ $tx->type === 'debit' ? number_format($tx->amount, 2, ',', '.') . ' TL' : '—' }}</td>
                     <td class="text-right text-green">{{ $tx->type === 'credit' ? number_format($tx->amount, 2, ',', '.') . ' TL' : '—' }}</td>
                     <td class="text-right {{ $tx->running_balance > 0 ? 'text-red' : ($tx->running_balance < 0 ? 'text-green' : 'text-muted') }}">

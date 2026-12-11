@@ -54,7 +54,7 @@ class ImportedDueSelectionTest extends TestCase
         [$apartment, $owner, $tenant, $category] = $this->fixture();
         $this->get(route('accounts.bulk-import-preview-page'))->assertOk()
             ->assertSee('name="due_types[2]"', false)->assertSee('name="due_categories[2]"', false)
-            ->assertSee('Kat Maliki Payı');
+            ->assertSee('Kat Maliki Borcu');
     }
 
     public function test_missing_type_is_not_inferred_from_category_or_owner_and_writes_nothing(): void

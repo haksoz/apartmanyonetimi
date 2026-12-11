@@ -25,6 +25,15 @@ class BulkImportGuardTest extends TestCase
             ->actingAs($user)
             ->get(route('apartments.index'))
             ->assertOk()
+            ->assertSee(route('apartments.data-and-setup'), false)
+            ->assertDontSee('Genel Hesap İçe Aktar');
+
+        $this->get(route('apartments.data-import'))
+            ->assertRedirect(route('apartments.data-and-setup'));
+
+        $this->get(route('apartments.data-and-setup'))
+            ->assertOk()
+            ->assertSee('aria-current="page"', false)
             ->assertSee(route('accounts.bulk-import'), false)
             ->assertDontSee('İçe aktarma kapalı');
     }
@@ -48,7 +57,7 @@ class BulkImportGuardTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
-            ->get(route('apartments.index'))
+            ->get(route('apartments.data-and-setup'))
             ->assertOk()
             ->assertSee('İçe aktarma kapalı')
             ->assertSee('hesap açılış bakiyesi')
@@ -57,7 +66,7 @@ class BulkImportGuardTest extends TestCase
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
             ->get(route('accounts.bulk-import'))
-            ->assertRedirect(route('apartments.index'))
+            ->assertRedirect(route('apartments.data-and-setup'))
             ->assertSessionHas('error');
     }
 
@@ -81,7 +90,7 @@ class BulkImportGuardTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
-            ->get(route('apartments.index'))
+            ->get(route('apartments.data-and-setup'))
             ->assertOk()
             ->assertSee('kasa açılış bakiyesi')
             ->assertDontSee(route('accounts.bulk-import'), false);
@@ -107,7 +116,7 @@ class BulkImportGuardTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
-            ->get(route('apartments.index'))
+            ->get(route('apartments.data-and-setup'))
             ->assertOk()
             ->assertSee(route('accounts.bulk-import'), false)
             ->assertSee(route('accounts.imported.destroy-all'), false)
@@ -150,7 +159,7 @@ class BulkImportGuardTest extends TestCase
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
-            ->get(route('apartments.index'))
+            ->get(route('apartments.data-and-setup'))
             ->assertOk()
             ->assertSee('İçe aktarma kapalı')
             ->assertSee('tahsilat veya ödeme')
@@ -161,7 +170,7 @@ class BulkImportGuardTest extends TestCase
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
             ->post(route('accounts.imported.destroy-all'))
-            ->assertRedirect(route('apartments.index'))
+            ->assertRedirect(route('apartments.data-and-setup'))
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('account_transactions', ['id' => $imported->id]);

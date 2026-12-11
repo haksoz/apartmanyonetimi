@@ -16,10 +16,15 @@ use App\Models\User;
 use App\Models\CashBox;
 use App\Models\Payment;
 use App\Models\PaymentAllocation;
+use App\Services\DueCollectionGuard;
+use App\Services\DueCollectionReplay;
+use App\Services\LateCompensationBalances;
 use App\Support\AidatPeriodReconciliation;
 use App\Support\BulkImportGuard;
 use App\Support\CurrentApartment;
+use App\Support\DueProductionSource;
 use App\Support\ExpensePaymentGuard;
+use App\Support\LateCompensationScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -62,6 +67,19 @@ class AccountController extends Controller
             return redirect()->route('subscriber.dashboard');
         }
 
+        $selectionKey = 'account_last_filter.'.auth()->id().'.'.($apartment?->id ?? 'none');
+        if ($request->boolean('clear_filters')) {
+            $request->session()->forget($selectionKey);
+
+            return redirect()->route('accounts.index', $request->only(['sort', 'direction']));
+        }
+
+        if ($request->query() === [] && ($savedFilters = $request->session()->get($selectionKey))) {
+            $request->session()->reflash();
+
+            return redirect()->route('accounts.index', $savedFilters);
+        }
+
         $filterSearch = $request->query('search');
         $filterType   = $request->query('type');
         $filterStatus = $request->query('status', 'active'); // Default: sadece aktifler
@@ -97,6 +115,19 @@ class AccountController extends Controller
             ->when(!in_array($sortBy, ['balance', 'unit_no']), fn ($q) => $q->orderBy($sortBy, $sortDir))
             ->paginate(25)->withQueryString();
 
+        $outstandingCompensation = collect();
+        if ($apartment && $accounts->isNotEmpty()) {
+            $openDues = Due::query()
+                ->where('apartment_id', $apartment->id)
+                ->whereIn('account_id', $accounts->getCollection()->modelKeys())
+                ->where('remaining_amount', '>', 0)
+                ->where('late_compensation_applies', true)
+                ->get();
+            $balances = app(LateCompensationBalances::class)->forDues($apartment, $openDues);
+            $outstandingCompensation = $openDues->groupBy('account_id')
+                ->map(fn ($dues) => $dues->sum(fn (Due $due) => $balances[$due->id]['remaining_compensation'] ?? 0) / 100);
+        }
+
         $filters = compact('filterSearch', 'filterType', 'filterStatus', 'sortBy', 'sortDir');
 
         // Hesapsız (account_id = null) ödemeleri hesapla
@@ -119,22 +150,10 @@ class AccountController extends Controller
             ->where('is_imported', true)
             ->exists() : false;
 
-        $historyKey = 'account_filters.'.auth()->id().'.'.($apartment?->id ?? 'none');
-        $recentFilters = $request->session()->get($historyKey, []);
-        $selection = array_filter(['type' => $filterType, 'status' => $filterStatus, 'search' => $filterSearch],
-            fn ($value) => $value !== null && $value !== '');
-        if (($filterType || $filterSearch || $filterStatus !== 'active') && ! $request->has('page')) {
-            $typeNames = ['owner' => 'Kat Maliki', 'tenant' => 'Kiracı', 'supplier' => 'Tedarikçi'];
-            $statusNames = ['active' => 'Aktif', 'inactive' => 'Pasif', 'all' => 'Tümü'];
-            $labels = [];
-            if ($filterType) $labels[] = $typeNames[$filterType] ?? $filterType;
-            $labels[] = $statusNames[$filterStatus] ?? $filterStatus;
-            if ($filterSearch) $labels[] = 'Arama: '.$filterSearch;
-            $recentFilters = array_values(array_filter($recentFilters, fn ($item) => $item['values'] !== $selection));
-            array_unshift($recentFilters, ['values' => $selection, 'label' => implode(' · ', $labels),
-                'summary' => implode(' · ', array_slice($labels, 0, 2)), 'extra' => max(0, count($labels) - 2)]);
-            $recentFilters = array_slice($recentFilters, 0, 3);
-            $request->session()->put($historyKey, $recentFilters);
+        if (! $request->has('page') && $request->hasAny(['type', 'status', 'search'])) {
+            $selection = array_filter(['type' => $filterType, 'status' => $filterStatus === 'active' ? null : $filterStatus, 'search' => $filterSearch],
+                fn ($value) => $value !== null && $value !== '');
+            $request->session()->put($selectionKey, $selection);
         }
         $listUrl = route('accounts.index', $request->only(['type', 'status', 'search', 'sort', 'direction', 'page']));
         $returnKey = 'account_return.'.auth()->id();
@@ -148,7 +167,7 @@ class AccountController extends Controller
         return view('accounts.index', compact(
             'accounts', 'apartment', 'filters',
             'orphanPaymentsCount', 'orphanPaymentsTotal', 'isOwner', 'hasImported',
-            'sortBy', 'sortDir', 'recentFilters'
+            'sortBy', 'sortDir', 'outstandingCompensation'
         ));
     }
 
@@ -169,6 +188,8 @@ class AccountController extends Controller
 
         $units = Unit::query()
             ->where('apartment_id', $apartment->id)
+            ->withMax('tenantAssignments as latest_tenant_move_out_date', 'move_out_date')
+            ->withCasts(['latest_tenant_move_out_date' => 'date'])
             ->orderBy('unit_no')
             ->get();
 
@@ -213,7 +234,7 @@ class AccountController extends Controller
                     ->where('apartment_id', $apartment->id)
                     ->whereNull('deleted_at')),
             ],
-            'phone' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', \App\Support\TurkishPhone::RULE],
             'email' => ['nullable', 'email', 'max:255'],
             'balance' => ['nullable', 'numeric', 'min:0'],
             'opening_side' => [
@@ -237,6 +258,8 @@ class AccountController extends Controller
             'unit_id.required_if' => 'Kat maliki ve kiracı hesapları için daire seçimi zorunludur.',
             'name.required'        => 'Ad Soyad / Ünvan zorunludur.',
             'name.unique'          => 'Bu isimde bir hesap zaten mevcut.',
+            'phone.regex' => \App\Support\TurkishPhone::MESSAGE,
+            'phone.string' => \App\Support\TurkishPhone::MESSAGE,
             'balance.min'          => 'Açılış bakiyesi sıfır veya daha büyük olmalıdır. Yönü borç veya alacak olarak seçin.',
             'opening_side.required' => 'Açılış bakiyesi için borç veya alacak seçin.',
             'opening_side.in'      => 'Açılış bakiyesi için borç veya alacak seçin.',
@@ -266,16 +289,6 @@ class AccountController extends Controller
             return back()->withErrors(['unit_id' => 'Kiracı hesabı için daire bağlantısı zorunludur.'])->withInput();
         }
 
-        if ($validated['type'] === Account::TYPE_TENANT && TenantAssignment::where('unit_id', $validated['unit_id'])->whereNull('move_out_date')->exists()) {
-            if ($request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Bu dairede aktif kiracı var. Önce mevcut kiracıya çıkış tarihi girin.'
-                ], 422);
-            }
-            return back()->withErrors(['unit_id' => 'Bu dairede aktif kiracı var. Önce mevcut kiracıya çıkış tarihi girin.'])->withInput();
-        }
-
         if ($validated['type'] === Account::TYPE_OWNER && empty($validated['unit_id'])) {
             if ($request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
                 return response()->json([
@@ -297,12 +310,35 @@ class AccountController extends Controller
         }
 
         $account = DB::transaction(function () use ($apartment, $request, $validated) {
+            $isTenant = $validated['type'] === Account::TYPE_TENANT;
+            if ($isTenant) {
+                $unit = Unit::where('apartment_id', $apartment->id)->lockForUpdate()->findOrFail($validated['unit_id']);
+                $moveInDate = \Carbon\Carbon::parse($validated['account_opening_date'] ?? today())->startOfDay();
+                $previous = $unit->tenantAssignments()
+                    ->reorder()
+                    ->orderByRaw('move_out_date IS NULL DESC')
+                    ->orderByDesc('move_out_date')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($previous && ! $previous->move_out_date) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'unit_id' => 'Bu dairede aktif kiracı var. Önce mevcut kiracıya çıkış tarihi girin.',
+                    ]);
+                }
+                if ($previous?->move_out_date?->gt($moveInDate)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'account_opening_date' => 'Kiracı giriş tarihi önceki kiracının çıkış tarihinden ('.$previous->move_out_date->format('d.m.Y').') daha erken olamaz.',
+                    ]);
+                }
+            }
+
             $account = Account::create([
                 'apartment_id' => $apartment->id,
                 'unit_id' => in_array($validated['type'], [Account::TYPE_OWNER, Account::TYPE_TENANT], true) ? ($validated['unit_id'] ?? null) : null,
                 'type' => $validated['type'],
                 'name' => $validated['name'],
-                'phone' => $validated['phone'] ?? null,
+                'phone' => \App\Support\TurkishPhone::forStorage($validated['phone'] ?? null),
                 'email' => $validated['email'] ?? null,
                 'balance' => 0,
                 'account_opening_date' => $validated['account_opening_date'] ?? null,
@@ -310,12 +346,12 @@ class AccountController extends Controller
                 'default_category_id' => $validated['default_category_id'] ?? null,
             ]);
 
-            if ($account->type === Account::TYPE_TENANT && $account->unit_id) {
+            if ($isTenant) {
                 TenantAssignment::create([
                     'apartment_id' => $apartment->id,
                     'unit_id' => $account->unit_id,
                     'account_id' => $account->id,
-                    'move_in_date' => $validated['account_opening_date'] ?? now()->toDateString(),
+                    'move_in_date' => $moveInDate,
                 ]);
 
                 Unit::whereKey($account->unit_id)->update(['occupant_account_id' => $account->id]);
@@ -369,6 +405,7 @@ class AccountController extends Controller
 
         // Hazır ordered transactions ile satır satır çalışan bakiye hesapla
         $transactions = $account->transactions->values();
+        $collectedCompensation = $transactions->whereNotNull('late_compensation_allocation_id')->sum('amount');
         $running = 0;
         foreach ($transactions as $t) {
             $debit = $t->type === 'debit' ? $t->amount : 0;
@@ -378,8 +415,22 @@ class AccountController extends Controller
             $t->running_balance = $running;
         }
 
-        // Görüntüleme: yeniden eskiye, son 8 kayıt
-        $transactions = $transactions->reverse()->values()->take(8);
+        $transactions->whereNotNull('late_compensation_allocation_id')->load('lateCompensationAllocation:id,payment_id');
+        $transactions = $transactions->reverse()->groupBy(function (AccountTransaction $movement) {
+            $paymentId = $movement->relationLoaded('lateCompensationAllocation')
+                ? $movement->lateCompensationAllocation?->payment_id
+                : null;
+
+            return $paymentId ? 'compensation-'.$paymentId : 'movement-'.$movement->id;
+        })->take(8)->map(function ($group) {
+            $movement = $group->first();
+            if ($group->count() > 1) {
+                $movement->compensation_group_amount = $group->sum('amount');
+                $movement->compensation_group_payment_id = $movement->lateCompensationAllocation->payment_id;
+            }
+
+            return $movement;
+        })->values();
 
         // Ödemelere ait tahsisleri yükle ve transactionlara ekle
         $paymentIds = $transactions
@@ -475,7 +526,12 @@ class AccountController extends Controller
             'transferable_accounts_count' => $transferableAccounts->count(),
         ]);
 
-        return view('accounts.show', compact('account', 'transactions', 'cashBoxes', 'importedDues', 'importedPayments', 'transferableAccounts', 'cashUrlMap'));
+        $dueBalances = app(\App\Services\LateCompensationBalances::class)
+            ->attach($account->apartment, $account->dues->concat($importedDues));
+        $outstandingCompensation = $dueBalances->sum('remaining_compensation') / 100;
+
+        return view('accounts.show', compact('account', 'transactions', 'cashBoxes', 'importedDues', 'importedPayments',
+            'transferableAccounts', 'cashUrlMap', 'collectedCompensation', 'outstandingCompensation'));
     }
 
     /**
@@ -508,7 +564,7 @@ class AccountController extends Controller
 
         // Filtreli hareketler
         $query = $account->transactions()
-            ->with(['transactionable'])
+            ->with(['transactionable', 'lateCompensationAllocation.due' => fn ($query) => $query->withTrashed()])
             ->when($dateFrom, fn ($q) => $q->where('transaction_date', '>=', $dateFrom))
             ->when($dateTo,   fn ($q) => $q->where('transaction_date', '<=', $dateTo))
             ->orderBy('transaction_date')->orderBy('id');
@@ -625,7 +681,7 @@ class AccountController extends Controller
         }
 
         $transactions = $account->transactions()
-            ->with(['transactionable'])
+            ->with(['transactionable', 'lateCompensationAllocation.due' => fn ($query) => $query->withTrashed()])
             ->where('transaction_date', '>=', $dateFrom)
             ->where('transaction_date', '<=', $dateTo)
             ->orderBy('transaction_date')->orderBy('id')
@@ -680,62 +736,47 @@ class AccountController extends Controller
         // Sütun başlıkları
         $row = 6;
         $sheet->setCellValue('A' . $row, 'Tarih');
-        $sheet->setCellValue('B' . $row, 'Referans');
-        $sheet->setCellValue('C' . $row, 'Açıklama');
-        $sheet->setCellValue('D' . $row, 'Borç');
-        $sheet->setCellValue('E' . $row, 'Alacak');
-        $sheet->setCellValue('F' . $row, 'Bakiye');
-        $sheet->getStyle('A' . $row . ':F' . $row)->getFont()->setBold(true);
-        $sheet->getStyle('A' . $row . ':F' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+        $sheet->setCellValue('B' . $row, 'Açıklama');
+        $sheet->setCellValue('C' . $row, 'Borç');
+        $sheet->setCellValue('D' . $row, 'Alacak');
+        $sheet->setCellValue('E' . $row, 'Bakiye');
+        $sheet->getStyle('A' . $row . ':E' . $row)->getFont()->setBold(true);
+        $sheet->getStyle('A' . $row . ':E' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
 
         // Açılış bakiyesi
         $row = 7;
         $sheet->setCellValue('A' . $row, \Carbon\Carbon::parse($dateFrom)->format('d.m.Y'));
-        $sheet->setCellValue('B' . $row, '—');
-        $sheet->setCellValue('C' . $row, 'Devreden Bakiye');
-        $sheet->setCellValue('D' . $row, $openingBalance > 0 ? $openingBalance : 0);
-        $sheet->setCellValue('E' . $row, $openingBalance < 0 ? abs($openingBalance) : 0);
-        $sheet->setCellValue('F' . $row, $openingBalance);
-        $sheet->getStyle('A' . $row . ':F' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+        $sheet->setCellValue('B' . $row, 'Devreden Bakiye');
+        $sheet->setCellValue('C' . $row, $openingBalance > 0 ? $openingBalance : 0);
+        $sheet->setCellValue('D' . $row, $openingBalance < 0 ? abs($openingBalance) : 0);
+        $sheet->setCellValue('E' . $row, $openingBalance);
+        $sheet->getStyle('A' . $row . ':E' . $row)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
 
         // Hareketler
         $row = 8;
         foreach ($transactions as $t) {
-            $desc = $t->description ?? '';
-            if ($t->is_opening) {
-                $desc = 'Hesap Açılış Bakiyesi';
-            } elseif ($t->transactionable_type === Payment::class) {
-                $desc = 'Ödeme' . ($t->description ? ' - ' . $t->description : '');
-            } elseif ($t->transactionable_type === Due::class) {
-                $desc = 'Aidat' . ($t->description ? ' - ' . $t->description : '');
-            } elseif ($t->transactionable_type === Expense::class) {
-                $desc = 'Gider' . ($t->description ? ' - ' . $t->description : '');
-            }
-
             $sheet->setCellValue('A' . $row, $t->transaction_date->format('d.m.Y'));
-            $sheet->setCellValue('B' . $row, $t->transactionable?->reference_number ?? '—');
-            $sheet->setCellValue('C' . $row, $desc);
-            $sheet->setCellValue('D' . $row, $t->type === 'debit' ? $t->amount : 0);
-            $sheet->setCellValue('E' . $row, $t->type === 'credit' ? $t->amount : 0);
-            $sheet->setCellValue('F' . $row, $t->running_balance);
+            $sheet->setCellValueExplicit('B' . $row, $t->statementDescription(), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('C' . $row, $t->type === 'debit' ? $t->amount : 0);
+            $sheet->setCellValue('D' . $row, $t->type === 'credit' ? $t->amount : 0);
+            $sheet->setCellValue('E' . $row, $t->running_balance);
 
             // Para formatı
-            $sheet->getStyle('D' . $row . ':F' . $row)->getNumberFormat()->setFormatCode('#,##0.00 "TL"');
+            $sheet->getStyle('C' . $row . ':E' . $row)->getNumberFormat()->setFormatCode('#,##0.00 "TL"');
 
             $row++;
         }
 
         // Sütun genişlikleri
         $sheet->getColumnDimension('A')->setWidth(12);
-        $sheet->getColumnDimension('B')->setWidth(18);
-        $sheet->getColumnDimension('C')->setWidth(35);
+        $sheet->getColumnDimension('B')->setWidth(65);
+        $sheet->getColumnDimension('C')->setWidth(15);
         $sheet->getColumnDimension('D')->setWidth(15);
         $sheet->getColumnDimension('E')->setWidth(15);
-        $sheet->getColumnDimension('F')->setWidth(15);
 
         // Kenarlıklar
         $lastRow = $row - 1;
-        $sheet->getStyle('A6:F' . $lastRow)->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+        $sheet->getStyle('A6:E' . $lastRow)->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
 
         // Dosya oluştur
         $filename = 'ekstre_' . $account->id . '_' . now()->format('Y-m-d_H-i-s') . '.xlsx';
@@ -765,7 +806,27 @@ class AccountController extends Controller
 
         abort_unless($transaction->account_id === $account->id && $transaction->is_imported, 403);
 
-        $transaction->delete();
+        DB::transaction(function () use ($transaction, $account) {
+            $guard = app(DueCollectionGuard::class);
+            if ($account->type !== Account::TYPE_SUPPLIER) {
+                $guard->lockAccount($account->apartment_id, $account->id);
+            }
+            $document = $transaction->transactionable;
+            if ($document instanceof Due || ($document instanceof Payment && $account->type !== Account::TYPE_SUPPLIER)) {
+                $replay = app(DueCollectionReplay::class);
+                if ($replay->applies($account->apartment_id, $account->id)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'allocations' => 'Bağlı cari hareketi kaldırmak için borç veya tahsilat kaydını kullanın.',
+                    ]);
+                }
+                if ($document instanceof Due) {
+                    $guard->protectDue($document);
+                } else {
+                    $guard->protectPayment($document);
+                }
+            }
+            $transaction->delete();
+        });
 
         return redirect()->route('accounts.statement', $account->id)->with('status', 'Kayıt silindi.');
     }
@@ -795,12 +856,30 @@ class AccountController extends Controller
         $deletedTransactions = 0;
 
         DB::transaction(function () use ($apartment, &$deletedDues, &$deletedExpenses, &$deletedPayments, &$deletedTransactions) {
+            Account::where('apartment_id', $apartment->id)->where('type', '!=', Account::TYPE_SUPPLIER)
+                ->orderBy('id')->lockForUpdate()->get(['id']);
+            $guard = app(DueCollectionGuard::class);
+            $replay = app(DueCollectionReplay::class);
+            $payments = Payment::where('apartment_id', $apartment->id)->where('is_imported', true)
+                ->orderBy('payment_date')->orderBy('id')->get();
+            foreach ($payments as $payment) {
+                if ($payment->account?->type !== Account::TYPE_SUPPLIER && ! $payment->is_opening
+                    && $replay->applies($apartment->id, $payment->account_id)) {
+                    $replay->cancelPayment($payment);
+                    $deletedPayments++;
+                }
+            }
+
             // 1. Tüm içe aktarılmış aidatları (Due) bul ve sil
             $dues = Due::where('apartment_id', $apartment->id)
                 ->where('is_imported', true)
                 ->get();
 
             foreach ($dues as $due) {
+                if ($replay->applies($apartment->id, $due->account_id) && $due->allocations()->exists()) {
+                    $replay->invalidHistory();
+                }
+                $guard->protectDue($due);
                 AccountTransaction::where('transactionable_type', Due::class)
                     ->where('transactionable_id', $due->id)
                     ->delete();
@@ -828,6 +907,7 @@ class AccountController extends Controller
                 ->get();
 
             foreach ($payments as $payment) {
+                $guard->protectPayment($payment);
                 AccountTransaction::where('transactionable_type', Payment::class)
                     ->where('transactionable_id', $payment->id)
                     ->delete();
@@ -937,7 +1017,7 @@ class AccountController extends Controller
                 Rule::exists('units', 'id')->where('apartment_id', $account->apartment_id),
             ],
             'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', \App\Support\TurkishPhone::RULE],
             'email' => ['nullable', 'email', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
             'move_in_date' => ['nullable', 'date'],
@@ -973,6 +1053,8 @@ class AccountController extends Controller
         ], [
             'unit_id.required_if' => 'Kat maliki ve kiracı hesapları için daire seçimi zorunludur.',
             'name.required'        => 'Ad Soyad / Ünvan zorunludur.',
+            'phone.regex' => \App\Support\TurkishPhone::MESSAGE,
+            'phone.string' => \App\Support\TurkishPhone::MESSAGE,
             'balance.in' => 'Açılış bakiyesini ayrı Açılış Bakiyesi bölümünden kaydedin.',
             'opening_side.prohibited' => 'Açılış bakiyesini ayrı Açılış Bakiyesi bölümünden kaydedin.',
             'account_opening_date.required' => 'Açılış bakiyesi bulunan hesabın açılış tarihi boş bırakılamaz.',
@@ -1054,7 +1136,7 @@ class AccountController extends Controller
             ];
 
             $updateData['name']  = $validated['name'];
-            $updateData['phone'] = $validated['phone'] ?? null;
+            $updateData['phone'] = \App\Support\TurkishPhone::forStorage($validated['phone'] ?? null);
             $updateData['email'] = $validated['email'] ?? null;
 
             $account->update($updateData);
@@ -1687,6 +1769,7 @@ class AccountController extends Controller
             $request->input('due_types', []), $request->input('due_categories', []),
         );
 
+
         // Kategorileri önceden yükle (performans)
         $categories = Category::where('apartment_id', $apartment->id)
             ->whereIn('type', [Category::TYPE_INCOME, Category::TYPE_EXPENSE, Category::TYPE_ALL])
@@ -1695,6 +1778,8 @@ class AccountController extends Controller
         $defaultExpenseCategory = $categories->firstWhere('allow_expense', true);
 
         DB::transaction(function () use ($apartment, $accounts, $transactions, $accountTypes, $accountMapping, $renameAccounts, $unitMapping, $accountDateRanges, $debtSelections, &$categories, $defaultExpenseCategory, &$importedCount, &$createdAccounts) {
+            $apartment = Apartment::query()->lockForUpdate()->findOrFail($apartment->id);
+            $scope = app(LateCompensationScope::class);
             $cashBox = CashBox::firstOrCreate(
                 ['apartment_id' => $apartment->id, 'name' => 'İçe Aktarma Kasası'],
                 ['is_active' => true, 'description' => 'İçe Aktarma Kasası — import işlemleri için otomatik oluşturuldu.'],
@@ -1938,6 +2023,7 @@ class AccountController extends Controller
                         }
 
                         $due = Due::create([
+                            ...$scope->dueAttributes($apartment, DueProductionSource::Import, $selection['type'], $category?->id),
                             'apartment_id' => $apartment->id,
                             'account_id' => $accountId,
                             'unit_id' => $account->unit_id,

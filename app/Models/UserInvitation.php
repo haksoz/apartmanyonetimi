@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -13,13 +14,17 @@ class UserInvitation extends Model
         'account_id',
         'email',
         'token_hash',
+        'shareable_token',
         'expires_at',
         'accepted_at',
     ];
 
+    protected $hidden = ['shareable_token'];
+
     protected $casts = [
         'expires_at' => 'datetime',
         'accepted_at' => 'datetime',
+        'shareable_token' => 'encrypted',
     ];
 
     public function user(): BelongsTo
@@ -40,6 +45,7 @@ class UserInvitation extends Model
             'account_id' => $account->id,
             'email' => $account->email,
             'token_hash' => hash('sha256', $plain),
+            'shareable_token' => $plain,
             'expires_at' => now()->addDays(7),
         ]);
 
@@ -70,18 +76,41 @@ class UserInvitation extends Model
             ->where('token_hash', hash('sha256', $plain))
             ->first();
 
-        if (! $invitation || $invitation->accepted_at || $invitation->expires_at->isPast()) {
+        if (! $invitation?->isPending()) {
             return null;
         }
 
-        if ($invitation->account_id) {
-            $account = $invitation->account;
-            if (! $account || $account->user_id || ! in_array($account->type, [Account::TYPE_OWNER, Account::TYPE_TENANT], true)
-                || strcasecmp((string) $account->email, (string) $invitation->email) !== 0) {
-                return null;
-            }
+        if ($invitation->account_id && ! $invitation->matchesAccount($invitation->account)) {
+            return null;
         }
 
         return $invitation;
+    }
+
+    public function shareableTokenFor(Account $account): ?string
+    {
+        if (! $this->isPending() || ! $this->matchesAccount($account)) {
+            return null;
+        }
+
+        try {
+            return $this->shareable_token;
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    private function isPending(): bool
+    {
+        return $this->accepted_at === null && $this->expires_at->isFuture();
+    }
+
+    private function matchesAccount(?Account $account): bool
+    {
+        return $account
+            && (int) $this->account_id === $account->id
+            && ! $account->user_id
+            && in_array($account->type, [Account::TYPE_OWNER, Account::TYPE_TENANT], true)
+            && strcasecmp((string) $account->email, (string) $this->email) === 0;
     }
 }

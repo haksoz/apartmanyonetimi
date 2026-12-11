@@ -1,7 +1,10 @@
 <aside aria-label="Apartman aboneliği" class="mt-3 space-y-3 text-sm">
+    @if ($summary['state'] === 'free')
+        <p class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">AidatCep'i Ücretsiz Kullanıyorsunuz.</p>
+    @else
     <div @class([
         'rounded-xl border border-l-4 p-4 shadow-sm',
-        'border-emerald-200 border-l-emerald-500 bg-emerald-50 text-emerald-950' => $summary['state'] === 'free' || ($summary['state'] === 'paid' && ! $summary['expiring']),
+        'border-emerald-200 border-l-emerald-500 bg-emerald-50 text-emerald-950' => $summary['state'] === 'paid' && ! $summary['expiring'],
         'border-amber-200 border-l-amber-500 bg-amber-50 text-amber-950' => $summary['expiring'],
         'border-rose-200 border-l-rose-500 bg-rose-50 text-rose-950' => $summary['state'] === 'expired',
     ])>
@@ -26,6 +29,7 @@
             <a href="{{ $summary['details_url'] }}" class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50">Abonelik detayları</a>
         </div>
     </div>
+    @endif
     @if ($summary['pending'])
         <div @class([
             'rounded-xl border border-l-4 p-4 shadow-sm',

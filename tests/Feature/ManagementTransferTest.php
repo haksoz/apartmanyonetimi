@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\Apartment;
 use App\Models\BillingProfile;
 use App\Models\ManagementOffer;
 use App\Models\Subscription;
 use App\Models\SubscriptionItem;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserQuotaOverride;
 use App\Models\UserSubscription;
@@ -77,6 +79,17 @@ class ManagementTransferTest extends TestCase
     public function test_acceptance_revokes_all_previous_managers_but_keeps_identities_paid_service_and_personal_documents(): void
     {
         [$old, $next, $apartment, $subscription] = $this->building();
+        $oldUnit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '1']);
+        $nextUnit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '2']);
+        $apartment->update(['manager_unit_id' => $oldUnit->id]);
+        Account::create([
+            'apartment_id' => $apartment->id,
+            'user_id' => $next->id,
+            'unit_id' => $nextUnit->id,
+            'type' => Account::TYPE_TENANT,
+            'name' => $next->name,
+            'is_active' => true,
+        ]);
         $extra = User::factory()->create();
         $apartment->members()->attach($extra->id, ['role' => 'owner', 'is_active' => true]);
         $other = Apartment::factory()->forUser($old)->create();
@@ -87,10 +100,24 @@ class ManagementTransferTest extends TestCase
         $paid->items()->update(['started_at' => now()->subDay(), 'expires_at' => now()->addYear()]);
         $paid->payments()->create(['amount' => 120, 'payment_date' => now(), 'payment_method' => 'havale']);
         $invoice = $paid->invoice()->create(['snapshot' => app(OrderInvoicing::class)->snapshot($paid)]);
-        $invoiceSnapshot = $invoice->snapshot;
+        $invoiceSnapshot = $invoice->fresh()->snapshot;
         $end = $paid->items()->first()->expires_at->toIso8601String();
+        $apartmentIdentifier = $apartment->code.'ID'.$apartment->id;
+        $this->actingAs($old)->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->get(route('apartments.index'))->assertOk()
+            ->assertSeeTextInOrder(['Apartman ID:', $apartmentIdentifier, 'Abonelik No:', $subscription->subscription_no, 'Yönetici:', $old->name, '01 No.lu Daire']);
         $offer = $this->offer($old, $next, $apartment);
         $this->accept($next, $offer)->assertSessionHasNoErrors();
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->get(route('apartments.index'))->assertOk()
+            ->assertSeeTextInOrder(['Apartman ID:', $apartmentIdentifier, 'Abonelik No:', $subscription->subscription_no, 'Yönetici:', $next->name, '02 No.lu Daire', 'Kiracı'])
+            ->assertDontSeeText('01 No.lu Daire');
+        config(['late-compensation.preview' => true]);
+        foreach (['apartments.late-compensation', 'apartments.data-and-setup'] as $routeName) {
+            $this->get(route($routeName))->assertOk()
+                ->assertSeeTextInOrder([$apartment->name, 'Apartman ID:', $apartmentIdentifier, 'Abonelik No:', $subscription->subscription_no, 'Yönetici:', $next->name, '02 No.lu Daire', 'Kiracı'])
+                ->assertDontSeeText('— Ayarlar');
+        }
         $this->assertSame([$next->id], $apartment->managers()->pluck('users.id')->all());
         $this->assertFalse((bool) $apartment->members()->whereKey($old->id)->first()->pivot->is_active);
         $this->assertFalse((bool) $apartment->members()->whereKey($extra->id)->first()->pivot->is_active);

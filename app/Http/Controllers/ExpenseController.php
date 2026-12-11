@@ -66,6 +66,19 @@ class ExpenseController extends Controller
 
 
 
+        $selectionKey = 'expense_last_filter.'.auth()->id().'.'.($apartment?->id ?? 'none');
+        if ($request->boolean('clear_filters')) {
+            $request->session()->forget($selectionKey);
+
+            return redirect()->route('expenses.index', $request->only(['sort_by', 'sort_direction']));
+        }
+
+        if ($request->query() === [] && ($savedFilters = $request->session()->get($selectionKey))) {
+            $request->session()->reflash();
+
+            return redirect()->route('expenses.index', $savedFilters);
+        }
+
         $sortBy = $request->query('sort_by', 'expense_date');
 
         $sortDirection = $request->query('sort_direction', 'desc');
@@ -178,26 +191,12 @@ class ExpenseController extends Controller
 
         $filters = compact('filterPeriod', 'filterPeriodEnd', 'filterStatus', 'filterCategory', 'filterSearch');
 
-        $historyKey = 'expense_filters.'.auth()->id().'.'.($apartment?->id ?? 'none');
-        $recentFilters = $request->session()->get($historyKey, []);
-        $selection = array_filter([
-            'period' => $filterPeriod, 'period_end' => $filterPeriod ? $filterPeriodEnd : null,
-            'status' => $filterStatus, 'category' => $filterCategory, 'search' => $filterSearch,
-        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
-        if ($selection !== [] && ! $request->has('page')) {
-            $labels = [];
-            if ($filterPeriod) {
-                $labels[] = \Carbon\Carbon::parse($filterPeriod.'-01')->locale('tr')->translatedFormat('F Y')
-                    .($filterPeriodEnd !== $filterPeriod ? ' – '.\Carbon\Carbon::parse($filterPeriodEnd.'-01')->locale('tr')->translatedFormat('F Y') : '');
-            }
-            $statusNames = ['paid' => 'Ödendi', 'overdue' => 'Ödenmedi', 'pending' => 'Bekliyor'];
-            foreach ($filterStatus as $status) $labels[] = $statusNames[$status];
-            if ($filterCategory && $categories->has($filterCategory)) $labels[] = $categories->get($filterCategory);
-            if ($filterSearch) $labels[] = 'Arama: '.$filterSearch;
-            $recentFilters = array_values(array_filter($recentFilters, fn ($item) => $item['values'] !== $selection));
-            array_unshift($recentFilters, ['values' => $selection, 'label' => implode(' · ', $labels)]);
-            $recentFilters = array_slice($recentFilters, 0, 3);
-            $request->session()->put($historyKey, $recentFilters);
+        if (! $request->has('page') && $request->hasAny(['period', 'period_end', 'status', 'category', 'search'])) {
+            $selection = array_filter([
+                'period' => $filterPeriod, 'period_end' => $filterPeriod ? $filterPeriodEnd : null,
+                'status' => $filterStatus, 'category' => $filterCategory, 'search' => $filterSearch,
+            ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+            $request->session()->put($selectionKey, $selection);
         }
         $listUrl = route('expenses.index', $request->only(['period', 'period_end', 'status', 'category', 'search', 'sort_by', 'sort_direction', 'page']));
         $returnKey = 'expense_return.'.auth()->id();
@@ -207,7 +206,7 @@ class ExpenseController extends Controller
             $returnUrls[$expense->id] = $listUrl;
         }
         $request->session()->put($returnKey, array_slice($returnUrls, -100, null, true));
-        return view('expenses.index', compact('expenses', 'apartment', 'sortBy', 'sortDirection', 'filters', 'categories', 'cashBoxes', 'isOwner', 'recentFilters'));
+        return view('expenses.index', compact('expenses', 'apartment', 'sortBy', 'sortDirection', 'filters', 'categories', 'cashBoxes', 'isOwner'));
 
     }
 

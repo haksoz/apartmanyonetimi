@@ -169,11 +169,18 @@ class DashboardController extends Controller
                 ->wherePivot('is_active', true)
                 ->exists();
 
-        $planReminders = app(\App\Support\MissingPlanReminders::class)->forApartment($apartment, $user);
-
         $dashboardSubscription = app(\App\Support\DashboardSubscription::class)->forApartment($apartment, $user);
 
+        $report = app(\App\Services\LateCompensationBalances::class);
+        $uncollectedCompensation = 0;
+        if ($apartment && $report->hasHistory($apartment)) {
+            $openDues = \App\Models\Due::where('apartment_id', $apartment->id)
+                ->where('remaining_amount', '>', 0)->get();
+            $uncollectedCompensation = $report->forDues($apartment, $openDues)->sum('remaining_compensation') / 100;
+        }
+
         return view('dashboard', compact(
+            'uncollectedCompensation',
             'dashboardSubscription',
             'apartment',
             'totalUnits', 'totalAccounts',
@@ -185,7 +192,6 @@ class DashboardController extends Controller
             'monthLabels', 'monthDueData', 'monthExpData',
             'accountTypes',
             'uncollectedDues',
-            'planReminders',
             'managesOtherApartments'
         ));
     }

@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Due;
 use App\Models\DueBatch;
 use App\Models\Unit;
+use App\Support\DueProductionSource;
+use App\Support\LateCompensationScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -92,12 +94,16 @@ class ConsumptionBatchTracking
             throw ValidationException::withMessages(['batch' => 'Bu borçlandırma tamamlanabilir durumda değil.']);
         }
         $count = 0;
+        $apartment = $batch->apartment;
         foreach ($summary['rows'] as $row) {
             if (! $row['missing']) {
                 continue;
             }
             $fields = $row['fields'];
             $due = Due::create([
+                ...app(LateCompensationScope::class)->dueAttributes(
+                    $apartment, DueProductionSource::Consumption, $batch->due_type, $fields['category_id'],
+                ),
                 'apartment_id' => $batch->apartment_id, 'due_batch_id' => $batch->id,
                 'unit_id' => $row['unit_id'], 'account_id' => $row['account_id'], 'due_type' => $batch->due_type,
                 'category_id' => $fields['category_id'], 'due_date' => $fields['due_date'],

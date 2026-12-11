@@ -31,6 +31,15 @@ class LedgerPageTest extends TestCase
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $this->apartment->id]);
     }
 
+    public function test_ledger_sidebar_link_is_visible_only_to_test_customers(): void
+    {
+        $label = '<span class="sidebar-text">Muhasebe</span>';
+        $this->get(route('accounts.index'))->assertOk()->assertDontSee($label, false);
+
+        auth()->user()->forceFill(['is_test_customer' => true])->save();
+        $this->get(route('accounts.index'))->assertOk()->assertSee($label, false);
+    }
+
     private function payment(?Account $account, bool $posted = true, float $unallocated = 250): Payment
     {
         $payment = Payment::create(['apartment_id' => $this->apartment->id, 'account_id' => $account?->id,
@@ -127,7 +136,7 @@ class LedgerPageTest extends TestCase
         $this->assertSame([$charge->id], $rows->pluck('id')->all());
         $rows = $this->get(route('ledger.index', ['filter' => 'unallocated']))->assertOk()->viewData('transactions');
         $this->assertSame([$receipt->id], $rows->pluck('transactionable_id')->all());
-        $this->get(route('ledger.index', ['kind' => 'payments']))->assertSee('Tam Tahsis');
+        $this->get(route('ledger.index', ['kind' => 'payments']))->assertDontSeeText('Tam Tahsis');
     }
 
     public function test_orphan_filter_includes_null_and_hidden_accounts_with_or_without_entries(): void

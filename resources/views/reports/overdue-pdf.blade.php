@@ -4,7 +4,7 @@
 
 @section('content')
     <h2>GECİKME RAPORU — {{ $apartment->name }}</h2>
-    <div class="meta">{{ match($filterDueType) { 'aidat' => 'Aidat Borçları', 'malik_payi' => 'Kat Maliki Payı Borçları', default => 'Tüm Borçlar' } }}</div>
+    <div class="meta">{{ match($filterDueType) { 'aidat' => 'Daire Sakini Borçları', 'malik_payi' => 'Kat Maliki Borçları', default => 'Tüm Borçlar' } }}</div>
     <div class="meta">{{ now()->format('d.m.Y') }} tarihli çıktı</div>
     <p class="note">{{ $dues->count() }} kayıt · Toplam {{ number_format($totalOverdue, 2, ',', '.') }} ₺ · Ortalama {{ $avgDays }} gün</p>
 
@@ -31,7 +31,7 @@
                     <td>{{ $due->due_date?->format('d.m.Y') ?? '-' }}</td>
                     <td class="text-center">{{ $due->days_overdue }} gün</td>
                     <td class="text-right">{{ number_format($due->amount, 2, ',', '.') }} ₺</td>
-                    <td class="text-right text-red">{{ number_format($due->remaining_amount, 2, ',', '.') }} ₺</td>
+                    <td class="text-right text-red">{{ number_format($due->remaining_amount, 2, ',', '.') }} ₺@include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])</td>
                 </tr>
             @empty
                 <tr><td colspan="8" class="text-center text-muted">Gecikmiş aidat bulunamadı.</td></tr>

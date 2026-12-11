@@ -22,7 +22,7 @@ class PaytrCheck extends Command
             ['Yeni denemelerin ortamı', config('paytr.test_mode') ? 'Test' : 'Canlı'],
             ['Test aktivasyonu izni', config('paytr.allow_test_settlement') ? 'Açık (hesap/ortam kontrolü uygulanır)' : 'Kapalı'],
             ['Yalnızca test hesapları', config('paytr.test_accounts_only') ? 'Evet' : 'Hayır'],
-            ['Yeni üyelik', config('registration.enabled') ? 'Açık' : 'Kapalı'],
+            ['Yeni üyelik', \App\Models\SystemSetting::registrationEnabled() ? 'Açık' : 'Kapalı'],
         ]);
         if (config('paytr.test_accounts_only')) {
             $emails = config('paytr.test_account_emails', []);
@@ -32,7 +32,7 @@ class PaytrCheck extends Command
                 $missing = $missing || ! app(\App\Support\Paytr\Access::class)->isTestAccount($user);
                 $this->line($email.': '.(app(\App\Support\Paytr\Access::class)->isTestAccount($user) ? 'Hesap hazır' : 'Hesap bulunamadı veya aktif değil'));
             }
-            if ($missing || count($emails) === 0 || (app()->environment('production') && config('registration.enabled'))) {
+            if ($missing || count($emails) === 0 || (app()->environment('production') && \App\Models\SystemSetting::registrationEnabled())) {
                 $this->error('Test hesapları tanımlanmalı ve production testinde yeni üyelik kapalı olmalıdır.');
 
                 return self::FAILURE;

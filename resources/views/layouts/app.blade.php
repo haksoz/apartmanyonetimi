@@ -26,7 +26,7 @@
             overflow: hidden;
             white-space: nowrap;
         }
-        .sidebar-collapsed aside {
+        .sidebar-collapsed #sidebar {
             width: 5rem;
         }
         .sidebar-collapsed main {
@@ -47,7 +47,7 @@
             scrollbar-color: #cbd5e1 transparent;
         }
         @media (max-width: 1023px) {
-            .sidebar-collapsed aside {
+            .sidebar-collapsed #sidebar {
                 width: 18rem;
             }
             .sidebar-collapsed main {
@@ -122,6 +122,7 @@
                         </div>
                     @endif
 
+                    @include('partials.header-notifications')
                     <div class="relative" id="user-menu-container">
                         <button type="button" onclick="document.getElementById('user-dropdown').classList.toggle('hidden')" class="flex items-center gap-3 hover:bg-slate-100 rounded-lg px-2 py-1.5 transition-colors">
                             <div class="text-right hidden sm:block">
@@ -269,6 +270,10 @@
                                 </svg>
                                 <span class="sidebar-text">Teklif Talepleri</span>
                             </a>
+                            <a href="{{ route('admin.apartment-quota-requests.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.apartment-quota-requests.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8m-8 4h5m7-9H4v14l4-3h12z"/></svg>
+                                <span class="sidebar-text">Apartman Hakkı Talepleri</span>
+                            </a>
                             <a href="{{ route('admin.commercial.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.commercial.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
                                 <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -394,7 +399,7 @@
                         <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
-                        <span class="sidebar-text">Finansal Planlama</span>
+                        <span class="sidebar-text">Aidat ve Gider Planla</span>
                     </a>
                     @endif
 
@@ -407,7 +412,7 @@
                     </a>
                     @endif
 
-                    @if($showBuildingMenu)
+                    @if($showBuildingMenu && auth()->user()?->is_test_customer)
                     <a href="{{ route('ledger.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('ledger.*', 'payments.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
                         <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/>
@@ -490,25 +495,12 @@
                     </div>
                     <p class="text-xs text-slate-400 mb-4 italic">Apartman yönetimi, cebinizde.</p>
                     <div class="space-y-2 text-xs text-slate-500">
-                        <a href="tel:+902163774000" class="flex items-center gap-2 hover:text-slate-700">
-                            <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/>
-                            </svg>
-                            +90 216 377 4000
-                        </a>
                         <a href="mailto:info@aidatcep.com" class="flex items-center gap-2 hover:text-slate-700">
                             <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
                             </svg>
                             info@aidatcep.com
                         </a>
-                        <div class="flex items-start gap-2">
-                            <svg class="w-3.5 h-3.5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                            </svg>
-                            <span>Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul</span>
-                        </div>
                     </div>
                 </div>
 
@@ -567,28 +559,15 @@
                             <div class="text-xs text-slate-400">Apartman Yönetim Sistemleri</div>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-500">
-                        <a href="tel:+902163774000" class="flex items-center gap-1.5 hover:text-slate-700 transition-colors">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/>
-                            </svg>
-                            +90 216 377 4000
-                        </a>
+                    <div class="ml-auto flex items-center gap-6 whitespace-nowrap text-xs text-slate-500">
                         <a href="mailto:info@aidatcep.com" class="flex items-center gap-1.5 hover:text-slate-700 transition-colors">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
                             </svg>
                             info@aidatcep.com
                         </a>
-                        <span class="flex items-center gap-1.5">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                            </svg>
-                            Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
-                        </span>
+                        <span class="text-slate-400">© {{ date('Y') }} AidatCep</span>
                     </div>
-                    <div class="text-xs text-slate-400">© {{ date('Y') }} AidatCep</div>
                 </div>
             </footer>
         </main>

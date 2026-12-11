@@ -143,7 +143,7 @@ class CategoryUsagePermissionTest extends TestCase
         $category->refresh();
         $this->assertSame('Genel Aidat', $category->name);
         $this->assertTrue($category->is_active);
-        $this->assertSame(['Aidat'], $category->usage_labels);
+        $this->assertSame(['Daire Sakini Borcu'], $category->usage_labels);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
@@ -162,7 +162,7 @@ class CategoryUsagePermissionTest extends TestCase
     #[\PHPUnit\Framework\Attributes\TestWith(['Yönetim Giderleri'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['Bakım Onarım'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['Diğer'])]
-    public function test_common_expense_categories_are_fully_locked_with_visible_permissions(string $name): void
+    public function test_common_expense_categories_protect_fixed_fields_and_allow_operating_aidat_changes(string $name): void
     {
         $apartment = $this->apartment();
         $user = $apartment->user;
@@ -171,8 +171,21 @@ class CategoryUsagePermissionTest extends TestCase
             'is_active' => true, 'allow_aidat' => true, 'allow_expense' => true, 'allow_malik_payi' => false]);
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $html = $this->get(route('categories.edit', $category))->assertOk()->getContent();
-        foreach (['name', 'is_active', 'allow_aidat', 'allow_expense', 'allow_malik_payi'] as $field) {
+        foreach (['name', 'is_active', 'allow_expense', 'allow_malik_payi'] as $field) {
             $this->assertMatchesRegularExpression('/<input[^>]*name="'.$field.'"[^>]*disabled/', $html);
+        }
+        $aidatDisabled = '/<input[^>]*name="allow_aidat"[^>]*disabled/';
+        if (in_array($name, Category::OPERATING_EXPENSE_CATEGORIES, true)) {
+            $this->assertDoesNotMatchRegularExpression($aidatDisabled, $html);
+            $this->assertStringContainsString('Kategori Güncelle', $html);
+            $this->put(route('categories.update', $category), [])->assertSessionHas('status');
+            $this->assertFalse($category->fresh()->allow_aidat);
+            $offHtml = $this->get(route('categories.edit', $category))->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/<li data-usage-badge="aidat"\s+class="[^"]+">Daire Sakini Gideri<\/li>/', $offHtml);
+            $this->put(route('categories.update', $category), ['allow_aidat' => '1'])->assertSessionHas('status');
+            $this->assertSame(['aidat'], $category->fresh()->expense_relations);
+        } else {
+            $this->assertMatchesRegularExpression($aidatDisabled, $html);
         }
         $this->put(route('categories.update', $category), ['name' => 'Başka ad', 'is_active' => false,
             'allow_aidat' => false, 'allow_expense' => false, 'allow_malik_payi' => true])->assertSessionHas('error');

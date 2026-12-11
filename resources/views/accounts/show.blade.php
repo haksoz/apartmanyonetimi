@@ -49,15 +49,33 @@
         {{-- Üst: Bilgiler --}}
         <div class="p-4 md:p-6 border-b border-slate-100">
     {{-- Borç / Alacak / Bakiye özeti --}}
-        @php $balance = $account->ledger_balance; @endphp
+        @php
+            $debit = $account->ledger_debit;
+            $credit = $account->ledger_credit;
+            $bookedBalance = round($credit - $debit, 2);
+            $balance = round($bookedBalance - $outstandingCompensation, 2);
+            $debitCompensation = $collectedCompensation + $outstandingCompensation;
+        @endphp
         <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
             <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
                 <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Borç</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($account->ledger_debit, 2, ',', '.') }} TL</div>
+                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($debit + $outstandingCompensation, 2, ',', '.') }} TL</div>
+                @if ($debitCompensation > 0)
+                    <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
+                        <div>Ana Para <span class="whitespace-nowrap">{{ number_format($debit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Gecikme Tazminatı <span class="whitespace-nowrap">{{ number_format($debitCompensation, 2, ',', '.') }} TL</span></div>
+                    </div>
+                @endif
             </div>
             <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
                 <div class="text-xs font-medium text-emerald-700 sm:text-sm">Alacak</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($account->ledger_credit, 2, ',', '.') }} TL</div>
+                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($credit, 2, ',', '.') }} TL</div>
+                @if ($collectedCompensation > 0)
+                    <div class="mt-2 space-y-0.5 text-xs tabular-nums text-emerald-800">
+                        <div>Ana Tahsilat <span class="whitespace-nowrap">{{ number_format($credit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
+                        <div>Gecikme Tahsilatı <span class="whitespace-nowrap">{{ number_format($collectedCompensation, 2, ',', '.') }} TL</span></div>
+                    </div>
+                @endif
             </div>
             <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $balance < 0 ? 'bg-red-50 sm:border-red-200' : ($balance > 0 ? 'bg-emerald-50 sm:border-emerald-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50') }}">
                 <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Bakiye</div>
@@ -65,6 +83,12 @@
                     {{ number_format(abs($balance), 2, ',', '.') }} TL
                     <span class="text-[0.65rem] font-normal sm:text-xs">{{ $balance < 0 ? '(B)' : ($balance > 0 ? '(A)' : '') }}</span>
                 </div>
+                @if ($outstandingCompensation > 0)
+                    <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
+                        <div>Ana Para <span class="whitespace-nowrap">{{ number_format(abs($bookedBalance), 2, ',', '.') }} TL{{ $bookedBalance < 0 ? ' (B)' : ($bookedBalance > 0 ? ' (A)' : '') }}</span></div>
+                        <div>Gecikme Tazminatı <span class="whitespace-nowrap">{{ number_format($outstandingCompensation, 2, ',', '.') }} TL</span></div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -157,7 +181,7 @@
 
                 <div class="flex items-center gap-3">
 
-                    <h2 class="text-lg font-semibold text-slate-950">Açık Aidatlar</h2>
+                    <h2 class="text-lg font-semibold text-slate-950">Açık Borçlar</h2>
 
                     @if ($importedDues->isNotEmpty())
 
@@ -179,7 +203,7 @@
 
                         class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors bg-slate-200 text-slate-400 cursor-not-allowed w-full md:w-auto" disabled>
 
-                        Seçilenleri Tahsil Et &mdash; <span id="selected-count">0</span> aidat / <span id="selected-total">0,00</span> TL
+                        Seçilenleri Tahsil Et &mdash; <span id="selected-count">0</span> borç / <span id="selected-total">0,00</span> TL
 
                     </button>
 
@@ -189,7 +213,7 @@
 
             @if ($account->dues->isEmpty() && $importedDues->isEmpty())
 
-                <div class="py-6 text-sm text-slate-500">Bu hesap için ödenmemiş aidat yok.</div>
+                <div class="py-6 text-sm text-slate-500">Bu hesap için ödenmemiş borç yok.</div>
 
             @else
 
@@ -227,27 +251,17 @@
 
                                         <input type="checkbox" class="due-checkbox due-checkbox-desktop rounded"
 
-                                               data-due-id="{{ $due->id }}"
-
-                                               data-amount="{{ $due->remaining_amount }}"
-
-                                               data-description="{{ $due->description ?: 'Aidat' }}">
+                                               @include('accounts._open-due-selection-data')>
 
                                     </td>
 
-                                    <td class="px-5 py-4 text-slate-700">{{ $due->due_date->format('d.m.Y') }}</td>
+                                    <td class="px-5 py-4">@include('accounts._open-due-dates')</td>
 
                                     <td class="px-5 py-4 text-slate-700">{{ $due->description ?: 'Aidat' }}</td>
 
                                     <td class="px-5 py-4 text-right text-slate-900 font-semibold">
 
-                                        {{ number_format($due->remaining_amount, 2, ',', '.') }} TL
-
-                                        @if ($due->status === 'partial')
-
-                                            <div class="text-xs text-slate-400 font-normal">Toplam: {{ number_format($due->amount, 2, ',', '.') }} TL</div>
-
-                                        @endif
+                                        @include('accounts._open-due-balance')
 
                                     </td>
 
@@ -275,9 +289,9 @@
 
                                     <td class="px-5 py-4 text-right">
 
-                                        <button type="button"
-                                                onclick="openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
-                                                class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                        <button type="button" id="open-due-payment-{{ $due->id }}"
+                                                @include('dues._payment_modal_trigger')
+                                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                             Tahsil Et
                                         </button>
 
@@ -287,7 +301,7 @@
 
                             @endforeach
 
-                            {{-- İçe Aktarma Aidatlar (toggle ile gösterilir) --}}
+                            {{-- İçe Aktarılan Borçlar (toggle ile gösterilir) --}}
 
                             @foreach ($importedDues as $due)
 
@@ -297,15 +311,11 @@
 
                                         <input type="checkbox" class="due-checkbox due-checkbox-desktop rounded"
 
-                                               data-due-id="{{ $due->id }}"
-
-                                               data-amount="{{ $due->remaining_amount }}"
-
-                                               data-description="{{ $due->description ?: 'Aidat' }}">
+                                               @include('accounts._open-due-selection-data')>
 
                                     </td>
 
-                                    <td class="px-5 py-4 text-slate-700">{{ $due->due_date->format('d.m.Y') }}</td>
+                                    <td class="px-5 py-4">@include('accounts._open-due-dates')</td>
 
                                     <td class="px-5 py-4 text-slate-700">
 
@@ -317,7 +327,7 @@
 
                                     <td class="px-5 py-4 text-right text-slate-900 font-semibold">
 
-                                        {{ number_format($due->remaining_amount, 2, ',', '.') }} TL
+                                        @include('accounts._open-due-balance')
 
                                     </td>
 
@@ -345,9 +355,9 @@
 
                                     <td class="px-5 py-4 text-right">
 
-                                        <button type="button"
-                                                onclick="openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
-                                                class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                        <button type="button" id="open-due-payment-{{ $due->id }}"
+                                                @include('dues._payment_modal_trigger')
+                                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                             Tahsil Et
                                         </button>
 
@@ -361,7 +371,7 @@
 
                     </table>
 
-                    {{-- Mobil: Açık Aidatlar Kartları --}}
+                    {{-- Mobil: Açık Borçlar Kartları --}}
                     <div class="md:hidden divide-y divide-slate-100 rounded-2xl border border-slate-200">
                         @foreach ($account->dues as $due)
                             @php
@@ -373,26 +383,25 @@
                                 };
                             @endphp
                             <div class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50"
-                                 onclick="window.location.href='{{ route('dues.show', $due) }}'">
+                                 onclick="if (!event.target.closest('button')) window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
-                                           data-due-id="{{ $due->id }}"
-                                           data-amount="{{ $due->remaining_amount }}"
-                                           data-description="{{ $due->description ?: 'Aidat' }}"
+                                           @include('accounts._open-due-selection-data')
                                            onclick="event.stopPropagation()">
                                     <div class="min-w-0">
-                                        <div class="text-xs text-slate-500">{{ $due->due_date->format('d.m.Y') }}</div>
+                                        @include('accounts._open-due-dates')
                                         <div class="text-sm text-slate-700 truncate">
                                             {{ \Illuminate\Support\Str::limit($due->description ?: 'Aidat', 30) }}
-                                            @if ($due->status === 'partial')
-                                                <span class="text-xs text-slate-400 block">Toplam: {{ number_format($due->amount, 2, ',', '.') }} TL</span>
-                                            @endif
                                         </div>
                                     </div>
                                 </div>
                                 <div class="shrink-0 text-right text-sm">
-                                    <div class="font-semibold text-slate-900">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
+                                    @include('accounts._open-due-balance')
                                     <div class="text-xs {{ $due->status === 'partial' ? 'text-amber-500' : 'text-amber-600' }}">{{ $statusLabel }}</div>
+                                    <button type="button" @include('dues._payment_modal_trigger')
+                                            class="mt-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                        Tahsil Et
+                                    </button>
                                 </div>
                             </div>
                         @endforeach
@@ -407,15 +416,13 @@
                                 };
                             @endphp
                             <div class="imported-due-row-mobile hidden flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-blue-100/40 bg-blue-50/40"
-                                 onclick="window.location.href='{{ route('dues.show', $due) }}'">
+                                 onclick="if (!event.target.closest('button')) window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
-                                           data-due-id="{{ $due->id }}"
-                                           data-amount="{{ $due->remaining_amount }}"
-                                           data-description="{{ $due->description ?: 'Aidat' }}"
+                                           @include('accounts._open-due-selection-data')
                                            onclick="event.stopPropagation()">
                                     <div class="min-w-0">
-                                        <div class="text-xs text-slate-500">{{ $due->due_date->format('d.m.Y') }}</div>
+                                        @include('accounts._open-due-dates')
                                         <div class="text-sm text-slate-700 truncate">
                                             {{ \Illuminate\Support\Str::limit($due->description ?: 'Aidat', 30) }}
                                             <span class="ml-1 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700">İçe Aktarma</span>
@@ -423,8 +430,12 @@
                                     </div>
                                 </div>
                                 <div class="shrink-0 text-right text-sm">
-                                    <div class="font-semibold text-slate-900">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
+                                    @include('accounts._open-due-balance')
                                     <div class="text-xs text-amber-600">{{ $statusLabel }}</div>
+                                    <button type="button" @include('dues._payment_modal_trigger')
+                                            class="mt-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                        Tahsil Et
+                                    </button>
                                 </div>
                             </div>
                         @endforeach
@@ -442,9 +453,9 @@
 
         <div id="bulk-pay-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
 
-            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 shadow-xl">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto shadow-xl">
 
-                <h3 class="text-lg font-semibold text-slate-900 mb-1">Seçili Aidatları Tahsil Et</h3>
+                <h3 class="text-lg font-semibold text-slate-900 mb-1">Seçili Borçları Tahsil Et</h3>
 
                 <p class="text-sm text-slate-500 mb-4">Toplam: <span id="modal-total" class="font-bold text-slate-900">0,00 TL</span></p>
 
@@ -455,6 +466,7 @@
                     @csrf
 
                     <div id="bulk-due-ids"></div>
+                    <input type="hidden" id="bulk-expected-amount" name="expected_amount" disabled>
 
 
 
@@ -492,7 +504,7 @@
 
                             <label class="block text-xs font-medium text-slate-600 mb-1.5">Açıklama <span class="text-slate-400">(opsiyonel)</span></label>
 
-                            <input type="text" name="description" id="bulk-description" placeholder="Çoklu Aidat Tahsilatı"
+                            <input type="text" name="description" id="bulk-description" placeholder="Toplu Borç Tahsilatı"
 
                                    class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
 
@@ -502,9 +514,13 @@
 
 
 
+                    @if (\App\Services\DiscountedDueSettlement::available())
+                        @include('payments._discounted-bulk-settlement')
+                    @endif
+
                     <div class="flex gap-3 mt-5">
 
-                        <button type="submit" class="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+                        <button id="bulk-normal-submit" type="submit" class="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
 
                             Tahsil Et
 
@@ -527,6 +543,7 @@
         </div>
 
         @include('dues._payment_modal', ['cashBoxes' => $cashBoxes])
+        @include('dues._payment_modal_script')
 
     @endif
 
@@ -1086,16 +1103,62 @@
             return `${year} ${bulkMonthNames[parseInt(month, 10) - 1]} Toplu Borç Tahsilatı`;
         };
 
-        const isAutoBulkDescription = (current, dateString) => {
-            if (!current) return true;
-            return current === formatBulkDescription(dateString);
+        const bulkPaymentDate = document.getElementById('bulk-payment-date');
+        const bulkDescription = document.getElementById('bulk-description');
+        let lastBulkSuggestion = formatBulkDescription(bulkPaymentDate?.value);
+        const updateBulkDescription = () => {
+            if (!bulkPaymentDate || !bulkDescription) return;
+            const current = bulkDescription.value.trim();
+            if (!current || current === lastBulkSuggestion) {
+                lastBulkSuggestion = formatBulkDescription(bulkPaymentDate.value);
+                bulkDescription.value = lastBulkSuggestion;
+            }
         };
 
-        document.getElementById('bulk-payment-date')?.addEventListener('change', function() {
-            const descEl = document.getElementById('bulk-description');
-            if (descEl && isAutoBulkDescription(descEl.value.trim(), this.value)) {
-                descEl.value = formatBulkDescription(this.value);
+        let bulkQuoteVersion = 0;
+        let bulkRequiresQuote = false;
+        const refreshBulkDueQuote = async () => {
+            const form = document.getElementById('bulk-pay-form');
+            if (!bulkRequiresQuote) return;
+            form.dispatchEvent(new CustomEvent('bulk-discount-availability', {detail: null}));
+            const version = ++bulkQuoteVersion;
+            const submit = form.querySelector('[type="submit"]');
+            const date = document.getElementById('bulk-payment-date').value;
+            const expected = document.getElementById('bulk-expected-amount');
+            const display = document.getElementById('modal-total');
+            submit.disabled = true;
+            expected.disabled = true;
+            if (!date) return;
+            const ids = Array.from(form.querySelectorAll('input[name="due_ids[]"]'), input => Number(input.value));
+            const url = new URL(@json(route('payments.preview-allocations')), location.origin);
+            url.searchParams.set('account_id', @json($account->id));
+            url.searchParams.set('amount', '0.01');
+            url.searchParams.set('payment_date', date);
+            try {
+                const response = await fetch(url, {headers: {'Accept': 'application/json'}});
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                if (version !== bulkQuoteVersion) return;
+                const selected = data.dues.filter(due => ids.includes(due.id));
+                if (selected.length !== ids.length) throw new Error();
+                const totalCents = selected.reduce((sum, due) => sum + Math.round(due.remaining_amount * 100), 0);
+                const compensation = selected.reduce((sum, due) => sum + Math.round((due.remaining_compensation ?? 0) * 100), 0);
+                const total = totalCents / 100;
+                display.textContent = total.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
+                expected.value = total.toFixed(2);
+                expected.disabled = false;
+                submit.disabled = total <= 0;
+                form.dispatchEvent(new CustomEvent('bulk-discount-availability', {
+                    detail: {principal: totalCents - compensation, compensation},
+                }));
+            } catch {
+                if (version === bulkQuoteVersion) display.textContent = 'Toplam tutar hesaplanamadı.';
             }
+        };
+
+        bulkPaymentDate?.addEventListener('change', function() {
+            updateBulkDescription();
+            refreshBulkDueQuote();
         });
 
 
@@ -1106,7 +1169,10 @@
 
             if (!checked.length) return;
 
-
+            if (checked.length === 1) {
+                document.getElementById('open-due-payment-' + checked[0].dataset.dueId).click();
+                return;
+            }
 
             let total = 0;
 
@@ -1132,17 +1198,19 @@
 
 
 
-            const descEl = document.getElementById('bulk-description');
-            const paymentDateEl = document.getElementById('bulk-payment-date');
-            if (descEl && paymentDateEl && isAutoBulkDescription(descEl.value.trim(), paymentDateEl.value)) {
-                descEl.value = formatBulkDescription(paymentDateEl.value);
-            }
+            updateBulkDescription();
 
             document.getElementById('modal-total').textContent =
 
                 total.toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' TL';
 
             document.getElementById('bulk-pay-modal').classList.remove('hidden');
+            bulkRequiresQuote = Array.from(checked).some(input => input.dataset.lateCompensation === '1');
+            const form = document.getElementById('bulk-pay-form');
+            form.dispatchEvent(new CustomEvent('bulk-discount-availability', {detail: false}));
+            form.querySelector('[type="submit"]').disabled = false;
+            document.getElementById('bulk-expected-amount').disabled = true;
+            refreshBulkDueQuote();
 
         }
 
@@ -1150,6 +1218,7 @@
 
         function closeBulkPayModal() {
 
+            ++bulkQuoteVersion;
             document.getElementById('bulk-pay-modal').classList.add('hidden');
 
         }
@@ -1500,35 +1569,6 @@
 
         })();
 
-        // Tekli aidat tahsilatı popup
-        function openDuePaymentModal(dueId, amount, description, accountName, unitNo) {
-            const modal = document.getElementById('due-payment-modal');
-            const form = document.getElementById('due-payment-form');
-            if (!modal || !form) return;
-
-            form.action = (form.dataset.baseUrl || '').replace('__DUE_ID__', dueId);
-            document.getElementById('due-payment-due-id').value = dueId;
-            document.getElementById('due-payment-amount-input').value = amount;
-            document.getElementById('due-payment-description').textContent = description || 'Aidat';
-            document.getElementById('due-payment-amount').textContent = amount.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
-            document.getElementById('due-payment-account').textContent = 'No:' + (unitNo || '-') + ' ' + (accountName || '-');
-
-            const descInput = document.getElementById('due-payment-description-input');
-            if (descInput) {
-                descInput.value = (description ? description + ' Tahsilatı' : 'Aidat Tahsilatı');
-            }
-
-            modal.classList.remove('hidden');
-        }
-
-        function closeDuePaymentModal() {
-            document.getElementById('due-payment-modal')?.classList.add('hidden');
-        }
-
-        document.getElementById('due-payment-modal')?.addEventListener('click', function(e) {
-            if (e.target === this) closeDuePaymentModal();
-        });
-
         // Gider ödemesi popup
         const expenseMonthNames = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 
@@ -1693,7 +1733,7 @@
 
                             @php
 
-                                $debit = $t->type === 'debit' ? $t->amount : 0;
+                                $debit = $t->type === 'debit' ? ($t->compensation_group_amount ?? $t->amount) : 0;
 
                                 $credit = $t->type === 'credit' ? $t->amount : 0;
 
@@ -1701,7 +1741,11 @@
 
                             @php
                                 $detailUrl = null;
-                                if(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
+                                if ($t->compensation_group_payment_id)
+                                    $detailUrl = route('ledger.late-compensation.group', $t->compensation_group_payment_id);
+                                elseif ($t->late_compensation_allocation_id)
+                                    $detailUrl = route('ledger.late-compensation.show', $t->id);
+                                elseif(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
                                     $detailUrl = route('payments.show', $t->transactionable_id);
                                 elseif(($t->transactionable_type ?? '') === \App\Models\Expense::class && $t->transactionable_id)
                                     $detailUrl = route('expenses.show', $t->transactionable_id);
@@ -1714,7 +1758,9 @@
 
                                 <td class="px-5 py-4 text-slate-700">{{ $t->transaction_date->format('d.m.Y') }}</td>
 
-                                <td class="px-5 py-4 text-slate-700">{{ $t->description ?: ucfirst($t->type) }}</td>
+                                <td class="px-5 py-4 text-slate-700">
+                                    @include('accounts._transaction-description', ['transaction' => $t])
+                                </td>
 
                                 <td class="px-5 py-4 text-right text-red-600 font-semibold">{{ $debit ? number_format($debit, 2, ',', '.') . ' TL' : '-' }}</td>
 
@@ -1801,10 +1847,14 @@
                 <div class="md:hidden divide-y divide-slate-100">
                     @foreach ($transactions as $t)
                         @php
-                            $debit = $t->type === 'debit' ? $t->amount : 0;
+                            $debit = $t->type === 'debit' ? ($t->compensation_group_amount ?? $t->amount) : 0;
                             $credit = $t->type === 'credit' ? $t->amount : 0;
                             $detailUrl = null;
-                            if(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
+                            if ($t->compensation_group_payment_id)
+                                $detailUrl = route('ledger.late-compensation.group', $t->compensation_group_payment_id);
+                            elseif ($t->late_compensation_allocation_id)
+                                $detailUrl = route('ledger.late-compensation.show', $t->id);
+                            elseif(($t->transactionable_type ?? '') === \App\Models\Payment::class && $t->transactionable_id)
                                 $detailUrl = route('payments.show', $t->transactionable_id);
                             elseif(($t->transactionable_type ?? '') === \App\Models\Expense::class && $t->transactionable_id)
                                 $detailUrl = route('expenses.show', $t->transactionable_id);
@@ -1816,8 +1866,8 @@
                              @if($detailUrl) onclick="window.location.href='{{ $detailUrl }}'" @endif>
                             <div class="min-w-0 flex-1">
                                 <div class="text-xs text-slate-500 mb-0.5">{{ $t->transaction_date->format('d.m.Y') }}</div>
-                                <div class="text-sm text-slate-700 truncate">
-                                    {{ \Illuminate\Support\Str::limit($t->description ?: ucfirst($t->type), 30) }}
+                                <div class="text-sm text-slate-700">
+                                    @include('accounts._transaction-description', ['transaction' => $t, 'compact' => true])
                                 </div>
                             </div>
                             <div class="shrink-0 text-sm">
@@ -1899,6 +1949,7 @@
                                 @elseif($due->remaining_amount < $due->amount)
 
                                     <span class="text-xs text-amber-600">Kalan: {{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
+                                    @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
 
                                 @endif
 
@@ -1942,6 +1993,7 @@
                                 @elseif($due->remaining_amount < $due->amount)
 
                                     <span class="text-xs text-amber-600">Kalan: {{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
+                                    @include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])
 
                                 @endif
 

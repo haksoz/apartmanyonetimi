@@ -155,7 +155,7 @@
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                         <input type="hidden" name="due_type" value="{{ $selectedDueType }}">
                         <p class="text-sm font-semibold text-emerald-800">{{ \App\Enums\DueType::from($selectedDueType)->label() }}</p>
-                        <p class="mt-1 text-xs text-emerald-700">{{ $selectedDueType === 'aidat' ? 'Apartmanın ortak kullanım ve düzenli giderleri için borçlandırma.' : 'Demirbaş, yenileme ve benzeri işler için kat maliklerine borçlandırma.' }}</p>
+                        <p class="mt-1 text-xs text-emerald-700">{{ \App\Enums\DueType::from($selectedDueType)->description() }}</p>
                         @error('due_type')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
                     </div>
 
@@ -198,9 +198,10 @@
 
         {{-- Common Fields --}}
         <div class="rounded-2xl bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
+            <div id="distribution-notice" role="status" class="mb-4 hidden break-words rounded-xl border px-3 py-2 text-sm leading-5 data-[tone=warning]:border-amber-200 data-[tone=warning]:bg-amber-50 data-[tone=warning]:text-amber-900 data-[tone=error]:border-red-200 data-[tone=error]:bg-red-50 data-[tone=error]:text-red-800"></div>
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <h3 class="text-sm font-semibold text-slate-700">Borç Bilgileri</h3>
-                <div id="calc-summary" class="text-sm font-medium text-red-600 hidden"></div>
+                <div id="calc-summary" class="text-sm font-medium text-slate-600 hidden" aria-live="polite"></div>
             </div>
 
             <div id="fixed-amount-field" class="mb-4 md:w-1/2 @if(old('source_type', $initialSource) !== 'fixed') hidden @endif">
@@ -228,14 +229,14 @@
                     </select>
                     <div class="shrink-0 flex items-center gap-2">
                         <input type="checkbox" id="round_to_integer" name="round_to_integer" value="1" @checked(old('round_to_integer')) class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                        <label for="round_to_integer" class="text-sm text-slate-600 whitespace-nowrap">Tamsayıya yukarı yuvarla</label>
+                        <label for="round_to_integer" class="text-sm text-slate-600">Toplamı koruyarak tam TL dağıt</label>
                     </div>
                 </div>
                 @error('distribution_type')<div class="mt-1 text-sm text-red-600">{{ $message }}</div>@enderror
             </div>
 
             <div id="consumption-fields" class="mb-4 hidden grid gap-3 sm:grid-cols-2">
-                <label class="text-sm font-medium text-slate-600">Tüketim Türü<select name="consumption_type" id="consumption-type" class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3">@foreach(\App\Models\ConsumptionSetting::TYPES as $key => $label)<option value="{{ $key }}" @selected(old('consumption_type', 'cold_water') === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label class="text-sm font-medium text-slate-600">Tüketim Türü<select name="consumption_type" id="consumption-type" class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3">@foreach($consumptionLabels as $key => $label)<option value="{{ $key }}" @selected(old('consumption_type', 'cold_water') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label class="text-sm font-medium text-slate-600">Okuma Dönemi<select name="consumption_period_id" id="consumption-period" class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3"><option value="">Dönem seçin</option>@foreach($consumptionPeriods as $readingPeriod)<option value="{{ $readingPeriod->id }}" data-type="{{ $readingPeriod->consumption_type }}" @selected(old('consumption_period_id') == $readingPeriod->id)>{{ $readingPeriod->start_date->format('d.m.Y') }} – {{ $readingPeriod->end_date->format('d.m.Y') }}</option>@endforeach</select></label>
                 <p class="text-xs text-slate-500 sm:col-span-2">Yalnızca borçlandırılmamış dönemler listelenir. Dairelerin tutarları sonraki adımda ayrı önizlemede gösterilir.</p>
                 @error('consumption_type')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
@@ -256,9 +257,12 @@
 
             {{-- Target Audience Selection --}}
             <div class="mb-4">
-                <label class="mb-2 block text-sm font-medium text-slate-600">Borçlanacak Kişiler</label>
-                <p id="target-audience-summary" aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{{ $selectedDueType === 'malik_payi' ? 'Sadece kat malikleri borçlandırılır.' : 'Kiracı öncelikli: varsa kiracı, yoksa kat maliki borçlandırılır.' }}</p>
-                <p class="mt-2 text-xs text-slate-500">Borç türüne göre otomatik belirlenir.</p>
+                <h3 class="mb-2 text-sm font-semibold text-slate-600">
+                    Borçlanacak Kişiler <span class="font-normal text-slate-500">(Borç türüne göre otomatik belirlenir.)</span>
+                </h3>
+                <p id="target-audience-summary" aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                    @include('dues._type-recipient', ['dueType' => \App\Enums\DueType::from($selectedDueType)])
+                </p>
             </div>
 
             <div class="grid gap-4 md:grid-cols-2">
@@ -320,6 +324,7 @@
             let isDueDateManuallySet = false;
 
             const calcSummary = document.getElementById('calc-summary');
+            const distributionNotice = document.getElementById('distribution-notice');
             const roundToInteger = document.getElementById('round_to_integer');
             const distSelect = document.getElementById('distribution_type');
             const missingDataModal = document.getElementById('missing-data-modal');
@@ -350,35 +355,94 @@
                 return total;
             };
 
-            const getRoundedTotal = (total) => {
-                const distType = document.getElementById('distribution_type')?.value;
-                if (!total || total <= 0 || !unitsData.length) return 0;
+            let distributionTimer;
+            let distributionRequest;
+            const showDistributionNotice = (message, tone = 'warning') => {
+                calcSummary.classList.add('hidden');
+                distributionNotice.dataset.tone = tone;
+                distributionNotice.textContent = message;
+                distributionNotice.classList.remove('hidden');
+            };
 
-                const activeUnits = unitsData.filter(u => {
-                    if (distType === 'square_meters') return u.sqm > 0;
-                    if (distType === 'share_coefficient') return u.coef > 0;
-                    return true;
-                });
-                if (activeUnits.length === 0) return 0;
+            const previewDistribution = (wholeLira) => {
+                const form = sourceAmount.form;
+                const fromExpenses = form.elements.source_type.value === 'expenses';
+                if (fromExpenses ? calculateSelectedTotal() <= 0 : !sourceAmount.value || !sourceAmount.validity.valid) return;
+                if (!form.elements.category_id.value) {
+                    showDistributionNotice('Dağılımı görmek için kategori seçin.');
+                    return;
+                }
+                if (!form.elements.created_at_manual.value || !dueDateInput.value) {
+                    showDistributionNotice('Dağılımı görmek için oluşturulma ve son ödeme tarihlerini girin.');
+                    return;
+                }
+                if (fromExpenses && !form.elements.source_period.value) return;
 
-                const totalWeight = activeUnits.reduce((s, u) => {
-                    if (distType === 'square_meters') return s + u.sqm;
-                    if (distType === 'share_coefficient') return s + u.coef;
-                    return s + 1;
-                }, 0);
-
-                const baseTotal = Math.ceil(total);
-                let sum = 0;
-                activeUnits.forEach(u => {
-                    const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? u.sqm : u.coef);
-                    sum += Math.ceil(baseTotal * w / totalWeight);
-                });
-                return sum;
+                calcSummary.classList.remove('hidden');
+                const precision = wholeLira ? 0 : 2;
+                calcSummary.textContent = 'Dağılım hesaplanıyor…';
+                const request = new AbortController();
+                distributionRequest = request;
+                distributionTimer = setTimeout(async () => {
+                    try {
+                        const response = await fetch(@json(route('dues.batch.preview-distribution')), {
+                            method: 'POST',
+                            headers: {'Accept': 'application/json'},
+                            body: new FormData(form),
+                            signal: request.signal,
+                        });
+                        const data = await response.json();
+                        if (request.signal.aborted) return;
+                        if (!response.ok) {
+                            const message = Object.values(data.errors || {}).flat()[0] || 'Dağılım hesaplanamadı.';
+                            showDistributionNotice(message, 'error');
+                            return;
+                        }
+                        const groups = Object.entries(data.counts).sort(([a], [b]) => Number(a) - Number(b));
+                        const count = groups.reduce((sum, [, units]) => sum + Number(units), 0);
+                        calcSummary.textContent = `Toplam ${formatMoney(data.total, precision)} · ${count} daire`;
+                        document.getElementById('preview-total-label').textContent = formatMoney(data.total, precision);
+                        const warning = document.getElementById('preview-warning');
+                        if (fromExpenses) expenseTotalAmount.textContent = formatMoney(data.source_total);
+                        const difference = fromExpenses ? Math.round((data.total - data.source_total) * 100) / 100 : 0;
+                        warning.textContent = difference > 0
+                            ? `Gider toplamı bir üst tam TL’ye yuvarlandı. Fark ${formatMoney(difference)}.`
+                            : '';
+                        warning.classList.toggle('hidden', difference <= 0);
+                        document.getElementById('preview-groups').innerHTML = groups.map(([amount, units]) =>
+                            `<div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                                <span class="text-slate-600">${Number(units)} daire</span>
+                                <strong class="tabular-nums text-slate-900">${formatMoney(Number(amount), precision)} / daire</strong>
+                            </div>`
+                        ).join('');
+                        document.getElementById('distribution-preview').classList.remove('hidden');
+                    } catch {
+                        if (!request.signal.aborted) showDistributionNotice('Dağılım hesaplanamadı.', 'error');
+                    }
+                }, 250);
             };
 
             const updateCalculation = () => {
+                clearTimeout(distributionTimer);
+                distributionRequest?.abort();
+                calcSummary.classList.add('hidden');
+                distributionNotice.classList.add('hidden');
+                distributionNotice.textContent = '';
                 const selectedSource = document.querySelector('input[name="source_type"]:checked').value;
                 const consumptionMode = document.getElementById('distribution_type').value === 'consumption' && ['manual', 'expenses'].includes(selectedSource);
+                const heatingOption = consumptionType.querySelector('option[value="heating"]');
+                if (heatingOption) {
+                    heatingOption.disabled = heatingOption.hidden = selectedSource !== 'manual';
+                    if (heatingOption.disabled && heatingOption.selected) consumptionType.value = 'cold_water';
+                }
+                filterConsumptionPeriods();
+                const usesSavedAmounts = consumptionMode && consumptionType.value === 'heating';
+                manualAmountField.classList.toggle('hidden', selectedSource !== 'manual' || usesSavedAmounts);
+                sourceAmount.disabled = usesSavedAmounts;
+                roundToInteger.disabled = usesSavedAmounts;
+                roundToInteger.parentElement.classList.toggle('hidden', usesSavedAmounts);
+                const wholeLira = ['manual', 'expenses'].includes(selectedSource) && roundToInteger.checked && !usesSavedAmounts;
+                sourceAmount.step = sourceAmount.min = wholeLira && selectedSource === 'manual' ? '1' : '0.01';
                 document.getElementById('consumption-fields').classList.toggle('hidden', !consumptionMode);
                 for (const id of ['consumption-type', 'consumption-period']) {
                     document.getElementById(id).disabled = !consumptionMode;
@@ -386,48 +450,21 @@
                 }
                 document.getElementById('batch-submit').textContent = consumptionMode ? 'Önizlemeyi Gör' : 'Toplu Borçlandırmayı Oluştur';
                 if (consumptionMode) {
-                    calcSummary.classList.add('hidden');
                     document.getElementById('distribution-preview').classList.add('hidden');
                     return;
                 }
-                let total = 0;
-
-                if (selectedSource === 'expenses') {
-                    total = calculateSelectedTotal();
-                    expenseTotalDisplay.classList.remove('hidden');
-                    expenseTotalAmount.textContent = total > 0 ? formatMoney(total) : '0,00 TL';
-                } else if (selectedSource === 'fixed') {
-                    const perUnit = parseFloat(fixedAmount?.value) || 0;
-                    total = perUnit * units;
-                    expenseTotalDisplay.classList.add('hidden');
-                } else {
-                    total = parseFloat(sourceAmount.value) || 0;
-                    expenseTotalDisplay.classList.add('hidden');
+                if (['manual', 'expenses'].includes(selectedSource)) {
+                    expenseTotalDisplay.classList.toggle('hidden', selectedSource !== 'expenses');
+                    if (selectedSource === 'expenses') expenseTotalAmount.textContent = formatMoney(calculateSelectedTotal());
+                    document.getElementById('distribution-preview').classList.add('hidden');
+                    previewDistribution(wholeLira);
+                    return;
                 }
-
-                if (selectedSource === 'fixed') {
-                    const perUnit = parseFloat(fixedAmount?.value) || 0;
-                    if (units > 0 && perUnit > 0) {
-                        calcSummary.textContent = `Daire Başına: ${formatMoney(perUnit)} / Toplam: ${formatMoney(perUnit * units)} (${units} daire)`;
-                        calcSummary.classList.remove('hidden');
-                    } else {
-                        calcSummary.classList.add('hidden');
-                    }
-                } else if (units > 0 && total > 0) {
-                    const round = roundToInteger?.checked;
-                    const displayTotal = round ? getRoundedTotal(total) : total;
-                    const displayPerUnit = round ? Math.ceil(displayTotal / units) : (total / units);
-                    calcSummary.textContent = `Toplam: ${formatMoney(displayTotal, round ? 0 : 2)} / Daire: ${formatMoney(displayPerUnit, round ? 0 : 2)}`;
-                    calcSummary.classList.remove('hidden');
-                } else {
-                    calcSummary.classList.add('hidden');
-                }
-
-                if (selectedSource === 'fixed') {
-                    updateFixedPreview(parseFloat(fixedAmount?.value) || 0);
-                } else {
-                    updateDistributionPreview(total);
-                }
+                expenseTotalDisplay.classList.add('hidden');
+                const perUnit = selectedSource === 'fixed' ? parseFloat(fixedAmount?.value) || 0 : 0;
+                calcSummary.classList.toggle('hidden', !units || perUnit <= 0);
+                calcSummary.textContent = `Daire Başına: ${formatMoney(perUnit)} / Toplam: ${formatMoney(perUnit * units)} (${units} daire)`;
+                updateFixedPreview(perUnit);
             };
 
             const updateFixedPreview = (perUnit) => {
@@ -449,86 +486,6 @@
                     <div class="font-bold text-slate-900 tabular-nums">Toplam ${formatMoney(total)}</div>
                 </div>`;
                 totalLbl.textContent = formatMoney(total) + ' · ' + units + ' daire';
-                previewEl.classList.remove('hidden');
-            };
-
-            const updateDistributionPreview = (total) => {
-                const distType = document.getElementById('distribution_type')?.value;
-                const previewEl = document.getElementById('distribution-preview');
-                const groupsEl = document.getElementById('preview-groups');
-                const warningEl = document.getElementById('preview-warning');
-                const totalLbl = document.getElementById('preview-total-label');
-
-                const round = roundToInteger?.checked;
-                const baseTotal = round ? Math.ceil(total) : total;
-
-                if (!baseTotal || baseTotal <= 0 || !unitsData.length) {
-                    previewEl.classList.add('hidden');
-                    return;
-                }
-
-                const activeUnits = unitsData.filter(u => {
-                    if (distType === 'square_meters') return u.sqm > 0;
-                    if (distType === 'share_coefficient') return u.coef > 0;
-                    return true;
-                });
-
-                const zeroCount = unitsData.length - activeUnits.length;
-                if (distType !== 'equal' && zeroCount > 0) {
-                    warningEl.textContent = zeroCount + ' dairenin ' + (distType === 'square_meters' ? 'metrekare' : 'gider dağıtım katsayısı') + ' bilgisi 0 veya boş — bu daireler dağıtımdan hariç tutulur.';
-                    warningEl.classList.remove('hidden');
-                } else {
-                    warningEl.classList.add('hidden');
-                }
-
-                if (activeUnits.length === 0) {
-                    previewEl.classList.add('hidden');
-                    return;
-                }
-
-                const totalWeight = activeUnits.reduce((s, u) => {
-                    if (distType === 'square_meters') return s + u.sqm;
-                    if (distType === 'share_coefficient') return s + u.coef;
-                    return s + 1;
-                }, 0);
-
-                let shares = [];
-                let allocated = 0;
-                activeUnits.forEach(u => {
-                    const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? u.sqm : u.coef);
-                    const share = round
-                        ? Math.ceil(baseTotal * w / totalWeight)
-                        : (u === activeUnits[activeUnits.length - 1]
-                            ? Math.round((baseTotal - allocated) * 100) / 100
-                            : Math.round(baseTotal * w / totalWeight * 100) / 100);
-                    allocated += share;
-                    shares.push({ unit: u, w, share });
-                });
-
-                const totalToUse = round ? allocated : baseTotal;
-
-                const groups = {};
-                shares.forEach(s => {
-                    const key = distType === 'equal' ? 'equal' : s.w.toString();
-                    if (!groups[key]) groups[key] = { w: s.w, share: s.share, count: 0 };
-                    groups[key].count++;
-                });
-
-                const sortedGroups = Object.values(groups).sort((a, b) => a.w - b.w);
-
-                let html = '';
-                sortedGroups.forEach(g => {
-                    let weightLabel = distType === 'equal' ? 'Eşit dağıtım'
-                        : distType === 'square_meters' ? g.w.toLocaleString('tr-TR') + ' m²'
-                        : g.w.toLocaleString('tr-TR') + ' çarpan';
-                    html += `<div class="flex items-center justify-between px-4 py-3 text-sm">
-                        <div class="text-slate-700"><span class="font-medium">${weightLabel}</span> &mdash; <span class="text-slate-500">${g.count} daire</span></div>
-                        <div class="font-bold text-slate-900 tabular-nums">${formatMoney(g.share, round ? 0 : 2)} / daire</div>
-                    </div>`;
-                });
-
-                groupsEl.innerHTML = html;
-                totalLbl.textContent = formatMoney(totalToUse, round ? 0 : 2) + ' · ' + activeUnits.length + ' daire';
                 previewEl.classList.remove('hidden');
             };
 
@@ -714,7 +671,7 @@
                     if (!visible && option.selected) consumptionPeriod.value = '';
                 }
             };
-            consumptionType.addEventListener('change', filterConsumptionPeriods);
+            consumptionType.addEventListener('change', updateCalculation);
             filterConsumptionPeriods();
 
             // Initialize
@@ -723,13 +680,6 @@
             // Auto-populate description based on period and category
             const typeInputs = document.querySelectorAll('input[name="due_type"]');
             const selectedDueType = () => document.querySelector('input[type="hidden"][name="due_type"]')?.value || '';
-            const targetAudienceSummary = document.getElementById('target-audience-summary');
-            const syncTargetAudience = () => {
-                const ownerOnly = selectedDueType() === 'malik_payi';
-                targetAudienceSummary.textContent = ownerOnly
-                    ? 'Sadece kat malikleri borçlandırılır.'
-                    : 'Kiracı öncelikli: varsa kiracı, yoksa kat maliki borçlandırılır.';
-            };
             const topicSelect = document.getElementById('category_id');
             const categoryField = document.getElementById('category-field');
             const createdAtInput = document.getElementById('created_at_manual');
@@ -794,17 +744,18 @@
 
             typeInputs.forEach(input => input.addEventListener('change', () => {
                 syncCategoryField();
-                syncTargetAudience();
                 updateDescription();
+                updateCalculation();
             }));
 
             // Init
-            syncTargetAudience();
             syncCategoryField();
             updateDescription();
             if (!dueDateInput.value) {
                 syncDueDateFromCreatedAt();
             }
+            [topicSelect, createdAtInput, dueDateInput].forEach(input => input.addEventListener('change', updateCalculation));
+            updateCalculation();
         })();
     </script>
 @endsection

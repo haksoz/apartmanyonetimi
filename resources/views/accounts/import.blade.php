@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+    <a href="{{ route('apartments.data-and-setup') }}" class="mb-4 inline-block text-sm font-semibold text-emerald-700 hover:underline">Veri ve Kurulum sayfasına dön</a>
     <div class="mb-6 flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-bold text-slate-950">Toplu Hesap İçe Aktar</h1>

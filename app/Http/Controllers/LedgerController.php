@@ -14,6 +14,45 @@ use Illuminate\Http\Request;
 
 class LedgerController extends Controller
 {
+    public function showLateCompensationGroup(CurrentApartment $currentApartment, int $payment)
+    {
+        $apartment = $currentApartment->getFor(auth()->user());
+        abort_unless($apartment, 404);
+
+        $receipt = Payment::query()->where('apartment_id', $apartment->id)->findOrFail($payment);
+        $movements = AccountTransaction::query()
+            ->where('apartment_id', $apartment->id)
+            ->where('account_id', $receipt->account_id)
+            ->where('type', 'debit')
+            ->whereIn('late_compensation_allocation_id', $receipt->allocations()->select('id'))
+            ->orderBy('id')
+            ->get();
+        abort_if($movements->isEmpty(), 404);
+
+        return view('ledger.late-compensation-group', compact('receipt', 'movements'));
+    }
+
+    public function showLateCompensation(CurrentApartment $currentApartment, int $transaction)
+    {
+        $apartment = $currentApartment->getFor(auth()->user());
+        abort_unless($apartment, 404);
+
+        $movement = AccountTransaction::query()
+            ->where('apartment_id', $apartment->id)
+            ->where('type', 'debit')
+            ->whereNotNull('late_compensation_allocation_id')
+            ->with([
+                'account' => fn ($query) => $query->withTrashed()->where('apartment_id', $apartment->id),
+                'lateCompensationAllocation.due' => fn ($query) => $query->withTrashed()->where('apartment_id', $apartment->id),
+                'lateCompensationAllocation.payment' => fn ($query) => $query->where('apartment_id', $apartment->id),
+            ])
+            ->findOrFail($transaction);
+        $allocation = $movement->lateCompensationAllocation;
+        abort_unless($allocation?->due && $allocation->payment, 404);
+
+        return view('ledger.late-compensation', compact('movement', 'allocation'));
+    }
+
     public function index(Request $request, CurrentApartment $currentApartment)
     {
         $apartment = $currentApartment->getFor(auth()->user());
@@ -44,7 +83,7 @@ class LedgerController extends Controller
             ->orWhere(fn ($legacy) => $legacy->whereNull('apartment_id')
                 ->whereHas('account', fn ($account) => $account->withTrashed()->where('apartment_id', $apartment->id))))
             ->select(['id', 'apartment_id', 'account_id', 'type', 'description', 'amount',
-                'transaction_date', 'transactionable_type', 'transactionable_id'])
+                'transaction_date', 'transactionable_type', 'transactionable_id', 'late_compensation_allocation_id'])
             ->selectRaw('id as sort_id, 1 as source_priority');
 
         // Preserve payments without an accounting entry, without creating financial records.
@@ -52,7 +91,7 @@ class LedgerController extends Controller
             ->whereDoesntHave('transactions')
             ->selectRaw('-id as id, apartment_id, account_id')
             ->selectRaw("CASE WHEN EXISTS (SELECT 1 FROM cash_transactions WHERE cash_transactions.payment_id = payments.id AND cash_transactions.type = 'expense') OR EXISTS (SELECT 1 FROM accounts WHERE accounts.id = payments.account_id AND accounts.type = ?) THEN 'debit' ELSE 'credit' END as type", [Account::TYPE_SUPPLIER])
-            ->selectRaw('description, amount, payment_date as transaction_date, ? as transactionable_type, id as transactionable_id, id as sort_id, 0 as source_priority', [$paymentType]);
+            ->selectRaw('description, amount, payment_date as transaction_date, ? as transactionable_type, id as transactionable_id, NULL as late_compensation_allocation_id, id as sort_id, 0 as source_priority', [$paymentType]);
 
         $transactions = AccountTransaction::query()
             ->fromSub($entries->toBase()->unionAll($unpostedPayments->toBase()), 'account_transactions')

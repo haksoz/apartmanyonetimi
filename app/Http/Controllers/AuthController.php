@@ -8,6 +8,7 @@ use App\Support\LegalConsent;
 use App\Support\AccountEntry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
@@ -56,7 +57,7 @@ class AuthController extends Controller
 
     public function showRegister($package = null)
     {
-        if (! config('registration.enabled')) {
+        if (! \App\Models\SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
         if (! session()->has('register_challenge')) {
@@ -73,13 +74,13 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        if (! config('registration.enabled')) {
+        if (! \App\Models\SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
-        $email = trim((string) $request->input('email'));
+        $emailRules = ['bail', 'required', 'string', 'max:100', 'email', 'ascii'];
 
-        if ($email !== '') {
-            $existing = User::query()->where('email', $email)->first();
+        if (Validator::make($request->only('email'), ['email' => $emailRules])->passes()) {
+            $existing = User::query()->where('email', $request->input('email'))->first();
 
             if ($existing) {
                 return $this->existingAccountResponse($request, $existing);
@@ -88,15 +89,37 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:60'],
-            'email' => ['required', 'email', 'max:100', 'regex:/^[\x00-\x7F]+$/', 'unique:users,email'],
+            'email' => [...$emailRules, 'unique:users,email'],
             'phone' => ['required', 'string', 'regex:/^[1-9][0-9]{9}$/D'],
             'address' => ['required', 'string', 'max:400'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'human_answer' => ['required', 'integer'],
+            'password' => ['bail', 'required', 'string', 'min:8', function ($attribute, $value, $fail) {
+                if (strlen($value) > 72 || str_contains($value, "\0")) {
+                    $fail('Şifre en fazla 72 bayt olabilir ve NUL karakteri içeremez.');
+                }
+            }, 'confirmed'],
+            'human_answer' => ['required', 'integer', 'between:4,18'],
             'company' => ['prohibited'],
             'accept_membership' => ['accepted'],
             'accept_privacy' => ['accepted'],
         ], [
+            'name.required' => 'Adınızı ve soyadınızı girin.',
+            'name.max' => 'Ad soyad en fazla 60 karakter olabilir.',
+            'email.required' => 'E-posta adresinizi girin.',
+            'email.string' => 'Geçerli bir e-posta adresi girin.',
+            'email.max' => 'E-posta adresi en fazla 100 karakter olabilir.',
+            'email.email' => 'Geçerli bir e-posta adresi girin.',
+            'email.ascii' => 'E-posta adresinde yalnızca ASCII karakterler kullanın.',
+            'email.unique' => 'Bu e-posta adresi zaten kullanılıyor.',
+            'phone.required' => 'Telefon numaranızı girin.',
+            'address.required' => 'İletişim adresinizi girin.',
+            'address.max' => 'İletişim adresi en fazla 400 karakter olabilir.',
+            'password.required' => 'Şifrenizi girin.',
+            'password.min' => 'Şifre en az 8 karakter olmalıdır.',
+            'password.confirmed' => 'Şifre ve şifre tekrarı eşleşmiyor.',
+            'human_answer.required' => 'Güvenlik sorusunu yanıtlayın.',
+            'human_answer.integer' => 'Güvenlik sorusuna tam sayı ile yanıt verin.',
+            'human_answer.between' => 'Güvenlik sorusunun yanıtı 4 ile 18 arasında olmalıdır.',
+            'company.prohibited' => 'Kayıt doğrulanamadı. Lütfen tekrar deneyin.',
             'accept_membership.accepted' => 'Devam etmek için üyelik sözleşmesini kabul edin.',
             'phone.regex' => 'Telefonu başında 0 olmadan 10 hane girin. Örnek: 5551234567.',
             'accept_privacy.accepted' => 'Devam etmek için gizlilik ve KVKK aydınlatmasını kabul edin.',
@@ -105,18 +128,18 @@ class AuthController extends Controller
         $challenge = session('register_challenge');
         $openedAt = (int) ($challenge['opened_at'] ?? 0);
 
-        if ($request->filled('company') || ! is_array($challenge)) {
+        if (! is_array($challenge)) {
             $this->refreshHumanChallenge();
 
             return back()->withErrors([
                 'human_answer' => 'Kayıt doğrulanamadı. Lütfen tekrar deneyin.',
-            ])->onlyInput('name', 'email');
+            ])->onlyInput('name', 'email', 'phone', 'address', 'accept_membership', 'accept_privacy');
         }
 
         if (now()->timestamp - $openedAt < 3) {
             return back()->withErrors([
                 'human_answer' => 'Form çok hızlı gönderildi. Lütfen güvenlik sorusunu yanıtlayıp tekrar deneyin.',
-            ])->onlyInput('name', 'email');
+            ])->onlyInput('name', 'email', 'phone', 'address', 'accept_membership', 'accept_privacy');
         }
 
         if ((int) $validated['human_answer'] !== (int) $challenge['sum']) {
@@ -124,7 +147,7 @@ class AuthController extends Controller
 
             return back()->withErrors([
                 'human_answer' => 'Güvenlik sorusu hatalı. Yeni soruyu yanıtlayın.',
-            ])->onlyInput('name', 'email');
+            ])->onlyInput('name', 'email', 'phone', 'address', 'accept_membership', 'accept_privacy');
         }
 
         session()->forget('register_challenge');

@@ -60,6 +60,7 @@ class AidatPeriodReconciliation
             ->with(['ownerAccount', 'accounts'])
             ->where('apartment_id', $plan->apartment_id)
             ->orderBy('unit_no')
+            ->orderBy('id')
             ->get();
 
         return $units->map(function (Unit $unit) use ($plan, $periodDate) {

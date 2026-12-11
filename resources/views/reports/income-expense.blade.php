@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
+@if (($compensationIncome ?? 0) > 0)
+    <p class="mb-3 text-sm">Tahsil edilen Gecikme Tazminatı {{ number_format($compensationIncome, 2, ',', '.') }} TL</p>
+@endif
     @if(!isset($pdfMode))
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -46,7 +51,7 @@
     @endif
 
     <p class="mb-4 text-sm font-medium text-slate-600">{{ $rangeLabel }}</p>
-    <p class="mb-4 text-sm text-slate-600">Gider İlişkisi: {{ $expenseRelationLabel }}</p>
+    <p class="mb-4 text-sm text-slate-600">Gider Türü: {{ $expenseRelationLabel }}</p>
 
     {{-- Özet Kartlar --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -78,9 +83,9 @@
                 @if($expenseRelation === 'all')
                     <strong>Not:</strong> Gelir, tedarikçi ödemeleri hariç tüm ödemelerin toplamıdır. Tahsis durumuna bakılmaksızın hesaplanır.
                 @elseif($expenseRelation === 'unassigned')
-                    Gelir, aidat veya kat maliki payı borcuna bağlanmamış tutarları; gider, ilişkisi henüz belirlenmemiş kayıtları gösterir.
+                    Gelir, Daire Sakini veya Kat Maliki Borcuna bağlanmamış tutarları; gider, ilişkisi henüz belirlenmemiş kayıtları gösterir.
                 @else
-                    Gelir, seçilen türdeki borçlara bağlanan ödeme tutarlarını; gider, seçilen gider ilişkisine ait kayıtları gösterir. Borca bağlanmamış gelirler dahil değildir.
+                    Gelir, seçilen türdeki borçlara bağlanan ödeme tutarlarını gösterir. Gider, seçilen gider türüne ait kayıtları gösterir. Borca bağlanmamış gelirler dahil değildir.
                 @endif
             </p>
         </div>
@@ -125,8 +130,8 @@
     <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 class="text-sm font-semibold text-slate-700">Gelir Kırılımı</h2>
         <div class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-            <div><span class="text-slate-500">Aidat:</span> <strong>{{ number_format($aidatIncome, 2, ',', '.') }} ₺</strong></div>
-            <div><span class="text-slate-500">Kat Maliki Payı:</span> <strong>{{ number_format($ownerShareIncome, 2, ',', '.') }} ₺</strong></div>
+            <div><span class="text-slate-500">Daire Sakini Borcu:</span> <strong>{{ number_format($aidatIncome, 2, ',', '.') }} ₺</strong></div>
+            <div><span class="text-slate-500">Kat Maliki Borcu:</span> <strong>{{ number_format($ownerShareIncome, 2, ',', '.') }} ₺</strong></div>
             <div><span class="text-slate-500">Borca bağlanmamış / diğer:</span> <strong>{{ number_format($otherIncome, 2, ',', '.') }} ₺</strong></div>
         </div>
     </div>

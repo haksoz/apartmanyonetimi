@@ -99,7 +99,7 @@ class MonthlyBoardReportTest extends TestCase
             ->assertSeeInOrder(['2', '(Kiracı)', 'Ayşe Kiracı'])
             ->assertSee('(Kat Maliki)')
             ->assertSee('(Kiracı)')
-            ->assertSee('AİDAT BORÇ TABLOSU - OCAK 2026 - Akbey Apartmanı')
+            ->assertSee('DAİRE SAKİNİ BORÇ TABLOSU - OCAK 2026 - Akbey Apartmanı')
             ->assertDontSee('Geçmiş borçlar ve seçilen ayın ödeme durumu bugün itibarıyla gösterilir.');
 
         $default = $this->get(route('reports.monthly-board', ['month' => '2026-01', 'view_mode' => 'movements']))

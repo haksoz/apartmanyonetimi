@@ -94,12 +94,12 @@ class DebtListReportTest extends TestCase
         $this->assertCount(3, $all->viewData('groups'));
 
         $aidat = $this->get(route('reports.debt-list', ['due_type' => 'aidat']))->assertOk();
-        $this->assertSame('Aidat Borç Listesi', $aidat->viewData('tableTitle'));
+        $this->assertSame('Daire Sakini Borç Listesi', $aidat->viewData('tableTitle'));
         $this->assertEquals(700, $aidat->viewData('totalOverdue'));
         $aidat->assertSee('Kısmi aidat')->assertSee('Malik aidatı')->assertDontSee('Demirbaş payı')->assertDontSee('Kapanmış borç');
 
         $malik = $this->get(route('reports.debt-list', ['due_type' => 'malik_payi']))->assertOk();
-        $this->assertSame('Kat Maliki Payı Borç Listesi', $malik->viewData('tableTitle'));
+        $this->assertSame('Kat Maliki Borç Listesi', $malik->viewData('tableTitle'));
         $this->assertEquals(550, $malik->viewData('totalOverdue'));
         $malik->assertSee('Kiracıdaki tarihsel malik payı')->assertSee('Demirbaş payı')->assertDontSee('Malik aidatı');
     }

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @if(!isset($pdfMode))
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -33,8 +35,8 @@
             <label class="block text-xs text-slate-500 mb-1">Borç Türü</label>
             <select name="due_type" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
                 <option value="all" @selected($filterDueType === 'all')>Tüm Borçlar</option>
-                <option value="aidat" @selected($filterDueType === 'aidat')>Aidat Borçları</option>
-                <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Payı Borçları</option>
+                <option value="aidat" @selected($filterDueType === 'aidat')>Daire Sakini Borçları</option>
+                <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Borçları</option>
             </select>
         </div>
         <div>
@@ -105,7 +107,7 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3 text-right text-slate-700">{{ number_format($due->amount, 2, ',', '.') }} ₺</td>
-                            <td class="px-4 py-3 text-right font-semibold text-red-600">{{ number_format($due->remaining_amount, 2, ',', '.') }} ₺</td>
+                            <td class="px-4 py-3 text-right font-semibold text-red-600">{{ number_format($due->remaining_amount, 2, ',', '.') }} ₺@include('late-compensation._payable', ['summary' => $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : null])</td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Gecikmiş aidat bulunamadı.</td></tr>

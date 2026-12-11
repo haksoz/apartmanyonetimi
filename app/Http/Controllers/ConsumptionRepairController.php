@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Apartment;
+use App\Models\ConsumptionSetting;
 use App\Models\DueBatch;
 use App\Services\ConsumptionBatchTracking;
 use App\Support\CurrentApartment;
@@ -21,6 +22,7 @@ class ConsumptionRepairController extends Controller
         return DB::transaction(function () use ($request, $apartment, $batch, $tracking, $unitId) {
             Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $batch = DueBatch::where('apartment_id', $apartment->id)->whereNotNull('consumption_period_id')->lockForUpdate()->findOrFail($batch);
+            abort_unless(ConsumptionSetting::enabledFor($batch->consumptionPeriod->consumption_type), 403);
 
             return $this->confirmationView($request, $batch, $tracking->summary($batch, $unitId), false, $unitId);
         });
@@ -45,6 +47,7 @@ class ConsumptionRepairController extends Controller
         return DB::transaction(function () use ($request, $apartment, $pending, $tracking) {
             Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             $batch = DueBatch::where('apartment_id', $apartment->id)->whereNotNull('consumption_period_id')->lockForUpdate()->findOrFail($pending['batch_id']);
+            abort_unless(ConsumptionSetting::enabledFor($batch->consumptionPeriod->consumption_type), 403);
             $unitId = $pending['unit_id'] ?? null;
             $summary = $tracking->summary($batch, $unitId);
             if (! $summary['can_repair'] || ! hash_equals($pending['fingerprint'], hash('sha256', json_encode($summary)))) {

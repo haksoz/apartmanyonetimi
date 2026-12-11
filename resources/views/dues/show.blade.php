@@ -5,29 +5,24 @@
 
 
 @section('content')
-
     @php
         $dueTitle = $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: 'Aidat');
+        $summary = $due->relationLoaded('lateCompensationBalance') ? $due->getRelation('lateCompensationBalance') : [];
+        $headerButtonClasses = 'inline-flex h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-1 py-2 text-xs font-semibold sm:h-auto sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm';
     @endphp
 
     {{-- Header --}}
-    <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
-        <div class="min-w-0 flex-1">
-            <h1 class="text-2xl font-bold text-slate-950">
-                {{ $due->is_opening ? 'Açılış Borcu' : 'Aidat' }}
-            </h1>
-        </div>
-
+    <div class="mb-3 flex justify-end">
         <div class="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
             <div class="flex items-center gap-1 sm:gap-2">
                 @if ($due->status !== 'paid')
-                    <button type="button" data-due-id="{{ $due->id }}" data-amount="{{ $due->remaining_amount }}" data-description="{{ $dueTitle }}" data-account="{{ $due->account?->name }}" data-unit="{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}" onclick="openDuePaymentModal(Number(this.dataset.dueId), Number(this.dataset.amount), this.dataset.description, this.dataset.account, this.dataset.unit)" class="inline-flex h-11 w-16 items-center justify-center text-center sm:h-auto sm:w-auto rounded-xl bg-emerald-600 px-1 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm font-semibold text-white hover:bg-emerald-700">Tahsil Et</button>
+                    <button type="button" @include('dues._payment_modal_trigger', ['paymentDescription' => $dueTitle]) class="{{ $headerButtonClasses }} border-transparent bg-emerald-600 text-white hover:bg-emerald-700">Tahsil Et</button>
                 @endif
 
 
 
                 <details class="group relative">
-                    <summary class="inline-flex h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
+                    <summary class="{{ $headerButtonClasses }} cursor-pointer list-none border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
                         İşlemler
                         <svg class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                     </summary>
@@ -57,7 +52,7 @@
 
 
 
-            <a href="{{ session('due_return.'.auth()->id().'.'.$due->id, route('dues.index', ['from' => 'menu'])) }}" class="inline-flex h-11 px-3 shrink-0 items-center justify-center sm:h-auto sm:w-auto gap-1 whitespace-nowrap rounded-xl border border-slate-300 px-1 py-2 sm:gap-2 sm:py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-4 sm:text-sm">
+            <a href="{{ session('due_return.'.auth()->id().'.'.$due->id, route('dues.index', ['from' => 'menu'])) }}" class="{{ $headerButtonClasses }} border-slate-300 text-slate-700 hover:bg-slate-50">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h14" />
                 </svg>
@@ -68,7 +63,16 @@
 
 
     @php
-        $paidAmount = $due->amount - $due->remaining_amount;
+        $paidCompensation = ($summary['paid_compensation'] ?? 0) / 100;
+        $remainingCompensation = ($summary['remaining_compensation'] ?? 0) / 100;
+        $totalCompensation = $paidCompensation + $remainingCompensation;
+        $showCompensation = ($summary['accrued_compensation'] ?? 0) > 0 || $paidCompensation > 0 || $remainingCompensation > 0
+            || ($summary['waived_compensation'] ?? 0) > 0;
+        $breakdownClasses = 'mt-1 border-t pt-px text-xs leading-4 sm:text-[11px] lg:text-xs';
+        $paidPrincipal = $due->amount - $due->remaining_amount;
+        $paidAmount = $paidPrincipal + $paidCompensation;
+        $remainingAmount = $showCompensation ? $summary['total'] / 100 : $due->remaining_amount;
+        $highlightPaidAmount = $paidAmount > 0 && $remainingAmount <= 0;
         $isOverdue = $due->status !== 'paid' && $due->due_date && $due->due_date->isPast();
         $statusInfo = match(true) {
             $due->status === 'paid' => ['label' => 'Ödendi', 'class' => 'bg-emerald-50 text-emerald-600 border border-emerald-200'],
@@ -80,102 +84,164 @@
 
     {{-- Info Card --}}
 
-    <div class="rounded-2xl bg-white shadow-sm mb-6 overflow-hidden">
+    <div class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-        <div class="p-4 md:p-6 border-b border-slate-100">
+        <div class="p-4 md:p-6">
 
-            <div class="mb-4">
-                <div class="text-xl font-bold text-slate-900">{{ $dueTitle }}</div>
-            </div>
-
-            <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
-                <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Tutar</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-slate-900 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
+            <div class="mb-6 sm:mb-7">
+                <div class="-mx-4 -mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-emerald-50 p-4 shadow-[inset_0_-1px_0_var(--color-emerald-100)] md:-mx-6 md:-mt-6 md:p-6">
+                    <div class="min-w-0">
+                        <p class="break-words text-sm font-semibold text-slate-600">
+                            {{ $due->is_opening ? 'Açılış Borcu' : $due->due_type_label }}{{ ! $due->is_opening && $due->category ? ' · '.$due->category->name : '' }}
+                        </p>
+                        <h1 class="mt-1.5 break-words text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $dueTitle }}</h1>
+                    </div>
+                    <span class="inline-flex shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold {{ $statusInfo['class'] }}">{{ $statusInfo['label'] }}</span>
                 </div>
-                <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
-                    <div class="text-xs font-medium text-emerald-700 sm:text-sm">Ödenen</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($paidAmount, 2, ',', '.') }} TL</div>
-                </div>
-                <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $due->remaining_amount > 0 ? 'bg-amber-50 sm:border-amber-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50' }}">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Kalan</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight {{ $due->remaining_amount > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
-                </div>
-            </div>
 
-                <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 text-sm">
+                <div class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-x-4 gap-y-2 sm:gap-x-6">
                     @if ($due->account)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500">Hesap</div>
-                            <div class="font-semibold text-slate-900 text-right">
-                                <a href="{{ route('accounts.show', $due->account) }}" class="hover:text-slate-600">{{ $due->account->name }}</a>
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+                                <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                                    <circle cx="12" cy="8" r="3.5" />
+                                    <path d="M5 20a7 7 0 0 1 14 0" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0 break-words">
+                                <a href="{{ route('accounts.show', $due->account) }}" class="block text-sm font-semibold leading-5 text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700">{{ $due->account->name }}</a>
                                 @if ($due->unit)
-                                    <span class="text-slate-500"> · Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
+                                    <p class="mt-0.5 whitespace-nowrap text-xs font-medium leading-5 text-slate-600">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</p>
                                 @endif
                             </div>
                         </div>
                     @endif
 
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Borç Türü</div>
-                        <div class="text-right font-semibold text-slate-900">
-                            {{ $due->due_type_label }}
-                            @unless ($due->is_opening)<span class="text-xs font-normal text-slate-500">({{ $due->targeting_rule_label }})</span>@endunless
-                        </div>
+                    <div class="flex items-center justify-end gap-3 text-right">
+                        <dl class="flex flex-col gap-0.5">
+                            <dt class="order-last text-xs font-medium leading-5 text-slate-600">Son Ödeme</dt>
+                            <dd class="text-sm font-semibold leading-5 tabular-nums text-slate-900">{{ $due->due_date?->format('d.m.Y') ?? '-' }}</dd>
+                        </dl>
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+                            <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="4" y="5" width="16" height="15" rx="2" />
+                                <path d="M8 3v4m8-4v4M4 10h16" />
+                            </svg>
+                        </span>
                     </div>
+                </div>
+            </div>
 
-                    @if ($due->category)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500">Kategori</div>
-                            <div class="font-semibold text-slate-900">{{ $due->category->name }}</div>
-                        </div>
-                    @endif
-
-                    <div class="flex items-center justify-between gap-4 bg-white px-4 py-3">
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <div class="text-xs text-slate-500">Oluşturulma</div>
-                            <div class="font-semibold text-slate-900">{{ $due->created_at_manual ? \Carbon\Carbon::parse($due->created_at_manual)->format('d.m.Y') : $due->created_at->format('d.m.Y') }}</div>
-                        </div>
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <div class="text-xs text-slate-500">Son Ödeme</div>
-                            <div class="font-semibold text-slate-900">{{ $due->due_date?->format('d.m.Y') ?? '-' }}</div>
-                        </div>
+            <div class="grid gap-3 sm:grid-cols-3">
+                <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block">
+                        <h2 class="text-sm font-semibold text-slate-600">Tutar</h2>
+                        <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-slate-950 tabular-nums sm:mt-1.5 md:text-2xl">{{ number_format($due->amount + $totalCompensation, 2, ',', '.') }} TL</p>
                     </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Durum</div>
-                        <div class="font-semibold text-slate-900">
-                            <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold {{ $statusInfo['class'] }}">{{ $statusInfo['label'] }}</span>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500">Kaynak</div>
-                        <div class="font-semibold text-slate-900 text-right">
-                            <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 border border-slate-200">{{ $due->source_label }}</span>
-                        </div>
-                    </div>
-                    @if ($due->reference_number)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500">Referans</div>
-                            <div class="font-semibold text-slate-900">{{ $due->reference_number }}</div>
-                        </div>
+                    @if ($showCompensation)
+                        <dl class="{{ $breakdownClasses }} border-slate-200 text-slate-700">
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Ana Para</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($due->amount, 2, ',', '.') }} TL</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Gecikme Tazminatı</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($totalCompensation, 2, ',', '.') }} TL</dd>
+                            </div>
+                        </dl>
                     @endif
                 </div>
+                <div class="min-w-0 rounded-xl border p-3.5 sm:p-4 {{ $highlightPaidAmount ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50' }}">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block">
+                        <h2 class="text-sm font-semibold {{ $highlightPaidAmount ? 'text-emerald-700' : 'text-slate-600' }}">Tahsil Edilen</h2>
+                        <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:mt-1.5 md:text-2xl {{ $highlightPaidAmount ? 'text-emerald-700' : 'text-slate-950' }}">{{ number_format($paidAmount, 2, ',', '.') }} TL</p>
+                    </div>
+                    @if ($showCompensation)
+                        <dl class="{{ $breakdownClasses }} {{ $highlightPaidAmount ? 'border-emerald-200/70 text-emerald-700' : 'border-slate-200 text-slate-700' }}">
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Ana Tahsilat</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($paidPrincipal, 2, ',', '.') }} TL</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Gecikme Tahsilatı</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($paidCompensation, 2, ',', '.') }} TL</dd>
+                            </div>
+                        </dl>
+                    @endif
+                </div>
+                <div class="min-w-0 rounded-xl border p-3.5 sm:p-4 {{ $remainingAmount > 0 ? 'border-amber-200 bg-amber-100/70' : 'border-slate-200 bg-slate-50' }}">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block">
+                        <h2 class="text-sm font-semibold {{ $remainingAmount > 0 ? 'text-amber-900' : 'text-slate-600' }}">Kalan</h2>
+                        <p class="whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:mt-1.5 md:text-2xl {{ $remainingAmount > 0 ? 'text-amber-900' : 'text-slate-900' }}">{{ number_format($remainingAmount, 2, ',', '.') }} TL</p>
+                    </div>
+                    @if ($showCompensation)
+                        <dl class="{{ $breakdownClasses }} {{ $remainingAmount > 0 ? 'border-amber-200/70' : 'border-slate-200' }} text-slate-700">
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Ana Para</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($summary['remaining_principal'] / 100, 2, ',', '.') }} TL</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1">
+                                <dt class="min-w-0 break-words">Gecikme Tazminatı</dt>
+                                <dd class="shrink-0 whitespace-nowrap text-right tabular-nums">{{ number_format($remainingCompensation, 2, ',', '.') }} TL</dd>
+                            </div>
+                        </dl>
+                    @endif
+                </div>
+            </div>
 
+        </div>
+
+        <div class="bg-slate-50 px-4 py-3.5 md:px-6">
+            <dl class="grid grid-cols-2 gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-8">
+                <div class="min-w-0">
+                    <dt class="text-xs font-medium text-slate-500">Oluşturulma</dt>
+                    <dd class="mt-1 text-sm font-semibold tabular-nums text-slate-700">{{ $due->record_date?->format('d.m.Y') ?? '-' }}</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-medium text-slate-500">Kaynak</dt>
+                    <dd class="mt-1 break-words text-sm font-semibold text-slate-700">{{ $due->source_label }}</dd>
+                </div>
+                @unless ($due->is_opening)
+                    <div class="min-w-0">
+                        <dt class="text-xs font-medium text-slate-500">Borçlandırma Kuralı</dt>
+                        <dd class="mt-1 break-words text-sm font-semibold text-slate-700">{{ $due->targeting_rule_label }}</dd>
+                    </div>
+                @endunless
+                @if ($due->reference_number)
+                    <div class="min-w-0">
+                        <dt class="text-xs font-medium text-slate-500">Referans</dt>
+                        <dd class="mt-1 break-words text-sm font-semibold tabular-nums text-slate-700">{{ $due->reference_number }}</dd>
+                    </div>
+                @endif
+            </dl>
+            @if (auth()->user()->is_test_customer)
+                <div class="mt-3 grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 text-sm md:grid-cols-2">
+                    @include('dues._origin-details')
+                </div>
+            @endif
         </div>
 
     </div>
 
     {{-- Payment Allocations Section --}}
 
-    <div class="rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
+    @include('late-compensation._waiver')
 
-        <h2 class="text-lg font-semibold text-slate-950 mb-4">{{ $due->is_opening ? 'Açılış Borcu İçin Yapılan Tahsilatlar' : 'Aidat İçin Yapılan Tahsilatlar' }}</h2>
+    <div id="payment-allocations" class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
+
+        <h2 class="mb-4 text-lg font-semibold text-slate-950">{{ $due->is_opening ? 'Açılış Borcu İçin Yapılan Tahsilatlar' : 'Yapılan Tahsilatlar' }}</h2>
 
         @if ($due->allocations->isEmpty())
 
-            <div class="py-6 text-sm text-slate-500">Bu borca henüz tahsis edilmiş ödeme yok.</div>
+            <div class="flex flex-col items-center gap-3 rounded-xl bg-slate-50 px-4 py-7 text-center sm:flex-row sm:gap-4 sm:px-5 sm:py-5 sm:text-left">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500">
+                    <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 4h12v16l-3-2-3 2-3-2-3 2V4Z" />
+                        <path d="M9 8h6m-6 4h6" />
+                    </svg>
+                </span>
+                <p class="text-sm font-medium text-slate-600">Bu borca henüz tahsis edilmiş ödeme yok.</p>
+            </div>
 
         @else
 
@@ -276,9 +342,19 @@
                         </p>
 
                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 mb-4">
-                            <div class="text-xs text-slate-500 mb-1">{{ $due->is_opening ? 'BU AÇILIŞ BORCUNA TAHSİS EDİLEN' : 'BU AİDATA TAHŞİS EDİLEN' }}</div>
+                            <div class="text-xs text-slate-500 mb-1">{{ $due->is_opening ? 'BU AÇILIŞ BORCUNA TAHSİS EDİLEN' : 'BU AİDATA TAHSİS EDİLEN' }}</div>
                             <div class="text-sm font-semibold text-slate-900">{{ number_format($allocation->amount, 2, ',', '.') }} TL</div>
                         </div>
+
+                        @unless ($canDeletePayment)
+                            <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                                @if ($allocation->payment->is_opening)
+                                    <strong>Tahsilatı Sil</strong> seçeneği açılış alacakları için kapalıdır.
+                                @else
+                                    <strong>Tahsilatı Sil</strong> seçeneği, ödemenin tamamı tek tahsisle bu borca bağlandığında kullanılabilir.
+                                @endif
+                            </p>
+                        @endunless
 
                         <div class="flex flex-col gap-3">
                             @unless ($canDeletePayment)
@@ -287,7 +363,7 @@
                                     @method('DELETE')
                                     <input type="hidden" name="redirect_to" value="{{ route('dues.show', $due) }}">
                                     <button type="submit" class="w-full rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">
-                                        Geri Al (Tahsilat Hesapta Kalır)
+                                        Tahsisi Geri Al (Tahsilat Hesapta Kalır)
                                     </button>
                                 </form>
                             @endunless
@@ -301,10 +377,6 @@
                                     Tahsilatı Sil
                                 </button>
                             </form>
-
-                            @unless ($canDeletePayment)
-                                <p class="text-xs text-amber-600">{{ $allocation->payment->is_opening ? 'Açılış alacağı buradan silinemez; yalnızca eşleştirmeyi geri alabilirsiniz.' : ($due->is_opening ? 'Bu tahsilat bu açılış borcunu birebir kapatmadığından silinemez; yalnızca kapamayı geri alabilirsiniz.' : 'Bu tahsilat bu aidatı birebir kapatmadığından silinemez; yalnızca aidat kapamayı geri alabilirsiniz.') }}</p>
-                            @endunless
 
                             <button type="button" onclick="document.getElementById('revert-allocation-modal-{{ $allocation->id }}').classList.add('hidden')"
                                     class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">

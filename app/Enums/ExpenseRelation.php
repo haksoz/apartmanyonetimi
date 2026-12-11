@@ -12,8 +12,17 @@ enum ExpenseRelation: string
     {
         return match ($this) {
             self::Unassigned => 'Henüz Belirlenmedi',
-            self::Aidat => 'Ortak Kullanım Gideri',
+            self::Aidat => 'Daire Sakini Gideri',
             self::MalikPayi => 'Kat Maliki Gideri',
+        };
+    }
+
+    public function description(): string
+    {
+        return match ($this) {
+            self::Aidat => 'Temizlik, elektrik, su, ısınma gibi daire sakinlerinin karşılayacağı kullanım ve işletme giderleri.',
+            self::MalikPayi => 'Demirbaş ve bina yatırımları gibi kat maliklerinin karşılayacağı giderler.',
+            self::Unassigned => '',
         };
     }
 

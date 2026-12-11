@@ -20,7 +20,7 @@ class ExpensePageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_recent_filters_keep_three_distinct_selections_and_preserve_list_return(): void
+    public function test_last_expense_filters_are_restored_cleared_and_preserve_list_return(): void
     {
         $user = User::factory()->create();
         $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Filtre testi', 'unit_count' => 1]);
@@ -29,23 +29,27 @@ class ExpensePageTest extends TestCase
         $expense = Expense::create(['apartment_id' => $apartment->id, 'account_id' => $supplier->id,
             'category' => 'Temizlik', 'amount' => 100, 'expense_date' => '2026-01-15', 'description' => 'Filtreli gider']);
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
-        foreach (['2025-11', '2025-12', '2026-01', '2026-02', '2026-01'] as $month) {
-            $this->get(route('expenses.index', ['period' => $month]))->assertOk();
-        }
-        $this->get(route('expenses.index'))->assertOk()
-            ->assertSee('Son Kullanılan Filtreler')
-            ->assertViewHas('recentFilters', fn ($items) => count($items) === 3
-                && array_column(array_column($items, 'values'), 'period') === ['2026-01', '2026-02', '2025-12']);
-        $url = route('expenses.index', ['period' => '2026-01', 'page' => 1]);
-        $this->get($url)->assertOk();
+        $indexUrl = route('expenses.index');
+        $this->get(route('expenses.index', ['period' => '2026-01', 'status' => ['paid', 'overdue']]))->assertOk()
+            ->assertSee('aria-label="Durum filtresini kaldır: Ödendi, Ödenmedi"', false);
+        $this->get($indexUrl)->assertRedirect(route('expenses.index', ['period' => '2026-01', 'period_end' => '2026-01', 'status' => ['paid', 'overdue']]));
+
+        $remainingUrl = route('expenses.index', ['period' => '2026-01', 'period_end' => '2026-01']);
+        $this->get(route('expenses.index', ['period' => '2026-01', 'status' => '']))->assertOk();
+        $this->get($indexUrl)->assertRedirect($remainingUrl);
+        $returnUrl = $remainingUrl.'&page=1';
+        $this->get($returnUrl)->assertOk();
         $this->get(route('expenses.show', $expense))->assertOk()
-            ->assertSee('Giderlere Dön')->assertSee(e($url), false);
+            ->assertSee('Giderlere Dön')->assertSee(e($returnUrl), false);
+
         $other = Apartment::create(['user_id' => $user->id, 'name' => 'Diğer apartman', 'unit_count' => 1]);
         $other->members()->attach($user->id, ['role' => 'owner']);
-        $this->withSession([CurrentApartment::SESSION_KEY => $other->id])->get(route('expenses.index'))
-            ->assertOk()->assertViewHas('recentFilters', []);
-    }
+        $this->withSession([CurrentApartment::SESSION_KEY => $other->id])->get($indexUrl)->assertOk();
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->get($indexUrl)->assertRedirect($remainingUrl);
 
+        $this->get(route('expenses.index', ['clear_filters' => 1]))->assertRedirect($indexUrl);
+        $this->get($indexUrl)->assertOk()->assertDontSee('active-filters-heading', false);
+    }
 
     public function test_expense_month_range_includes_boundaries_and_preserves_single_month_links(): void
     {
@@ -173,9 +177,9 @@ class ExpensePageTest extends TestCase
             ->assertSee('ABC Elektrik')
             ->assertSee('text-sm text-slate-500', false)
             ->assertDontSee('Asansör bakımı (Bakım)', false)
-            ->assertSee('text-xl font-bold text-slate-900', false)
+            ->assertSee('href="'.route('accounts.show', $supplier).'"', false)
             ->assertDontSee('<span>Detaylar</span>', false)
-            ->assertSeeInOrder(['Hesap / Tedarikçi', '>Kategori<', 'Gider Tarihi'], false)
+            ->assertSeeTextInOrder(['· Bakım', 'Asansör bakımı', 'ABC Elektrik', 'Hesap / Tedarikçi', 'Gider Tarihi'])
             ->assertSee('Kaynak')
             ->assertSee('Manuel')
             ->assertSee('Giderlere Dön')
@@ -405,6 +409,13 @@ class ExpensePageTest extends TestCase
             'expense_date' => '2026-05-03',
             'is_paid' => false,
         ]);
+
+        $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
+            ->actingAs($user)
+            ->get(route('expenses.edit', $expense))
+            ->assertOk()
+            ->assertSeeInOrder(['for="account_id"', 'for="category_id"', 'for="expense_date"', 'for="due_date"', 'for="amount"', 'for="description"', 'for="document"', 'Ödeme Bilgisi'], false)
+            ->assertSee('Gideri Güncelle');
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)

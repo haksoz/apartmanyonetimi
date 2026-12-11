@@ -45,15 +45,14 @@
 
             <div>
                 <label for="payment_date" class="mb-2 block text-sm font-semibold text-slate-700">Ödeme Tarihi</label>
-                <input id="payment_date" name="payment_date" type="date" value="{{ old('payment_date', now()->toDateString()) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                <input id="payment_date" name="payment_date" type="date" value="{{ old('payment_date', $date) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
                 @error('payment_date')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
             </div>
 
             <div>
                 <label for="amount" class="mb-2 block text-sm font-semibold text-slate-700">Tutar</label>
-                @php $suggestedDebt = $selectedAccountId ? ($accountDebts[$selectedAccountId] ?? null) : null; @endphp
-                <input id="amount" name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $suggestedDebt && $suggestedDebt > 0 ? $suggestedDebt : '') }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
-                <p id="debt-hint" class="mt-1.5 text-xs text-slate-400 {{ $suggestedDebt && $suggestedDebt > 0 ? '' : 'hidden' }}">Kalan borç önerildi: <span id="debt-hint-amount">{{ $suggestedDebt ? number_format($suggestedDebt, 2, ',', '.') : '0,00' }}</span> TL</p>
+                <input id="amount" name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $suggestedDebt > 0 ? $suggestedDebt : '') }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                <p id="debt-hint" aria-live="polite" class="mt-1.5 text-xs text-slate-500 {{ $suggestedDebt > 0 ? '' : 'hidden' }}">Önerilen tutar: <span id="debt-hint-amount">{{ number_format($suggestedDebt, 2, ',', '.') }} TL</span></p>
                 @error('amount')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
             </div>
 
@@ -194,22 +193,19 @@
                 return `${year} ${monthNames[parseInt(month, 10) - 1]} Toplu Borç Tahsilatı`;
             };
 
-            const isAutoDescription = (current, dateString) => {
-                if (!current) return true;
-                return current === formatDescription(dateString);
-            };
-
             if (paymentDateInput && descriptionInput) {
+                let lastSuggestion = formatDescription(paymentDateInput.value);
                 const updateDescription = () => {
-                    if (isAutoDescription(descriptionInput.value.trim(), paymentDateInput.value)) {
-                        descriptionInput.value = formatDescription(paymentDateInput.value);
+                    const current = descriptionInput.value.trim();
+                    if (!current || current === lastSuggestion) {
+                        lastSuggestion = formatDescription(paymentDateInput.value);
+                        descriptionInput.value = lastSuggestion;
                     }
                 };
                 paymentDateInput.addEventListener('change', updateDescription);
                 updateDescription();
             }
 
-            const accountDebts = @json($accountDebts);
             const accountSelect = document.getElementById('account_id');
             const amountInput   = document.getElementById('amount');
             const debtHint      = document.getElementById('debt-hint');
@@ -224,19 +220,39 @@
                 return Number.isFinite(n) ? n : 0;
             };
 
-            if (accountSelect && !accountSelect.disabled) {
-                accountSelect.addEventListener('change', () => {
-                    const debt = parseFloat(accountDebts[accountSelect.value]) || 0;
-                    if (debt > 0) {
-                        amountInput.value = debt.toFixed(2);
-                        debtHintAmount.textContent = formatMoney(debt);
-                        debtHint.classList.remove('hidden');
-                    } else {
-                        amountInput.value = '';
-                        debtHint.classList.add('hidden');
-                    }
-                });
-            }
+            let followsSuggestion = !@json(session()->hasOldInput('amount'));
+            let suggestionRequest = null;
+            const refreshSuggestion = async () => {
+                suggestionRequest?.abort();
+                suggestionRequest = null;
+                debtHint.classList.add('hidden');
+                if (followsSuggestion) amountInput.value = '';
+                if (!accountSelect.value || !paymentDateInput.value) return;
+
+                const request = new AbortController();
+                suggestionRequest = request;
+                const url = new URL(@json(route('payments.amount-suggestion')), window.location.origin);
+                url.searchParams.set('account_id', accountSelect.value);
+                url.searchParams.set('payment_date', paymentDateInput.value);
+
+                try {
+                    const response = await fetch(url, {headers: {'Accept': 'application/json'}, signal: request.signal});
+                    if (!response.ok) return;
+                    const {amount} = await response.json();
+                    if (suggestionRequest !== request || Number(amount) <= 0) return;
+                    debtHintAmount.textContent = formatMoney(Number(amount));
+                    debtHint.classList.remove('hidden');
+                    if (followsSuggestion) amountInput.value = amount;
+                } catch {
+                    // The manager can still enter an amount manually.
+                }
+            };
+            amountInput.addEventListener('input', () => { followsSuggestion = false; });
+            accountSelect.addEventListener('change', () => {
+                followsSuggestion = true;
+                refreshSuggestion();
+            });
+            paymentDateInput.addEventListener('change', refreshSuggestion);
 
             // ── FIFO Popup ──────────────────────────────────────────────────
             const modal         = document.getElementById('fifo-modal');
@@ -316,6 +332,9 @@
                     const tr = document.createElement('tr');
                     tr.className = 'divide-x-0';
                     const remainingFormatted = due.remaining_amount.toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' TL';
+                    const breakdown = due.remaining_compensation > 0
+                        ? '<div class="mt-0.5 text-xs font-normal text-slate-600">Gecikme ' + formatMoney(due.remaining_compensation) + '</div>'
+                        : '';
                     tr.innerHTML = `
                         <td class="px-4 py-3 sm:hidden">
                             <div class="text-slate-700 font-medium whitespace-nowrap">${due.due_date}</div>
@@ -328,11 +347,11 @@
                             ${due.description}
                         </td>
                         <td class="hidden sm:table-cell px-4 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
-                            <button type="button" data-fill="${idx}" title="Kalan tutarı tahsise yaz" aria-label="${remainingFormatted} kalan tutarı tahsise yaz" class="rounded text-blue-700 underline decoration-dotted underline-offset-4 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">${remainingFormatted}</button>
+                            <button type="button" data-fill="${idx}" title="Kalan tutarı tahsise yaz" aria-label="${remainingFormatted} kalan tutarı tahsise yaz" class="rounded text-blue-700 underline decoration-dotted underline-offset-4 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">${remainingFormatted}</button>${breakdown}
                         </td>
                         <td class="px-4 py-3 text-right">
                             <div class="sm:hidden mb-2 text-right font-semibold text-slate-900 whitespace-nowrap">
-                                <button type="button" data-fill="${idx}" title="Kalan tutarı tahsise yaz" aria-label="${remainingFormatted} kalan tutarı tahsise yaz" class="rounded text-blue-700 underline decoration-dotted underline-offset-4 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">${remainingFormatted}</button>
+                                <button type="button" data-fill="${idx}" title="Kalan tutarı tahsise yaz" aria-label="${remainingFormatted} kalan tutarı tahsise yaz" class="rounded text-blue-700 underline decoration-dotted underline-offset-4 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">${remainingFormatted}</button>${breakdown}
                             </div>
                             <input type="hidden" name="_popup_alloc_due_id_${idx}" data-due-id="${due.id}">
                             <div class="flex justify-end">
@@ -404,6 +423,7 @@
                 const url = new URL('{{ route('payments.preview-allocations') }}', window.location.origin);
                 if (accountId) url.searchParams.set('account_id', accountId);
                 url.searchParams.set('amount', amount);
+                url.searchParams.set('payment_date', paymentDateInput.value);
 
                 fetch(url.toString(), {
                     headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }

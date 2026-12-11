@@ -2,7 +2,7 @@
     $accountPeriods = [];
     foreach ($summary['rows'] as $row) {
         $accountPeriods['installment-'.$row['sequence']] = [
-            'title' => $row['sequence'].'. Taksit · '.$row['creation_date'].' · Daire Ayrıntıları',
+            'title' => $row['sequence'].'. Taksit · Son ödeme '.$row['date'].' · Daire Ayrıntıları',
             'description' => count($row['accounts']).' daire · Taksit toplamı '.number_format($row['total'], 2, ',', '.').' ₺ · '.$row['count'].' yeni borç',
             'accounts' => array_map(fn ($account) => [
                 'label' => 'Daire '.$account['unit'].' · '.($account['account'] ?? 'Uygun hesap yok'),

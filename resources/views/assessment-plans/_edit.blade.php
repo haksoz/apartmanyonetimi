@@ -3,3 +3,6 @@
     @method('PUT')
     @include('assessment-plans._form')
 </form>
+@if ($plan->canReviseDistribution())
+    @include('assessment-plans._start-period-picker')
+@endif

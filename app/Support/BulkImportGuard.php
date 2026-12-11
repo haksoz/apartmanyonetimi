@@ -14,7 +14,7 @@ class BulkImportGuard
 {
     public function reason(Apartment $apartment): ?string
     {
-        $found = $this->findings($apartment->id);
+        $found = $this->findings($apartment);
 
         if ($found === []) {
             return null;
@@ -31,7 +31,7 @@ class BulkImportGuard
 
         return $reason === null
             ? null
-            : redirect()->route('apartments.index')->with('error', $reason);
+            : redirect()->route('apartments.data-and-setup')->with('error', $reason);
     }
 
     public function deleteReason(Apartment $apartment): ?string
@@ -40,7 +40,7 @@ class BulkImportGuard
             return null;
         }
 
-        $found = $this->findings($apartment->id);
+        $found = $this->findings($apartment);
 
         if ($found === []) {
             return null;
@@ -57,7 +57,7 @@ class BulkImportGuard
 
         return $reason === null
             ? null
-            : redirect()->route('apartments.index')->with('error', $reason);
+            : redirect()->route('apartments.data-and-setup')->with('error', $reason);
     }
 
     private function hasImported(int $apartmentId): bool
@@ -71,8 +71,9 @@ class BulkImportGuard
     /**
      * @return list<string>
      */
-    private function findings(int $apartmentId): array
+    public function findings(Apartment $apartment): array
     {
+        $apartmentId = $apartment->id;
         $found = [];
 
         if (AccountTransaction::query()

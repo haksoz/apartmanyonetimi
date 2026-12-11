@@ -94,6 +94,48 @@ class CustomerManagementTest extends TestCase
             ->assertSee('Parolayı güncelle');
     }
 
+    public function test_portal_customer_detail_switches_to_management_when_a_limit_is_granted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $resident = User::factory()->create(['role' => 'user', 'activated_at' => now()]);
+        $manager = User::factory()->create();
+        $apartment = Apartment::factory()->forUser($manager)->create(['name' => 'Portal Apartmanı']);
+        $apartment->members()->attach($resident->id, ['role' => 'member', 'is_active' => true]);
+        $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '07']);
+        Account::create([
+            'apartment_id' => $apartment->id,
+            'unit_id' => $unit->id,
+            'user_id' => $resident->id,
+            'type' => Account::TYPE_TENANT,
+            'name' => $resident->name,
+            'is_active' => true,
+        ]);
+
+        $url = route('admin.customers.show', $resident);
+        $this->actingAs($admin)->get($url)
+            ->assertOk()
+            ->assertSee('Portal müşterisi')
+            ->assertSee('Limit tanımla')
+            ->assertSee('Bağlı daire hesapları')
+            ->assertSee('Portal Apartmanı')
+            ->assertSee('Daire 07')
+            ->assertDontSee('Fatura profilleri')
+            ->assertDontSee('id="customer-orders"', false)
+            ->assertDontSee('id="customer-payment-form"', false);
+
+        $this->patch(route('admin.customers.quota.update', $resident), ['max_apartments' => 1])
+            ->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->assertSame(User::ROLE_MANAGER, $resident->fresh()->role);
+
+        $this->get($url)->assertOk()
+            ->assertSee('Yönetim müşterisi')
+            ->assertSee('Aktif apartman limiti')
+            ->assertSee('Fatura profilleri')
+            ->assertSee('id="customer-orders"', false)
+            ->assertSee('id="customer-payment-form"', false)
+            ->assertDontSee('Bağlı daire hesapları');
+    }
+
     public function test_customer_with_one_apartment_is_listed(): void
     {
         $admin = User::factory()->admin()->create();

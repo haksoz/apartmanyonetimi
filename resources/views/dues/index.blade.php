@@ -1,11 +1,23 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @php
         $periodLabel = $filters['filterPeriod'] ? \Carbon\Carbon::parse($filters['filterPeriod'].'-01')->locale('tr')->translatedFormat('F Y') : 'Tüm Dönemler';
         if ($filters['filterPeriodEnd'] && $filters['filterPeriodEnd'] !== $filters['filterPeriod']) {
             $periodLabel .= ' – '.\Carbon\Carbon::parse($filters['filterPeriodEnd'].'-01')->locale('tr')->translatedFormat('F Y');
         }
+        $statusLabels = ['open' => 'Tüm Açık Borçlar', 'unpaid' => 'Vadesi Gelmemiş', 'partial' => 'Kısmen Ödendi', 'paid' => 'Ödendi', 'overdue' => 'Gecikmiş'];
+        $activeUnit = $units->firstWhere('id', $filters['filterUnitId']);
+        $activeFilters = array_filter([
+            'Dönem' => [$filters['filterPeriod'] ? $periodLabel : null, ['period', 'period_end']],
+            'Borç türü' => [$filters['filterDueType'] ? ($filters['filterDueType'] === 'opening' ? 'Hesap Açılış Bakiyesi' : \App\Enums\DueType::from($filters['filterDueType'])->label()) : null, ['due_type']],
+            'Durum' => [$statusLabels[$filters['filterStatus']] ?? $filters['filterStatus'], ['status']],
+            'Daire' => [$filters['filterUnitId'] ? 'Daire '.($activeUnit ? str_pad($activeUnit->unit_no, 2, '0', STR_PAD_LEFT) : $filters['filterUnitId']) : null, ['unit_id']],
+            'Borçlandırma grubu' => [$filters['filterBatchId'] ? 'Borçlandırma Grubu #'.$filters['filterBatchId'] : null, ['batch_id']],
+        ], static fn ($filter) => filled($filter[0]));
+        $activeFilterCount = count($activeFilters);
     @endphp
     {{-- Header Section --}}
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -60,19 +72,10 @@
                 class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
             <button type="submit" class="h-9 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
             @if ($filters['filterSearch'] ?? '')
-                <a href="{{ route('dues.index', request()->except('search')) }}"
+                <a href="{{ route('dues.index', [...request()->except(['search', 'page']), 'search' => '']) }}"
                    class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">✕</a>
             @endif
         </form>
-
-        @php
-            $activeFilterCount = 0;
-            if ($filters['filterDueType']) $activeFilterCount++;
-            if ($filters['filterBatchId']) $activeFilterCount++;
-            if ($filters['filterPeriod']) $activeFilterCount++;
-            if ($filters['filterStatus']) $activeFilterCount++;
-            if ($filters['filterUnitId']) $activeFilterCount++;
-        @endphp
 
         <button type="button" onclick="openFilterModal()"
             class="h-9 ml-auto flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 shrink-0">
@@ -86,54 +89,7 @@
         </button>
     </div>
 
-    @php
-        $statusLabels = ['open' => 'Tüm Açık Borçlar', 'unpaid' => 'Vadesi Gelmemiş', 'partial' => 'Kısmen Ödendi', 'paid' => 'Ödendi', 'overdue' => 'Gecikmiş'];
-    @endphp
-
-    @if ($activeFilterCount > 0)
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-            <span class="text-xs font-medium text-slate-500">Aktif filtreler:</span>
-            @if ($filters['filterDueType'])
-                <a href="{{ route('dues.index', request()->except(['due_type', 'page'])) }}" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $filters['filterDueType'] === 'opening' ? 'Hesap Açılış Bakiyesi' : \App\Enums\DueType::from($filters['filterDueType'])->label() }} <span>&times;</span>
-                </a>
-            @endif
-            @if ($filters['filterBatchId'])
-                <a href="{{ route('dues.index', request()->except(['batch_id', 'page'])) }}"
-                   aria-label="Borçlandırma grubu filtresini kaldır"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    Borçlandırma Grubu #{{ $filters['filterBatchId'] }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            @if ($filters['filterPeriod'])
-                <a href="{{ route('dues.index', request()->except(['period', 'period_end', 'page'])) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $periodLabel }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            @if ($filters['filterStatus'])
-                <a href="{{ route('dues.index', request()->except('status')) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $statusLabels[$filters['filterStatus']] ?? $filters['filterStatus'] }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            @if ($filters['filterUnitId'])
-                @php $activeUnit = $units->firstWhere('id', $filters['filterUnitId']); @endphp
-                <a href="{{ route('dues.index', request()->except('unit_id')) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    Daire {{ $activeUnit ? str_pad($activeUnit->unit_no, 2, '0', STR_PAD_LEFT) : $filters['filterUnitId'] }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            <a href="{{ route('dues.index', request()->only(['search', 'sort_by', 'sort_direction', 'from'])) }}"
-               class="ml-1 text-xs font-medium text-slate-400 hover:text-slate-600 underline">
-                Tümünü temizle
-            </a>
-        </div>
-    @endif
+    @include('components.active-list-filters', ['indexRoute' => 'dues.index', 'sortKeys' => ['sort_by', 'sort_direction', 'from']])
 
     {{-- Filter Modal --}}
     <div id="filter-modal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
@@ -147,8 +103,6 @@
                     </svg>
                 </button>
             </div>
-
-            @include('dues._recent-filters')
 
             <form id="filter-form" method="GET" action="{{ route('dues.index') }}" class="flex flex-col flex-1">
                 @if (request()->query('from') === 'menu')<input type="hidden" name="from" value="menu">@endif
@@ -244,18 +198,18 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left">
                 <tr>
-                    <th class="px-4 py-3.5 w-10">
+                    <th class="px-3 py-2.5 w-8">
                         <input type="checkbox" id="check-all" class="rounded border-slate-300 text-slate-700 cursor-pointer">
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Oluşturulma</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Açıklama</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Tarih</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Son Ödeme</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ route('dues.index', array_merge(request()->query(), ['sort_by' => 'amount', 'sort_direction' => $sortBy === 'amount' && $sortDirection === 'asc' ? 'desc' : 'asc'])) }}" class="flex items-center justify-end gap-1 hover:text-slate-700">Tutar @if ($sortBy === 'amount')<span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Kalan</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlemler</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Kalan</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">İşlemler</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -263,39 +217,28 @@
                     @php
                         $isOverdue = $due->status !== 'paid' && $due->due_date && $due->due_date->isPast();
                     @endphp
-                    <tr class="hover:bg-slate-50 transition-colors cursor-pointer" data-id="{{ $due->id }}" onclick="window.location.href='{{ route('dues.show', $due) }}'">
-                        <td class="px-4 py-4" onclick="event.stopPropagation()">
+                    <tr class="cursor-pointer transition-colors even:bg-slate-50/50 hover:bg-emerald-50/70 focus-within:bg-emerald-50/70" data-id="{{ $due->id }}" onclick="window.location.href='{{ route('dues.show', $due) }}'">
+                        <td class="px-3 py-3" onclick="event.stopPropagation()">
                             @unless ($due->is_opening)<input type="checkbox" class="row-check rounded border-slate-300 text-slate-700 cursor-pointer" value="{{ $due->id }}" data-status="{{ $due->status }}">@endunless
                         </td>
-                        <td class="px-5 py-4">
-                            <div class="text-slate-900 font-medium">
-                                {{ $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: '-') }}
+                        <td class="px-3 py-3">
+                            <div class="font-semibold text-slate-950">
+                                <a href="{{ route('dues.show', $due) }}" onclick="event.stopPropagation()" class="rounded-sm hover:text-sky-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600">
+                                    {{ $due->is_opening ? 'Hesap Açılış Bakiyesi' : ($due->description ?: '-') }}
+                                </a>
                                 @if ($due->is_imported)
                                     <span class="ml-1 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700">İçe Aktarma</span>
                                 @endif
                             </div>
-                            @if ($due->account)
-                                @php
-                                    $title = match($due->account->type) {
-                                        App\Models\Account::TYPE_OWNER => 'Kat Maliki',
-                                        App\Models\Account::TYPE_TENANT => 'Kiracı',
-                                        App\Models\Account::TYPE_SUPPLIER => 'Tedarikçi',
-                                        default => ''
-                                    };
-                                @endphp
-                                <div class="text-sm font-semibold text-slate-900 mt-1">
-                                    @if ($due->unit)<span class="whitespace-nowrap">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span> - @endif{{ $due->account->name }}
-                                    @if ($title)<span class="font-normal text-slate-500">({{ $title }})</span>@endif
-                                </div>
-                            @endif
+                            @include('dues._list-account')
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="text-slate-700 tabular-nums">{{ $due->created_at_manual ? \Carbon\Carbon::parse($due->created_at_manual)->format('d.m.Y') : $due->created_at->format('d.m.Y') }}</div>
                             <div class="text-xs text-slate-500 mt-1">
-                                {{ $due->source_label }}
+                                {{ $due->sourceLabel(includePlanName: false) }}
                             </div>
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             @if ($due->due_date)
                                 <div class="tabular-nums {{ $isOverdue ? 'text-red-600 font-semibold' : 'text-slate-700' }}">{{ $due->due_date->format('d.m.Y') }}</div>
                             @else
@@ -303,11 +246,20 @@
                             @endif
                             <div class="text-xs text-slate-500 mt-1">{{ $due->due_type_label }}{{ $due->category ? ' · '.$due->category->name : '' }}</div>
                         </td>
-                        <td class="px-5 py-4 text-right">
-                            <div class="font-semibold text-slate-900 tabular-nums">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
+                        <td class="px-3 py-3 text-right">
+                            @php
+                                $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
+                                $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
+                            @endphp
+                            <div class="font-semibold text-slate-900 tabular-nums">{{ number_format($due->amount + $compensation / 100, 2, ',', '.') }} TL</div>
+                            @if ($compensation > 0)
+                                <div class="mt-0.5 text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
+                            @endif
                         </td>
-                        <td class="px-5 py-4 text-right tabular-nums">
-                            @if ($due->remaining_amount == 0)
+                        <td class="px-3 py-3 text-right tabular-nums">
+                            @if (($summary['remaining_compensation'] ?? 0) > 0)
+                                <span class="font-semibold text-slate-900">{{ number_format($summary['total'] / 100, 2, ',', '.') }} TL</span>
+                            @elseif ($due->remaining_amount == 0)
                                 <span class="text-emerald-600 font-semibold">—</span>
                             @elseif ($due->remaining_amount != $due->amount)
                                 <span class="text-amber-600 font-semibold">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
@@ -315,7 +267,7 @@
                                 <span class="text-slate-700 font-semibold">{{ number_format($due->remaining_amount, 2, ',', '.') }} TL</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             @if ($due->computed_status === 'overdue')
                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
                                     Gecikti
@@ -334,11 +286,11 @@
                                 </span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                        <td class="px-3 py-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                             <div class="flex items-center justify-end gap-2">
                                 @if ($due->computed_status !== 'paid')
                                     <button type="button"
-                                            onclick="openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
+                                            @include('dues._payment_modal_trigger')
                                             class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                         Tahsil Et
                                     </button>
@@ -366,15 +318,7 @@
                         <div class="min-w-0 flex-1 text-base font-bold text-slate-900 break-words">{{ $due->is_opening ? 'Hesap Açılış Bakiyesi' : $due->description }}</div>
                         <span class="shrink-0 pt-0.5 text-xs text-slate-500 tabular-nums" aria-label="Oluşturulma tarihi">{{ $due->created_at_manual ? \Carbon\Carbon::parse($due->created_at_manual)->format('d.m.Y') : $due->created_at->format('d.m.Y') }}</span>
                     </div>
-                    <div class="text-sm font-semibold text-slate-900 mt-1 break-words">
-                        @if ($due->unit)
-                            <span class="whitespace-nowrap">Daire {{ str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
-                        @endif
-                        @if ($due->unit && $due->account)
-                            <span class="mx-1 font-normal text-slate-400">·</span>
-                        @endif
-                        <span>{{ $due->account?->name }}</span>
-                    </div>
+                    @include('dues._list-account')
                     @if ($due->due_date)
                         <div class="text-xs mt-1 {{ $isOverdue ? 'text-red-600 font-semibold' : 'text-slate-500' }}">Son Ödeme: {{ $due->due_date->format('d.m.Y') }} · {{ $due->due_type_label }}{{ $due->category ? ' / '.$due->category->name : '' }}</div>
                     @endif
@@ -389,8 +333,17 @@
                 <div class="mt-2 flex items-end justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <a href="{{ route('dues.show', $due) }}" class="block">
-                            <div class="font-bold text-slate-900">{{ number_format($due->amount, 2, ',', '.') }} TL</div>
-                            @if($due->remaining_amount > 0 && $due->remaining_amount != $due->amount)
+                            @php
+                                $summary = $due->getRelations()['lateCompensationBalance'] ?? null;
+                                $compensation = ($summary['paid_compensation'] ?? 0) + ($summary['remaining_compensation'] ?? 0);
+                            @endphp
+                            <div class="font-bold text-slate-900">{{ number_format($due->amount + $compensation / 100, 2, ',', '.') }} TL</div>
+                            @if ($compensation > 0)
+                                <div class="text-xs text-slate-600">Gecikme {{ number_format($compensation / 100, 2, ',', '.') }} TL</div>
+                            @endif
+                            @if (($summary['remaining_compensation'] ?? 0) > 0)
+                                <div class="text-xs font-semibold text-slate-900">Kalan {{ number_format($summary['total'] / 100, 2, ',', '.') }} TL</div>
+                            @elseif ($due->remaining_amount > 0 && $due->remaining_amount != $due->amount)
                                 <div class="text-xs text-amber-600 font-semibold">Kalan: {{ number_format($due->remaining_amount, 2, ',', '.') }} TL</div>
                             @endif
                         </a>
@@ -418,7 +371,7 @@
                     </div>
                     @if ($due->computed_status !== 'paid')
                         <button type="button"
-                                onclick="openDuePaymentModal({{ $due->id }}, {{ $due->remaining_amount }}, '{{ addslashes($due->description ?: 'Aidat') }}', '{{ addslashes($due->account?->name ?: '-') }}', '{{ $due->unit?->unit_no ? str_pad($due->unit->unit_no, 2, '0', STR_PAD_LEFT) : '-' }}')"
+                                @include('dues._payment_modal_trigger')
                                 class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                             Tahsil Et
                         </button>

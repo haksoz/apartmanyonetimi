@@ -11,6 +11,8 @@ use App\Support\AidatPeriodReconciliation;
 use App\Support\AidatPlanSummary;
 use Illuminate\Support\Str;
 use App\Support\CurrentApartment;
+use App\Support\DueProductionSource;
+use App\Support\LateCompensationScope;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 
 class DuePlanController extends Controller
 {
+    private const CLOSED_PLAN_MESSAGE = 'Planın düzenlemeye açık dönemi kalmadı. Eksik aidatları dönem ayrıntılarından tamamlayabilirsiniz.';
+
     public function __construct(private readonly AidatPeriodReconciliation $aidatReconciliation)
     {
     }
@@ -52,7 +56,24 @@ class DuePlanController extends Controller
 
         if ($request->filled('plan_id') && ! $plan->exists) abort(404);
 
+        $availableYears = [];
         if (! $plan->exists) {
+            $today = now('Europe/Istanbul');
+            $activeYears = $plans->where('is_active', true)->pluck('plan_year')->map(fn ($year) => (int) $year);
+            $availableYears = collect([$selectedYear, $today->year])
+                ->when($today->month === 12, fn ($years) => $years->push($today->year + 1))
+                ->unique()
+                ->filter(fn (int $year) => $year >= 2000 && $year <= 2100 && ! $activeYears->containsStrict($year))
+                ->sort()->values()->all();
+
+            if ($availableYears === []) {
+                return redirect()->route('financial-plans.index')
+                    ->with('error', 'Şu anda yeni bir aidat planı oluşturulabilecek yıl yok.');
+            }
+            if (! in_array($selectedYear, $availableYears, true)) {
+                $selectedYear = $availableYears[0];
+            }
+
             $plan->apartment_id = $apartment->id;
             $plan->plan_year = $selectedYear;
             $plan->due_type = 'aidat';
@@ -61,14 +82,12 @@ class DuePlanController extends Controller
             $plan->is_active = true;
         }
 
-        $units = Unit::query()
-            ->where('apartment_id', $apartment->id)
-            ->orderBy('unit_no')
-            ->get(['id', 'unit_no', 'block', 'square_meters', 'share_coefficient']);
-
-        $periods = $this->buildPeriodsList($plan, $units);
-
+        $periods = $this->buildPeriodsList($plan);
         $currentPeriod = now()->format('Y-m');
+        $planLocked = $plan->exists && ! $this->hasEditablePeriod($periods, $currentPeriod);
+        $planComplete = $periods !== [] && collect($periods)->every(fn (array $period) => $period['status'] === 'complete');
+        $editing = ! $planLocked && (! $plan->exists || $request->boolean('edit') || $request->session()->get('errors')?->any());
+        $distributionPreview = $editing ? null : app(AidatPlanSummary::class)->distributionPreview($plan);
         $shouldPromptGenerate = session('prompt_generate_period') === $currentPeriod
             && $plan->exists
             && $plan->is_active
@@ -78,15 +97,25 @@ class DuePlanController extends Controller
             'plan',
             'plans',
             'apartment',
-            'units',
             'periods',
+            'planComplete',
+            'planLocked',
+            'editing',
+            'distributionPreview',
             'currentPeriod',
             'shouldPromptGenerate',
             'selectedYear',
+            'availableYears',
         ));
     }
 
-    private function buildPeriodsList(DuePlan $plan, $units): array
+    private function hasEditablePeriod(array $periods, string $currentPeriod): bool
+    {
+        return collect($periods)->contains(fn (array $period) => $period['period'] >= $currentPeriod
+            && ! in_array($period['status'], ['complete', 'skipped'], true));
+    }
+
+    private function buildPeriodsList(DuePlan $plan): array
     {
         if (! $plan->exists || ! $plan->start_date || ! $plan->end_date) {
             return [];
@@ -101,7 +130,9 @@ class DuePlanController extends Controller
             $period = $cursor->format('Y-m');
             $periodDate = $cursor->copy();
             $batch = $plan->batches->firstWhere('period', $period);
-            $reconciliation = $this->aidatReconciliation->reconcile($plan, $period);
+            $reconciliation = $plan->round_to_integer
+                ? app(AidatPlanSummary::class)->period($plan, $period)
+                : $this->aidatReconciliation->reconcile($plan, $period);
             $activeCount = count($reconciliation['completed_account_ids']);
             $expectedCount = $reconciliation['target_accounts']->count();
 
@@ -196,7 +227,9 @@ class DuePlanController extends Controller
         abort_unless($pending && is_string($request->input('confirmation_token')) && hash_equals($pending['token'], $request->input('confirmation_token'))
             && $pending['user_id'] === auth()->id() && $pending['apartment_id'] === $apartment->id && $pending['expires_at'] >= now()->timestamp, 419);
         return DB::transaction(function () use ($request, $duePlan, $period, $key, $pending, $unitId) {
+            $apartment = \App\Models\Apartment::query()->lockForUpdate()->findOrFail($duePlan->apartment_id);
             $plan = DuePlan::whereKey($duePlan->id)->lockForUpdate()->firstOrFail();
+            $plan->setRelation('apartment', $apartment);
             $inspection = $this->inspectionSummary($plan, $period);
             if (! $inspection['can_complete'] || ! hash_equals($pending['fingerprint'], hash('sha256', json_encode($inspection)))) {
                 return $this->inspectionView($request, $plan, $period, $inspection, true);
@@ -258,6 +291,37 @@ class DuePlanController extends Controller
             ->with('status', "{$period} dönemi için {$createdCount} eksik aidat oluşturuldu.");
     }
 
+    public function previewDistribution(Request $request, CurrentApartment $currentApartment)
+    {
+        $apartment = $this->resolveApartment($currentApartment);
+        abort_if($apartment instanceof \Illuminate\Http\RedirectResponse, 403);
+        $input = $request->validate([
+            'plan_year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'plan_id' => ['nullable', 'integer', 'min:1'],
+            'monthly_amount' => $this->monthlyAmountRules($request->boolean('round_to_integer')),
+            'distribution_type' => ['required', Rule::in(['equal', 'square_meters', 'share_coefficient'])],
+            'round_to_integer' => ['required', 'boolean'],
+        ], ['monthly_amount.multiple_of' => 'Tam TL dağıtımında aylık toplamı kuruşsuz girin.']);
+        $plan = $request->filled('plan_id')
+            ? DuePlan::where('apartment_id', $apartment->id)->where('plan_year', $input['plan_year'])->findOrFail($input['plan_id'])
+            : new DuePlan(['apartment_id' => $apartment->id, 'plan_year' => $input['plan_year']]);
+        $plan->fill([
+            'amount_type' => 'monthly',
+            'monthly_amount' => $input['monthly_amount'],
+            'distribution_type' => $input['distribution_type'],
+            'round_to_integer' => $input['round_to_integer'],
+        ])->setRelation('apartment', $apartment);
+
+        return response()->json(app(AidatPlanSummary::class)->distributionPreview($plan));
+    }
+
+    private function monthlyAmountRules(bool $wholeLira): array
+    {
+        return $wholeLira
+            ? ['required', 'numeric', 'min:1', 'max:99999999', 'multiple_of:1']
+            : ['required', 'numeric', 'min:0.01'];
+    }
+
     public function store(Request $request, CurrentApartment $currentApartment)
     {
         $apartment = $this->resolveApartment($currentApartment);
@@ -299,7 +363,7 @@ class DuePlanController extends Controller
             'plan_year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'plan_id' => ['nullable', 'integer', Rule::exists('due_plans', 'id')->where('apartment_id', $apartment->id)->where('plan_year', $request->input('plan_year'))],
             'creating_new' => ['sometimes', 'boolean'],
-            'monthly_amount' => ['required', 'numeric', 'min:0.01'],
+            'monthly_amount' => $this->monthlyAmountRules($request->boolean('round_to_integer')),
             'distribution_type' => ['required', Rule::in(['equal', 'square_meters', 'share_coefficient'])],
             'round_to_integer' => ['nullable', 'boolean'],
             'due_day' => ['required', 'integer', 'min:1', 'max:28'],
@@ -308,7 +372,7 @@ class DuePlanController extends Controller
             'current_month_action' => ['nullable', Rule::in(['create', 'skip'])],
             'description' => ['nullable', 'string', 'max:255'],
             'is_active' => ['boolean'],
-        ]);
+        ], ['monthly_amount.multiple_of' => 'Tam TL dağıtımında aylık toplamı kuruşsuz girin.']);
 
         $planYear = (int) $validated['plan_year'];
         $generationMode = DuePlan::GENERATION_ON_SCHEDULE;
@@ -346,6 +410,9 @@ class DuePlanController extends Controller
             }
             $plan = null;
         }
+        if ($plan && ! $this->hasEditablePeriod($this->buildPeriodsList($plan), now()->format('Y-m'))) {
+            return redirect()->route('due-plans.index', $plan->pageParameters())->with('error', self::CLOSED_PLAN_MESSAGE);
+        }
         if ($request->boolean('is_active', true) && DuePlan::where('apartment_id', $apartment->id)->where('plan_year', $planYear)
             ->where('is_active', true)->when($plan, fn ($query) => $query->whereKeyNot($plan->id))->exists()) {
             throw ValidationException::withMessages(['is_active' => 'Bu yıl için başka bir aktif aidat planı var.']);
@@ -373,6 +440,9 @@ class DuePlanController extends Controller
                     throw ValidationException::withMessages(['plan_year' => 'Bu yıl için aktif bir aidat planı zaten var.']);
                 }
                 $plan = null;
+            }
+            if ($plan && ! $this->hasEditablePeriod($this->buildPeriodsList($plan), now()->format('Y-m'))) {
+                throw ValidationException::withMessages(['plan_year' => self::CLOSED_PLAN_MESSAGE]);
             }
             $latest = $plan ? clone $plan : new DuePlan();
             $latest->fill($payload)->setRelation('apartment', $apartment);
@@ -546,7 +616,9 @@ class DuePlanController extends Controller
     public function createDuesForPeriod(DuePlan $duePlan, string $period, ?string $customDescription = null, bool $allowPartial = true): int
     {
         return DB::transaction(function () use ($duePlan, $period, $customDescription, $allowPartial) {
+            $apartment = \App\Models\Apartment::query()->lockForUpdate()->findOrFail($duePlan->apartment_id);
             $lockedPlan = DuePlan::query()->lockForUpdate()->findOrFail($duePlan->id);
+            $lockedPlan->setRelation('apartment', $apartment);
             return $this->createLockedPeriod($lockedPlan, $period, $customDescription, $allowPartial);
         });
     }
@@ -582,7 +654,7 @@ class DuePlanController extends Controller
         }
 
         $dueDate = $periodDate->copy()->setDay(min($duePlan->due_day, $periodDate->daysInMonth));
-        $batchDescription = $customDescription ?: $periodDate->copy()->locale('tr')->isoFormat('YYYY MMMM').' - Genel Aidat';
+        $batchDescription = $customDescription ?: DuePlan::defaultPeriodDescription($periodDate);
         $count = count($unitAccounts);
         $snapshot = $reconciliation['snapshot'];
         $sourceAmount = $reconciliation['source_amount'];
@@ -613,6 +685,9 @@ class DuePlanController extends Controller
             foreach ($unitAccounts as $item) {
                 $amount = $snapshot[$item['unit']->id];
                 $due = Due::create([
+                    ...app(LateCompensationScope::class)->dueAttributes(
+                        $duePlan->apartment, DueProductionSource::AidatPlan, $duePlan->due_type, $category->id,
+                    ),
                     'apartment_id' => $duePlan->apartment_id,
                     'due_batch_id' => $batch->id,
                     'unit_id' => $item['unit']->id,

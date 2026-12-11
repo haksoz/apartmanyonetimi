@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -32,7 +34,7 @@
             <div class="col-span-2 min-w-0 sm:col-span-1">
                 <label for="board-audience" class="mb-1 block text-xs text-slate-500">Tablo</label>
                 <select name="due_type" id="board-audience" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto">
-                    <option value="aidat" @selected($reportDueType === 'aidat')>Aidat Borç Tablosu</option>
+                    <option value="aidat" @selected($reportDueType === 'aidat')>Daire Sakini Borç Tablosu</option>
                     <option value="malik_payi" @selected($reportDueType === 'malik_payi')>Kat Maliki Borç Tablosu</option>
                 </select>
             </div>
@@ -175,7 +177,10 @@
                                 </td>
                             @endforeach
                             <td class="px-4 py-3 text-right align-top">
-                                <span class="inline-block whitespace-nowrap rounded-lg border px-2.5 py-1 text-[15px] font-semibold tabular-nums {{ $data['remaining'] > 0 ? 'border-red-200 bg-red-50 text-red-600' : 'border-slate-200 bg-slate-50 text-slate-400' }}">{{ $data['remaining'] > 0 ? number_format($data['remaining'], 2, ',', '.') . ' ₺' : '—' }}</span>
+                                <span class="inline-block whitespace-nowrap rounded-lg border px-2.5 py-1 text-[15px] font-semibold tabular-nums {{ $data['remaining'] > 0 ? 'border-red-200 bg-red-50 text-red-600' : 'border-slate-200 bg-slate-50 text-slate-400' }}">{{ $data['remaining'] > 0 ? number_format($data['remaining'], 2, ',', '.') . ' ₺' : '—' }}</span>@include('late-compensation._payable', ['summary' => [
+        'remaining_compensation' => (int) round($data['compensation'] * 100),
+        'total' => (int) round(($data['remaining'] + $data['compensation']) * 100),
+    ]])
                             </td>
                         </tr>
                     @empty

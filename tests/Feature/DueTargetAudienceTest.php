@@ -85,7 +85,17 @@ class DueTargetAudienceTest extends TestCase
     {
         [$apartment, $unit, $owner] = $this->fixture();
         $this->get(route('dues.create'))->assertOk()->assertViewIs('dues.select-type')
-            ->assertSee('Borç Türünü Seçin')->assertSee('data-due-picker-type="aidat"', false);
+            ->assertSee('Borç Türünü Seçin')
+            ->assertSeeTextInOrder([
+                'Daire Sakini Borcu',
+                'Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.',
+                'Varsa kiracıya, yoksa kat malikine',
+                'Kat Maliki Borcu',
+                'Demirbaş ve bina yatırımları gibi giderler için borçlandırma.',
+                'yalnızca kat malikine',
+            ])
+            ->assertSee('data-due-picker-type="aidat"', false)
+            ->assertSee('data-due-picker-type="malik_payi"', false);
         foreach (['aidat', 'malik_payi'] as $type) {
             $this->get(route('dues.create', ['account_id' => $owner->id, 'due_type' => $type]))
                 ->assertOk()->assertViewIs('dues.create')
@@ -107,7 +117,7 @@ class DueTargetAudienceTest extends TestCase
             'type' => 'tenant', 'name' => 'Tenant', 'is_active' => true]);
         $this->withSession(['_old_input' => []])->get(route('dues.create', ['account_id' => $tenant->id]))
             ->assertOk()->assertViewIs('dues.select-type')->assertViewHas('pickerTenant', true)
-            ->assertSee('Kiracı hesabına Kat Maliki Payı yazılamaz.');
+            ->assertSee('Kiracı hesabına Kat Maliki Borcu yazılamaz.');
         $this->getJson(route('dues.create', ['account_id' => $tenant->id, 'due_type' => 'malik_payi']))
             ->assertUnprocessable()->assertJsonValidationErrors('account_id');
     }

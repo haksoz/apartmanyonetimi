@@ -15,6 +15,7 @@
         $labelLower = $isTahsilat ? 'tahsilat' : 'ödeme';
 
         $labelAccusative = $isTahsilat ? 'Tahsilatı' : 'Ödemeyi';
+        $canIssueReceipt = $payment->canIssueCollectionReceipt();
 
         $hasDueAllocations = $payment->allocations->contains(fn ($allocation) => $allocation->due_id !== null);
         $linkedRecordsLabel = $hasDueAllocations ? 'aidatlar' : 'giderler';
@@ -24,30 +25,16 @@
 
     {{-- Header --}}
 
-    <div class="mb-3 flex flex-row items-center justify-between gap-2 min-w-0 sm:gap-3">
+    <div class="mb-3 flex min-w-0 items-center gap-2 sm:gap-3 justify-end">
 
-        <div class="min-w-0 flex-1">
-
-            <h1 class="text-2xl font-bold text-slate-950">
-                <a href="{{ route('ledger.index') }}" class="hover:text-slate-600">{{ $label }}</a>
-            </h1>
-
-            @if ($payment->account)
-                <div class="mt-1">
-                    <a href="{{ route('accounts.show', $payment->account) }}" class="text-base font-semibold text-slate-800 hover:text-emerald-600">
-                        {{ $payment->account->name }}
-                        @if ($payment->account->unit)
-                            - Daire {{ str_pad($payment->account->unit->unit_no, 2, '0', STR_PAD_LEFT) }}
-                        @endif
-                    </a>
-                </div>
-            @endif
-
-        </div>
+        <p class="mr-auto text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">{{ $label }}</p>
 
         <div class="flex items-center justify-end gap-2 shrink-0">
         {{-- Masaüstü butonlar --}}
         <div class="hidden lg:flex flex-wrap items-center gap-2">
+            @if ($canIssueReceipt)
+                <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Tahsilat Makbuzu</a>
+            @endif
 
             @if ($payment->unallocated_amount > 0)
 
@@ -86,6 +73,9 @@
                 </svg>
             </summary>
             <div class="absolute right-0 top-full z-20 mt-2 flex w-44 flex-col gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-200">
+                @if ($canIssueReceipt)
+                    <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="block w-full rounded-xl bg-slate-950 px-4 py-2.5 text-left text-sm font-semibold text-white hover:bg-slate-800">Tahsilat Makbuzu</a>
+                @endif
 
                 @if ($payment->unallocated_amount > 0)
 
@@ -132,110 +122,43 @@
 
     @php $cashTx = $payment->cashTransactions->first(); @endphp
 
-    <div class="rounded-2xl bg-white shadow-sm mb-6 overflow-hidden">
+    @include('payments._payment-summary')
 
-        <div class="p-4 md:p-6 border-b border-slate-100">
-
-            <div class="mb-4">
-                <div class="text-xl font-bold text-slate-900">{{ $payment->description ?: '-' }}</div>
-            </div>
-
-            <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
-                <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Tutar</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-slate-900 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($payment->amount, 2, ',', '.') }} TL</div>
+    @if ($discountDecision = $settlementWaivers->first())
+        <section class="mb-6 rounded-2xl bg-white p-4 shadow-sm md:p-6">
+            <h2 class="text-lg font-semibold text-slate-900">Gecikme Tazminatı İndirimi</h2>
+            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-8">
+                <div>
+                    <dt class="text-slate-500">Toplam indirim</dt>
+                    <dd class="font-semibold tabular-nums text-slate-900">{{ number_format($discountByDue->sum(), 2, ',', '.') }} TL</dd>
                 </div>
-                <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
-                    <div class="text-xs font-medium text-emerald-700 sm:text-sm">Bağlanan</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($payment->allocated_amount, 2, ',', '.') }} TL</div>
+                <div>
+                    <dt class="text-slate-500">Gerekçe</dt>
+                    <dd class="whitespace-pre-wrap break-words">{{ $discountDecision->reason }}</dd>
                 </div>
-                <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $payment->unallocated_amount > 0 ? 'bg-amber-50 sm:border-amber-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50' }}">
-                    <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Kalan Bakiye</div>
-                    <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight {{ $payment->unallocated_amount > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($payment->unallocated_amount, 2, ',', '.') }} TL</div>
-                </div>
-            </div>
-
-                <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 text-sm">
-
-                    @if ($payment->account)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500 shrink-0">Hesap</div>
-                            <div class="font-semibold text-slate-900 text-right">
-                                <a href="{{ route('accounts.show', $payment->account) }}" class="hover:text-emerald-600 hover:underline">{{ $payment->account->name }}</a>
-                                @if ($payment->account->unit)
-                                    - Daire {{ str_pad($payment->account->unit->unit_no, 2, '0', STR_PAD_LEFT) }}
-                                @endif
-                            </div>
-                        </div>
-                    @endif
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500 shrink-0">{{ $label }} Tarihi</div>
-                        <div class="font-semibold text-slate-900 text-right">{{ $payment->payment_date?->format('d.m.Y') ?? '-' }}</div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                        <div class="text-xs text-slate-500 shrink-0">Durum</div>
-                        <div class="font-semibold text-slate-900 text-right">
-                            @if ($payment->unallocated_amount <= 0)
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200">Tam Tahsis</span>
-                            @elseif ($payment->allocated_amount > 0)
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-amber-50 text-amber-600 border border-amber-200">Kısmen Tahsis</span>
-                            @else
-                                <span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">Tahsis Bekliyor</span>
-                            @endif
-                        </div>
-                    </div>
-
-                    @if ($payment->reference_number)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500 shrink-0">Referans</div>
-                            <div class="font-semibold text-slate-900 text-right">{{ $payment->reference_number }}</div>
-                        </div>
-                    @endif
-
-                    @if ($cashTx)
-                        <div class="flex items-center justify-between gap-3 bg-white px-4 py-3">
-                            <div class="text-xs text-slate-500 shrink-0">Kasa Hareketi</div>
-                            <div class="font-semibold text-slate-900 text-right">
-                                <a href="{{ route('cash.show', $cashTx) }}" class="text-blue-700 hover:text-blue-800 hover:underline">
-                                    {{ $cashTx->reference_number }} — {{ $cashTx->cashBox?->name }}
-                                </a>
-                            </div>
-                        </div>
-                    @endif
-
-                </div>
-
-        </div>
-
-
-    </div>
-
-
+            </dl>
+        </section>
+    @endif
 
     {{-- Allocations Section --}}
 
-    <div class="rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
+    <div id="payment-allocations" class="scroll-mt-20 rounded-2xl bg-white p-4 md:p-6 shadow-sm mb-6">
 
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
             <h2 class="text-lg font-semibold text-slate-950">{{ $isTahsilat ? 'Tahsilatın Dağıtıldığı Aidatlar' : 'Bağlı Giderler' }}</h2>
 
-            <form id="bulk-destroy-allocations-form" method="POST" action="{{ route('payments.allocations.bulk-destroy', $payment) }}" class="md:hidden">
-                @csrf
-                @method('DELETE')
-                <input type="hidden" name="redirect_to" value="{{ request()->fullUrl() }}">
-                <button type="submit" id="bulk-destroy-allocations-btn"
-                    class="w-full rounded-xl px-4 py-2 text-sm font-semibold transition-colors bg-slate-200 text-slate-400 cursor-not-allowed" disabled
-                    onclick="return confirm('Seçili tahsisler geri alınsın mı?')">
-                    Seçilenleri Geri Al &mdash; <span id="selected-allocation-count">0</span> tahsis / <span id="selected-allocation-total">0,00</span> TL
-                </button>
-            </form>
         </div>
 
         @if ($payment->allocations->isEmpty())
 
-            <div class="py-6 text-sm text-slate-500">Bu {{ $labelLower }} henüz herhangi bir borca tahsis edilmedi.</div>
+            <div class="flex flex-col items-center gap-3 rounded-xl bg-slate-50 px-4 py-7 text-center sm:flex-row sm:gap-4 sm:px-5 sm:py-5 sm:text-left">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500">
+                    <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 4h12v16l-3-2-3 2-3-2-3 2V4ZM9 8h6m-6 4h6" />
+                    </svg>
+                </span>
+                <p class="text-sm font-medium text-slate-600">{{ $isTahsilat ? 'Bu tahsilat henüz herhangi bir borca tahsis edilmedi.' : 'Bu ödeme henüz herhangi bir gidere tahsis edilmedi.' }}</p>
+            </div>
 
         @else
 
@@ -255,7 +178,6 @@
 
                             <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
 
-                            <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500"></th>
 
                         </tr>
 
@@ -280,7 +202,13 @@
                                         {{ $allocation->due->description ?: 'Aidat' }}
                                     </td>
 
-                                    <td class="px-5 py-4 text-right font-semibold text-slate-900 tabular-nums">{{ number_format($allocation->amount, 2, ',', '.') }} TL</td>
+                                    <td class="px-5 py-4 text-right font-semibold text-slate-900 tabular-nums">{{ number_format($allocation->amount, 2, ',', '.') }} TL
+    @if ($allocation->due_id && $allocation->late_compensation_amount > 0)
+        <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
+        <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
+    @endif
+    @include('payments._allocation-discount')
+    </td>
 
                                     <td class="px-5 py-4">
 
@@ -292,13 +220,6 @@
 
                                     </td>
 
-                                    <td class="px-5 py-4 text-right">
-                                        <form method="POST" action="{{ route('payments.allocations.destroy', [$payment, $allocation]) }}" onsubmit="return confirm('Bu tahsis geri alınsın mı?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Geri Al</button>
-                                        </form>
-                                    </td>
 
                                 @elseif ($allocation->expense_id && $allocation->expense)
 
@@ -313,7 +234,11 @@
                                         {{ $allocation->expense->description ?: ($allocation->expense->category ?? 'Gider') }}
                                     </td>
 
-                                    <td class="px-5 py-4 text-right font-semibold text-slate-900 tabular-nums">{{ number_format($allocation->amount, 2, ',', '.') }} TL</td>
+                                    <td class="px-5 py-4 text-right font-semibold text-slate-900 tabular-nums">{{ number_format($allocation->amount, 2, ',', '.') }} TL
+    @if ($allocation->due_id && $allocation->late_compensation_amount > 0)
+        <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
+        <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
+    @endif</td>
 
                                     <td class="px-5 py-4">
 
@@ -325,13 +250,6 @@
 
                                     </td>
 
-                                    <td class="px-5 py-4 text-right">
-                                        <form method="POST" action="{{ route('payments.allocations.destroy', [$payment, $allocation]) }}" onsubmit="return confirm('Bu tahsis geri alınsın mı?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Geri Al</button>
-                                        </form>
-                                    </td>
 
                                 @endif
 
@@ -348,11 +266,6 @@
                     @foreach ($payment->allocations as $allocation)
                         @if ($allocation->due_id && $allocation->due)
                             <div class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors">
-                                <input type="checkbox" class="allocation-checkbox rounded shrink-0"
-                                       name="allocation_ids[]"
-                                       value="{{ $allocation->id }}"
-                                       data-amount="{{ $allocation->amount }}"
-                                       onclick="event.stopPropagation()">
                                 <a href="{{ route('dues.show', $allocation->due) }}" class="flex-1 min-w-0 flex items-center justify-between gap-3">
                                     <div class="min-w-0">
                                         <div class="text-xs text-slate-500 mb-0.5">Aidat</div>
@@ -362,16 +275,16 @@
                                     </div>
                                     <div class="shrink-0 text-sm font-semibold text-slate-900">
                                         {{ number_format($allocation->amount, 2, ',', '.') }} TL
+    @if ($allocation->due_id && $allocation->late_compensation_amount > 0)
+        <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
+        <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
+    @endif
+                                        @include('payments._allocation-discount')
                                     </div>
                                 </a>
                             </div>
                         @elseif ($allocation->expense_id && $allocation->expense)
                             <div class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors">
-                                <input type="checkbox" class="allocation-checkbox rounded shrink-0"
-                                       name="allocation_ids[]"
-                                       value="{{ $allocation->id }}"
-                                       data-amount="{{ $allocation->amount }}"
-                                       onclick="event.stopPropagation()">
                                 <a href="{{ route('expenses.show', $allocation->expense) }}" class="flex-1 min-w-0 flex items-center justify-between gap-3">
                                     <div class="min-w-0">
                                         <div class="text-xs text-slate-500 mb-0.5">Gider</div>
@@ -381,6 +294,10 @@
                                     </div>
                                     <div class="shrink-0 text-sm font-semibold text-slate-900">
                                         {{ number_format($allocation->amount, 2, ',', '.') }} TL
+    @if ($allocation->due_id && $allocation->late_compensation_amount > 0)
+        <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
+        <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
+    @endif
                                     </div>
                                 </a>
                             </div>
@@ -420,7 +337,11 @@
                                         @endif
                                     </div>
                                 </div>
-                                <div class="shrink-0 font-semibold text-slate-900 tabular-nums">{{ number_format($allocation->amount, 2, ',', '.') }} TL</div>
+                                <div class="shrink-0 font-semibold text-slate-900 tabular-nums">{{ number_format($allocation->amount, 2, ',', '.') }} TL
+    @if ($allocation->due_id && $allocation->late_compensation_amount > 0)
+        <div class="text-xs">Ana para {{ number_format($allocation->principal_amount, 2, ',', '.') }} TL</div>
+        <div class="text-xs">Gecikme Tazminatı {{ number_format($allocation->late_compensation_amount, 2, ',', '.') }} TL</div>
+    @endif</div>
                             </div>
                         @endforeach
                     </div>
@@ -445,35 +366,6 @@
             document.getElementById('delete-payment-modal')?.addEventListener('click', function(e) {
                 if (e.target === this) this.classList.add('hidden');
             });
-
-            (function(){
-                const btn = document.getElementById('bulk-destroy-allocations-btn');
-                const countEl = document.getElementById('selected-allocation-count');
-                const totalEl = document.getElementById('selected-allocation-total');
-                if (!btn) return;
-
-                const updateBtn = () => {
-                    const checked = document.querySelectorAll('.allocation-checkbox:checked');
-                    let total = 0;
-                    checked.forEach(cb => total += parseFloat(cb.dataset.amount));
-                    countEl.textContent = checked.length;
-                    totalEl.textContent = total.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-
-                    if (checked.length > 0) {
-                        btn.disabled = false;
-                        btn.classList.remove('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                        btn.classList.add('bg-red-600', 'text-white', 'hover:bg-red-700', 'cursor-pointer');
-                    } else {
-                        btn.disabled = true;
-                        btn.classList.remove('bg-red-600', 'text-white', 'hover:bg-red-700', 'cursor-pointer');
-                        btn.classList.add('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                    }
-                };
-
-                document.querySelectorAll('.allocation-checkbox').forEach(cb => {
-                    cb.addEventListener('change', updateBtn);
-                });
-            })();
         </script>
     @endif
 

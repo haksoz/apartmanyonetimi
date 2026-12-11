@@ -1,287 +1,214 @@
-@if ($plan?->exists)
-    <input id="plan_year" name="plan_year" type="hidden" value="{{ $plan->plan_year }}">
+@php
+    $formYear = $plan->exists ? $plan->plan_year : (int) old('plan_year', $selectedYear);
+    if (! $plan->exists && ! in_array($formYear, $availableYears, true)) {
+        $formYear = $selectedYear;
+    }
+@endphp
+
+@if ($plan->exists)
     <input name="plan_id" type="hidden" value="{{ $plan->id }}">
 @else
     <input name="creating_new" type="hidden" value="1">
 @endif
 
-<section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-    <h2 class="mb-4 text-sm font-semibold text-slate-700">Plan Bilgileri</h2>
-    <div>
-        <div>
-            <p class="mb-2 text-sm font-medium text-slate-600">Plan Adı</p>
-            <p class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">{{ $plan?->name ?: 'Aidat Kararı' }}</p>
-            <p class="mt-1 text-xs text-slate-500">Plan adı otomatik belirlenir.</p>
-        </div>
-    </div>
-    <div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3">
-    @unless ($plan?->exists)
-        <div class="col-span-2 min-w-0 md:col-span-1">
-            <label for="plan_year" class="mb-2 block text-sm font-medium text-slate-600">Takvim Yılı</label>
-            <input id="plan_year" name="plan_year" type="number" min="2000" max="2100" required value="{{ old('plan_year', $selectedYear ?? now()->year) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none">
-            <p class="mt-1 text-xs text-slate-500">1 Ocak–31 Aralık. Her yıl için tek aktif plan.</p>
-            @error('plan_year')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
-        </div>
-    @endunless
+@if ($plan->exists || count($availableYears) === 1)
+    <input id="plan_year" name="plan_year" type="hidden" value="{{ $formYear }}">
+@endif
 
-    @if ($plan?->exists)
-        <div class="col-span-2 md:col-span-1"><p class="mb-2 text-sm font-medium text-slate-600">Takvim Yılı</p><p class="text-sm font-semibold text-slate-800">{{ $plan->plan_year }}</p><p class="mt-1 text-xs text-slate-500">1 Ocak–31 Aralık.</p></div>
-    @endif
-            <div>
-                <label for="generate_day" class="mb-2 block text-sm font-medium text-slate-600">Oluşturma Günü</label>
-                <input id="generate_day" name="generate_day" type="number" min="1" max="28" required value="{{ old('generate_day', $plan?->generate_day ?? 1) }}" aria-describedby="generate-day-help" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none">
-                <p id="generate-day-help" class="mt-1 text-xs text-slate-500">Her ayın 1–28. günü.</p>
-                @error('generate_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
-            </div>
-            <div>
-                <label for="due_day" class="mb-2 block text-sm font-medium text-slate-600">Son Ödeme Günü</label>
-                <input id="due_day" name="due_day" type="number" min="1" max="28" required value="{{ old('due_day', $plan?->due_day ?? 20) }}" aria-describedby="due-day-help" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none">
-                <p id="due-day-help" class="mt-1 text-xs text-slate-500">Her ayın 1–28. günü.</p>
-                @error('due_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
-            </div>
+<div class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+    <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="aidat-settings-title">
+        <h2 id="aidat-settings-title" class="text-base font-semibold text-slate-900">İşlem Bilgileri</h2>
 
-    </div>
-</section>
-<section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-    <h2 class="mb-4 text-sm font-semibold text-slate-700">Açıklama</h2>
-    <div class="rounded-xl bg-slate-50 p-3">
-        <p class="mb-1 text-xs font-medium text-slate-500">Oluşacak Aidat Açıklaması</p>
-        <p id="aidat-description-example" class="break-words text-sm font-semibold text-slate-800">{{ $plan?->plan_year ?? $selectedYear ?? now()->year }} {{ now()->locale('tr')->isoFormat('MMMM') }} - Genel Aidat</p>
-        <p class="mt-1 text-xs text-slate-500">Ay ve yıl döneme göre güncellenir.</p>
-    </div>
-</section>
-<section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-    <h2 class="mb-4 text-sm font-semibold text-slate-700">İşlem Bilgileri</h2>
-    <div class="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        @if (! $plan->exists && count($availableYears) > 1)
+            <div class="mt-4 sm:max-w-48">
+                <label for="plan_year" class="mb-1.5 block text-sm font-medium text-slate-700">Takvim Yılı</label>
+                <select id="plan_year" name="plan_year" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                    @foreach ($availableYears as $year)
+                        <option value="{{ $year }}" @selected($year === $formYear)>{{ $year }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+        @error('plan_year')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
-                <label for="monthly_amount" class="mb-2 block text-sm font-medium text-slate-600">Aylık Dağıtılacak Toplam Tutar</label>
+                <label for="monthly_amount" class="mb-1.5 block text-sm font-medium text-slate-700">Aylık Dağıtılacak Toplam Tutar</label>
                 <div class="relative">
-                    <input id="monthly_amount" name="monthly_amount" type="number" min="0.01" step="0.01" required value="{{ old('monthly_amount', $plan?->monthly_amount) }}" placeholder="0,00" class="w-full rounded-xl border border-slate-300 py-3 pl-4 pr-12 text-sm font-semibold focus:border-emerald-500 focus:outline-none">
-                    <span class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-slate-400">₺</span>
+                    <input id="monthly_amount" name="monthly_amount" type="number" min="0.01" step="0.01" required value="{{ old('monthly_amount', $plan->monthly_amount) }}" placeholder="0,00" class="w-full rounded-xl border border-slate-300 py-2.5 pl-3 pr-10 text-sm font-semibold focus:border-emerald-500 focus:outline-none">
+                    <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500" aria-hidden="true">₺</span>
                 </div>
                 @error('monthly_amount')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
-            <div class="min-w-0">
-                <label for="distribution_type" class="mb-2 block text-sm font-medium text-slate-600">Dağıtım Yöntemi</label>
-                <select id="distribution_type" name="distribution_type" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none">
-                    <option value="equal" @selected(old('distribution_type', $plan?->distribution_type ?? 'equal') === 'equal')>Eşit dağıtım</option>
-                    <option value="square_meters" @selected(old('distribution_type', $plan?->distribution_type) === 'square_meters')>Metrekareye göre</option>
-                    <option value="share_coefficient" @selected(old('distribution_type', $plan?->distribution_type) === 'share_coefficient')>Gider Dağıtım Katsayısına Göre</option>
+            <div>
+                <label for="distribution_type" class="mb-1.5 block text-sm font-medium text-slate-700">Dağıtım Yöntemi</label>
+                <select id="distribution_type" name="distribution_type" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                    <option value="equal" @selected(old('distribution_type', $plan->distribution_type ?? 'equal') === 'equal')>Eşit dağıtım</option>
+                    <option value="square_meters" @selected(old('distribution_type', $plan->distribution_type) === 'square_meters')>Metrekareye göre</option>
+                    <option value="share_coefficient" @selected(old('distribution_type', $plan->distribution_type) === 'share_coefficient')>Gider Dağıtım Katsayısına Göre</option>
                 </select>
+                @error('distribution_type')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
-            <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap py-3 text-sm text-slate-600 md:mt-7">
-                <input id="round_to_integer" name="round_to_integer" type="checkbox" value="1" @checked(old('round_to_integer', $plan?->round_to_integer)) class="h-4 w-4 rounded border-slate-300 accent-emerald-600">
-                Tamsayıya yuvarla
-            </label>
-    </div>
-    <div class="space-y-3">
-        @error('distribution_type')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
-        @error('round_to_integer')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
-        <div id="calc-summary" class="hidden text-sm font-medium text-slate-600"></div>
-        <div id="distribution-preview" class="hidden overflow-hidden rounded-xl border border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-                <span class="text-xs font-semibold text-slate-600">Dağıtım Önizlemesi</span>
-                <span id="preview-total-label" class="text-xs text-slate-500"></span>
+        </div>
+        <input type="hidden" name="round_to_integer" value="0">
+        <label class="mt-3 inline-flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-700">
+            <input id="round_to_integer" name="round_to_integer" type="checkbox" value="1" @checked(old('round_to_integer', $plan->round_to_integer)) class="h-4 w-4 rounded border-slate-300 accent-emerald-600">
+            Toplamı koruyarak tam TL dağıt
+        </label>
+        @error('round_to_integer')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+
+        <div id="distribution-preview" class="mt-3 hidden overflow-hidden rounded-xl border border-emerald-200" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5">
+                <h3 class="text-sm font-semibold text-emerald-950">Dağıtım Önizlemesi</h3>
+                <span id="preview-total-label" class="text-xs text-emerald-900"></span>
             </div>
-            <div id="preview-warning" class="hidden border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-700"></div>
+            <div id="preview-warning" class="hidden border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800"></div>
             <div id="preview-groups" class="divide-y divide-slate-100"></div>
         </div>
-    </div>
 
-    <div class="mt-4 rounded-xl bg-slate-50 p-3">
-        <p class="mb-1 text-xs font-medium text-slate-500">Borçlanacak Kişiler</p>
-        <p class="text-sm text-slate-700">İlgili dönemde kiracı varsa kiracıya, yoksa malike borçlandırılır.</p>
-        <p class="mt-2 text-xs text-slate-500">Borç Türü: Aidat</p>
-        <p class="mt-1 text-xs text-slate-500">Kategori: {{ $apartment->defaultAidatCategory?->name ?? 'Genel Aidat (tanımlı değil)' }}</p>
-    </div>
-</section>
-<section class="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-    <h2 class="mb-4 text-sm font-semibold text-slate-700">Oluşturma ve Durum</h2>
-    <div class="mb-4">
-        <p class="mb-2 text-sm font-medium text-slate-600">Oluşturma Yöntemi</p>
-        <p class="inline-flex items-start gap-2 text-sm text-slate-700">@include('financial-plans._clock') <span>Zamanı geldikçe oluşturulur.</span></p>
-        <p class="mt-1 text-xs text-slate-500">Aidatlar her ay oluşturma gününde otomatik oluşturulur.</p>
-    </div>
-    <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
-        <div>
-            <label for="is_active" class="text-sm font-medium text-slate-700">Plan Durumu</label>
-            <p id="active-help" class="mt-1 text-xs text-slate-500">Pasif planda aidat oluşturulmaz.</p>
+        <div class="mt-5 border-t border-slate-100 pt-4">
+            <h3 class="text-sm font-semibold text-slate-900">Oluşturma ve Durum</h3>
+            <p id="aidat-days-help" class="mt-1 text-xs text-slate-600">Her iki alan için ayın 1–28. günleri seçilebilir.</p>
+            <div class="mt-3 grid grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                    <label for="generate_day" class="mb-1.5 block text-sm font-medium text-slate-700">Oluşturma Günü</label>
+                    <input id="generate_day" name="generate_day" type="number" min="1" max="28" required value="{{ old('generate_day', $plan->generate_day ?? 1) }}" aria-describedby="aidat-days-help" class="w-full max-w-36 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                    @error('generate_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="due_day" class="mb-1.5 block text-sm font-medium text-slate-700">Son Ödeme Günü</label>
+                    <input id="due_day" name="due_day" type="number" min="1" max="28" required value="{{ old('due_day', $plan->due_day ?? 20) }}" aria-describedby="aidat-days-help" class="w-full max-w-36 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                    @error('due_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                </div>
+            </div>
+            <div class="mt-4">
+                @include('financial-plans._plan-active-switch', ['inactivePlanHelp' => 'Pasif planda aidat oluşturulmaz.'])
+            </div>
         </div>
-        <label for="is_active" class="relative inline-flex shrink-0 cursor-pointer items-center">
-            <input type="hidden" name="is_active" value="0">
-            <input id="is_active" name="is_active" type="checkbox" value="1" role="switch" aria-label="Plan aktif" aria-describedby="active-help" @checked(old('is_active', $plan?->is_active ?? true)) class="peer sr-only">
-            <span aria-hidden="true" class="h-6 w-11 rounded-full bg-slate-300 peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-500 peer-focus-visible:ring-offset-2 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></span>
-        </label>
-    </div>
-    @error('is_active')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+    </section>
 
-</section>
+    <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" aria-labelledby="aidat-description-title">
+        <h2 id="aidat-description-title" class="text-sm font-semibold text-slate-900">Açıklama</h2>
+        <p class="mt-2 text-sm font-medium text-slate-800">{{ $plan->name ?: 'Aidat Kararı' }}</p>
+        <p class="mt-0.5 text-xs text-slate-600"><span id="aidat-plan-year-label">{{ $formYear }}</span> · 1 Ocak–31 Aralık</p>
+
+        <div class="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-xs text-slate-600">Oluşacak Aidat Açıklaması</p>
+            <p id="aidat-description-example" class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $formYear }} {{ now()->locale('tr')->isoFormat('MMMM') }} - Genel Aidat</p>
+        </div>
+
+        <dl class="mt-3 space-y-2 text-sm">
+            <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-sky-950">
+                <dt class="font-semibold">Aidat kime yazılır?</dt>
+                <dd class="mt-1 leading-relaxed">@include('dues._type-recipient', ['dueType' => \App\Enums\DueType::Aidat])</dd>
+            </div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-950">
+                <dt class="font-semibold">Aidat ne zaman oluşturulur?</dt>
+                <dd class="mt-1 leading-relaxed">Aktif planın aidatları her ay belirlediğiniz oluşturma gününde <strong>otomatik oluşturulur</strong>.</dd>
+            </div>
+        </dl>
+        <p class="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-600">Kategori · {{ $apartment->defaultAidatCategory?->name ?? 'Genel Aidat (tanımlı değil)' }}</p>
+    </section>
+</div>
 <script>
     (() => {
         const planYearInput = document.getElementById('plan_year');
         const updateDescriptionExample = () => {
             const year = Number(planYearInput.value) || {{ now()->year }};
+            document.getElementById('aidat-plan-year-label').textContent = year;
             document.getElementById('aidat-description-example').textContent = year + ' ' + @json(now()->locale('tr')->isoFormat('MMMM')) + ' - Genel Aidat';
         };
         planYearInput.addEventListener('input', updateDescriptionExample);
         updateDescriptionExample();
 
-        const unitsData = [
-            @foreach ($units as $u)
-            {
-                label: {!! json_encode(($u->block ? $u->block . '/' : '') . $u->unit_no) !!},
-                sqm: {{ (float) ($u->square_meters ?? 0) }},
-                coef: {{ (float) ($u->share_coefficient ?? 0) }}
-            }@if (!$loop->last),@endif
-            @endforeach
-        ];
-
         const monthlyAmount = document.getElementById('monthly_amount');
         const distributionType = document.getElementById('distribution_type');
         const roundToInteger = document.getElementById('round_to_integer');
-        const calcSummary = document.getElementById('calc-summary');
-
-        const formatMoney = (amount, fractionDigits = 2) => {
-            const n = Number(amount);
-            if (! Number.isFinite(n)) {
-                return '—';
-            }
-            return new Intl.NumberFormat('tr-TR', {
-                minimumFractionDigits: fractionDigits,
-                maximumFractionDigits: fractionDigits
-            }).format(n) + ' TL';
-        };
-
-        const getActiveUnits = (distType) => {
-            return unitsData.filter(u => {
-                if (distType === 'square_meters') return Number(u.sqm) > 0;
-                if (distType === 'share_coefficient') return Number(u.coef) > 0;
-                return true;
-            });
-        };
-
-        const getTotalWeight = (activeUnits, distType) => {
-            return activeUnits.reduce((s, u) => {
-                if (distType === 'square_meters') return s + Number(u.sqm);
-                if (distType === 'share_coefficient') return s + Number(u.coef);
-                return s + 1;
-            }, 0);
-        };
-
-        const getRoundedTotal = (total) => {
-            const distType = distributionType.value;
-            const activeUnits = getActiveUnits(distType);
-            if (! total || total <= 0 || activeUnits.length === 0) return 0;
-
-            const totalWeight = getTotalWeight(activeUnits, distType);
-            if (! totalWeight || ! Number.isFinite(totalWeight)) return 0;
-
-            const baseTotal = Math.ceil(total);
-            let sum = 0;
-            activeUnits.forEach(u => {
-                const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? Number(u.sqm) : Number(u.coef));
-                sum += Math.ceil(baseTotal * w / totalWeight);
-            });
-            return sum;
-        };
-
-        const updateDistributionPreview = (total) => {
-            const distType = distributionType.value;
-            const previewEl = document.getElementById('distribution-preview');
-            const groupsEl = document.getElementById('preview-groups');
-            const warningEl = document.getElementById('preview-warning');
-            const totalLbl = document.getElementById('preview-total-label');
-            const round = roundToInteger?.checked;
-            const baseTotal = round ? Math.ceil(total) : total;
-
-            if (! baseTotal || baseTotal <= 0 || ! unitsData.length) {
-                previewEl.classList.add('hidden');
-                return;
-            }
-
-            const activeUnits = getActiveUnits(distType);
-            const zeroCount = unitsData.length - activeUnits.length;
-            if (distType !== 'equal' && zeroCount > 0) {
-                warningEl.textContent = zeroCount + ' dairenin ' + (distType === 'square_meters' ? 'metrekare' : 'gider dağıtım katsayısı') + ' bilgisi 0 veya boş — bu daireler dağıtımdan hariç tutulur.';
-                warningEl.classList.remove('hidden');
-            } else {
-                warningEl.classList.add('hidden');
-            }
-
-            if (activeUnits.length === 0) {
-                previewEl.classList.add('hidden');
-                return;
-            }
-
-            const totalWeight = getTotalWeight(activeUnits, distType);
-            if (! totalWeight || ! Number.isFinite(totalWeight)) {
-                previewEl.classList.add('hidden');
-                return;
-            }
-
-            let shares = [];
-            let allocated = 0;
-            activeUnits.forEach((u, idx) => {
-                const w = distType === 'equal' ? 1 : (distType === 'square_meters' ? Number(u.sqm) : Number(u.coef));
-                const share = round
-                    ? Math.ceil(baseTotal * w / totalWeight)
-                    : (idx === activeUnits.length - 1
-                        ? Math.round((baseTotal - allocated) * 100) / 100
-                        : Math.round(baseTotal * w / totalWeight * 100) / 100);
-                allocated += share;
-                shares.push({ unit: u, w, share });
-            });
-
-            const totalToUse = round ? allocated : baseTotal;
-
-            const groups = {};
-            shares.forEach(s => {
-                const key = distType === 'equal' ? 'equal' : String(s.w);
-                if (! groups[key]) groups[key] = { w: s.w, share: s.share, count: 0 };
-                groups[key].count++;
-            });
-
-            const sortedGroups = Object.values(groups).sort((a, b) => a.w - b.w);
-
-            let html = '';
-            sortedGroups.forEach(g => {
-                let weightLabel = distType === 'equal' ? 'Eşit dağıtım'
-                    : distType === 'square_meters' ? Number(g.w).toLocaleString('tr-TR') + ' m²'
-                    : Number(g.w).toLocaleString('tr-TR') + ' çarpan';
-                html += `<div class="flex items-center justify-between px-4 py-3 text-sm">
-                    <div class="text-slate-700"><span class="font-medium">${weightLabel}</span> — <span class="text-slate-500">${g.count} daire</span></div>
-                    <div class="font-bold text-slate-900 tabular-nums">${formatMoney(g.share, round ? 0 : 2)} / daire</div>
-                </div>`;
-            });
-
-            groupsEl.innerHTML = html;
-            totalLbl.textContent = formatMoney(totalToUse, round ? 0 : 2) + ' · ' + activeUnits.length + ' daire';
-            previewEl.classList.remove('hidden');
-        };
+        const planId = monthlyAmount.form.elements.plan_id?.value;
+        const preview = document.getElementById('distribution-preview');
+        const groups = document.getElementById('preview-groups');
+        const warning = document.getElementById('preview-warning');
+        const total = document.getElementById('preview-total-label');
+        let timer;
+        let pending;
 
         const updateCalculation = () => {
-            const total = parseFloat(String(monthlyAmount?.value ?? '').replace(',', '.')) || 0;
-            updateDistributionPreview(total);
+            clearTimeout(timer);
+            pending?.abort();
+            warning.classList.add('hidden');
+            groups.replaceChildren();
+            total.textContent = '';
+            const wholeLira = roundToInteger.checked;
+            monthlyAmount.min = monthlyAmount.step = wholeLira ? '1' : '0.01';
+            const showWarning = message => {
+                warning.textContent = message;
+                warning.classList.remove('hidden');
+            };
 
-            if (unitsData.length && total > 0) {
-                const round = roundToInteger?.checked;
-                const activeUnits = getActiveUnits(distributionType.value);
-                const unitCount = activeUnits.length || unitsData.length;
-                const displayTotal = round ? getRoundedTotal(total) : total;
-                const displayPerUnit = round
-                    ? (unitCount ? Math.ceil(displayTotal / unitCount) : 0)
-                    : (unitCount ? displayTotal / unitCount : 0);
-                calcSummary.textContent = `Toplam: ${formatMoney(displayTotal, round ? 0 : 2)} / Daire: ${formatMoney(displayPerUnit, round ? 0 : 2)}`;
-                calcSummary.classList.remove('hidden');
-            } else {
-                calcSummary.classList.add('hidden');
+            preview.classList.toggle('hidden', !monthlyAmount.value);
+            if (!monthlyAmount.value) return;
+            if (!monthlyAmount.validity.valid) {
+                showWarning(wholeLira ? 'Tam TL dağıtımında aylık toplamı kuruşsuz girin.' : 'Geçerli bir aylık tutar girin.');
+                return;
             }
+
+            const request = new AbortController();
+            pending = request;
+            const url = new URL(@json(route('due-plans.distribution-preview')), window.location.origin);
+            url.search = new URLSearchParams({
+                plan_year: planYearInput.value,
+                monthly_amount: monthlyAmount.value,
+                distribution_type: distributionType.value,
+                round_to_integer: wholeLira ? '1' : '0',
+                ...(planId ? {plan_id: planId} : {}),
+            });
+            showWarning('Dağılım hesaplanıyor…');
+
+            timer = setTimeout(async () => {
+                try {
+                    const response = await fetch(url, {headers: {'Accept': 'application/json'}, signal: request.signal});
+                    const data = await response.json();
+                    if (request.signal.aborted) return;
+                    if (!response.ok) {
+                        showWarning(Object.values(data.errors || {}).flat()[0] || 'Dağılım hesaplanamadı.');
+                        return;
+                    }
+                    const money = new Intl.NumberFormat('tr-TR', {
+                        minimumFractionDigits: wholeLira ? 0 : 2,
+                        maximumFractionDigits: 2,
+                    });
+                    warning.classList.add('hidden');
+                    total.textContent = money.format(data.total) + ' TL · ' + data.label;
+                    if (!data.groups.length) {
+                        showWarning('Bu dönem için borçlandırılacak uygun daire bulunamadı.');
+                        return;
+                    }
+
+                    for (const group of data.groups) {
+                        const row = document.createElement('div');
+                        row.className = 'flex items-center justify-between gap-3 px-4 py-3 text-sm';
+                        const label = document.createElement('span');
+                        const weight = Number(group.weight).toLocaleString('tr-TR');
+                        const type = url.searchParams.get('distribution_type');
+                        label.className = 'text-slate-700';
+                        label.textContent = (type === 'equal' ? 'Eşit dağıtım' : type === 'square_meters' ? weight + ' m²' : weight + ' çarpan')
+                            + ' · ' + group.count + ' daire';
+                        const amount = document.createElement('strong');
+                        amount.className = 'text-slate-900 tabular-nums';
+                        amount.textContent = money.format(group.amount) + ' TL / daire';
+                        row.append(label, amount);
+                        groups.append(row);
+                    }
+                } catch {
+                    if (!request.signal.aborted) showWarning('Dağılım hesaplanamadı.');
+                }
+            }, 250);
         };
 
-        monthlyAmount?.addEventListener('input', updateCalculation);
-        distributionType?.addEventListener('change', updateCalculation);
-        roundToInteger?.addEventListener('change', updateCalculation);
-
+        monthlyAmount.addEventListener('input', updateCalculation);
+        distributionType.addEventListener('change', updateCalculation);
+        roundToInteger.addEventListener('change', updateCalculation);
+        planYearInput.addEventListener('change', updateCalculation);
         updateCalculation();
     })();
 </script>

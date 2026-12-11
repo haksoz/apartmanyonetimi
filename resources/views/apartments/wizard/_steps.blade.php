@@ -1,7 +1,7 @@
 @php
 $steps = [
     1 => 'Apartman Bilgileri',
-    2 => 'Yönetici Bilgileri',
+    2 => 'Apartmanla İlişkiniz',
     3 => 'Kasa Oluşturma',
     4 => 'Daire Bilgileri',
     5 => 'Kategoriler',

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     {{-- Header Section --}}
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -11,6 +13,16 @@
             <a href="{{ route('accounts.create') }}" class="flex-1 md:flex-none rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white text-center hover:bg-slate-800">Hesap Ekle</a>
         </div>
     </div>
+
+    @php
+        $typeLabels = ['owner' => 'Kat Maliki', 'tenant' => 'Kiracı', 'supplier' => 'Tedarikçi'];
+        $statusLabels = ['inactive' => 'Pasif', 'all' => 'Tüm hesaplar'];
+        $activeFilters = array_filter([
+            'Hesap türü' => [$typeLabels[$filters['filterType']] ?? $filters['filterType'], ['type']],
+            'Durum' => [$statusLabels[$filters['filterStatus']] ?? null, ['status']],
+        ], static fn ($filter) => filled($filter[0]));
+        $activeFilterCount = count($activeFilters);
+    @endphp
 
     {{-- Arama + Filtre --}}
     <div class="mb-4 flex flex-row items-center justify-between gap-3">
@@ -33,57 +45,24 @@
                 class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
             <button type="submit" class="h-9 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
             @if ($filters['filterSearch'])
-                <a href="{{ route('accounts.index', request()->except('search')) }}"
+                <a href="{{ route('accounts.index', [...request()->except(['search', 'page']), 'search' => '']) }}"
                    class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">✕</a>
             @endif
         </form>
-
-        @php
-            $activeFilterCount = 0;
-            if ($filters['filterType']) $activeFilterCount++;
-            if (($filters['filterStatus'] ?? 'active') !== 'active') $activeFilterCount++;
-        @endphp
 
         <button type="button" onclick="openFilterModal()"
             class="h-9 ml-auto flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.238 2.022l-3.158 1.579A2.25 2.25 0 018.25 20.05v-5.83a2.25 2.25 0 00-.659-1.591L2.659 7.197A2.25 2.25 0 012 5.606V4.562c0-.54.384-1.006.917-1.096A49.32 49.32 0 0112 3z"/>
             </svg>
-            <span class="hidden md:inline">Filitrele</span>
+            <span class="hidden md:inline">Filtrele</span>
             @if ($activeFilterCount > 0)
                 <span class="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-bold text-slate-950">{{ $activeFilterCount }}</span>
             @endif
         </button>
     </div>
 
-    @php
-        $typeLabels = ['owner' => 'Kat Maliki', 'tenant' => 'Kiracı', 'supplier' => 'Tedarikçi'];
-        $statusLabels = ['active' => 'Aktif', 'inactive' => 'Pasif', 'all' => 'Tümü'];
-    @endphp
-
-    @if ($activeFilterCount > 0)
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-            <span class="text-xs font-medium text-slate-500">Aktif filtreler:</span>
-            @if ($filters['filterType'])
-                <a href="{{ route('accounts.index', request()->except('type')) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $typeLabels[$filters['filterType']] ?? $filters['filterType'] }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            @if (($filters['filterStatus'] ?? 'active') !== 'active')
-                <a href="{{ route('accounts.index', request()->except('status')) }}"
-                   class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                    {{ $statusLabels[$filters['filterStatus']] ?? $filters['filterStatus'] }}
-                    <span class="text-slate-500">&times;</span>
-                </a>
-            @endif
-            <a href="{{ route('accounts.index', request()->only(['search', 'sort', 'direction'])) }}"
-               class="ml-1 text-xs font-medium text-slate-400 hover:text-slate-600 underline">
-                Tümünü temizle
-            </a>
-        </div>
-    @endif
+    @include('components.active-list-filters', ['indexRoute' => 'accounts.index', 'sortKeys' => ['sort', 'direction'], 'resetValues' => ['status' => 'active']])
 
     {{-- Filter Modal --}}
     <div id="filter-modal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
@@ -97,8 +76,6 @@
                     </svg>
                 </button>
             </div>
-
-            @include('accounts._recent-filters')
 
             <form id="filter-form" method="GET" action="{{ route('accounts.index') }}" class="flex flex-col flex-1">
                 @if ($filters['filterSearch'])
@@ -200,23 +177,23 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left">
                 <tr>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-center">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-center">
                         <a href="{{ $sortLink('unit_no') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Daire {!! $sortIcon('unit_no') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <a href="{{ $sortLink('name') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Adı Soyadı / Ünvan {!! $sortIcon('name') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <a href="{{ $sortLink('type') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Tip {!! $sortIcon('type') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Durum</th>
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ $sortLink('debit_total') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Borç {!! $sortIcon('debit_total') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ $sortLink('credit_total') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Alacak {!! $sortIcon('credit_total') !!}</a>
                     </th>
-                    <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
+                    <th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
                         <a href="{{ $sortLink('balance') }}" class="inline-flex items-center gap-0.5 hover:text-slate-700">Bakiye {!! $sortIcon('balance') !!}</a>
                     </th>
                 </tr>
@@ -224,23 +201,23 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse ($accounts as $account)
                     @php
-                        $debit = (float) ($account->debit_total ?? 0);
+                        $debit = (float) ($account->debit_total ?? 0) + $outstandingCompensation->get($account->id, 0);
                         $credit = (float) ($account->credit_total ?? 0);
-                        $balance = $credit - $debit;
+                        $balance = round($credit - $debit, 2);
                     @endphp
                     <tr class="hover:bg-slate-50 transition-colors cursor-pointer {{ ! $account->is_active ? 'bg-slate-50/50 text-slate-400' : '' }}" onclick="window.location.href='{{ route('accounts.show', $account) }}'">
-                        <td class="px-5 py-4 text-center tabular-nums">
+                        <td class="px-3 py-3 text-center tabular-nums">
                             @if ($account->unit)
                                 <span class="text-xs font-semibold text-slate-700">No: {{ str_pad($account->unit->unit_no, 2, '0', STR_PAD_LEFT) }}</span>
                             @else
                                 <span class="text-slate-300">—</span>
                             @endif
                         </td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3">
                             <div class="font-semibold {{ $account->is_active ? 'text-slate-900' : 'text-slate-500' }}">{{ $account->name }}</div>
                         </td>
-                        <td class="px-5 py-4 text-xs text-slate-600">{{ $account->type_label }}</td>
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-3 text-xs text-slate-600">{{ $account->type_label }}</td>
+                        <td class="px-3 py-3">
                             @if ($account->is_active)
                                 <span class="inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">
                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Aktif
@@ -251,9 +228,13 @@
                                 </span>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right font-medium text-red-600 tabular-nums">{{ number_format($debit, 2, ',', '.') }} TL</td>
-                        <td class="px-5 py-4 text-right font-medium text-emerald-600 tabular-nums">{{ number_format($credit, 2, ',', '.') }} TL</td>
-                        <td class="px-5 py-4 text-right font-semibold tabular-nums {{ $balance < 0 ? 'text-red-600' : 'text-emerald-600' }}">
+                        <td class="px-3 py-3 text-right font-medium text-red-600 tabular-nums">
+                            {{ number_format($debit, 2, ',', '.') }} TL
+                        </td>
+                        <td class="px-3 py-3 text-right font-medium text-emerald-600 tabular-nums">
+                            {{ number_format($credit, 2, ',', '.') }} TL
+                        </td>
+                        <td class="px-3 py-3 text-right font-semibold tabular-nums {{ $balance < 0 ? 'text-red-600' : 'text-emerald-600' }}">
                             <div class="flex items-center justify-end gap-2">
                                 <span>{{ number_format(abs($balance), 2, ',', '.') }} TL</span>
                                 @if ($balance < 0)
@@ -275,9 +256,9 @@
     <div class="md:hidden space-y-3">
         @forelse ($accounts as $account)
             @php
-                $debit = (float) ($account->debit_total ?? 0);
+                $debit = (float) ($account->debit_total ?? 0) + $outstandingCompensation->get($account->id, 0);
                 $credit = (float) ($account->credit_total ?? 0);
-                $balance = $credit - $debit;
+                $balance = round($credit - $debit, 2);
             @endphp
             <div class="rounded-xl bg-white p-3 shadow-sm border border-slate-200 hover:bg-slate-50 transition-colors">
                 <a href="{{ route('accounts.show', $account) }}" class="block">

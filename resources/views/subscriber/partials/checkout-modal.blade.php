@@ -3,6 +3,7 @@
     $paymentMethods = app(\App\Support\CheckoutPaymentMethods::class)->forUser(auth()->user());
     $selectedMethod = in_array(old('payment_method'), $paymentMethods, true) ? old('payment_method') : ($paymentMethods[0] ?? null);
     $contactFieldsToComplete = \App\Support\Paytr\PayerContact::fieldsToComplete(auth()->user());
+    $selectedPeriod = old('period', request()->query('period')) === 'yearly' && isset($yearly['amount']) ? 'yearly' : 'monthly';
 @endphp
                             <form novalidate method="POST" action="{{ route('subscriber.subscriptions.store') }}" onsubmit="return payStep(this.querySelector('[data-pay-modal]'), 'submit')">
                                 @csrf
@@ -41,7 +42,7 @@
                                                 @endif
                                                 <div class="mt-4 space-y-2">
                                                     <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-800">
-                                                        <input type="radio" name="period" value="monthly" class="mt-1" @checked(old('period', 'monthly') === 'monthly')>
+                                                        <input type="radio" name="period" value="monthly" class="mt-1" @checked($selectedPeriod === 'monthly')>
                                                         <span>
                                                             <span class="font-semibold">Aylık</span>
                                                             @if (isset($monthly['amount']))
@@ -50,11 +51,13 @@
                                                         </span>
                                                     </label>
                                                     <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-800">
-                                                        <input type="radio" name="period" value="yearly" class="mt-1" @checked(old('period') === 'yearly')>
+                                                        <input type="radio" name="period" value="yearly" class="mt-1" @checked($selectedPeriod === 'yearly') @disabled(! isset($yearly['amount']))>
                                                         <span>
                                                             <span class="font-semibold">Yıllık</span>
                                                             @if (isset($yearly['amount']))
                                                                 <span class="mt-0.5 block text-slate-500">{{ number_format($yearly['amount'], 2, ',', '.') }} ₺ (KDV dahil)</span>
+                                                            @else
+                                                                <span class="mt-0.5 block text-slate-500">Yıllık fiyat henüz tanımlanmadı.</span>
                                                             @endif
                                                         </span>
                                                     </label>
@@ -73,7 +76,7 @@
                                             <div class="min-h-0 flex-1 overflow-y-auto p-6">
                                                 @include('subscriber.partials.pay-steps', ['active' => 2])
                                                 <h3 class="text-lg font-bold text-slate-900">{{ $apartment->name }}</h3>
-                                                <p class="mt-1 text-sm font-medium text-emerald-700">Seçiminiz: <span data-checkout-period>{{ old('period', 'monthly') === 'yearly' ? 'Yıllık (12 ay)' : 'Aylık' }}</span> abonelik · <span data-checkout-total>{{ number_format(old('period', 'monthly') === 'yearly' ? ($yearly['amount'] ?? 0) : ($monthly['amount'] ?? 0), 2, ',', '.') }} ₺</span> (KDV dahil)</p>
+                                                <p class="mt-1 text-sm font-medium text-emerald-700">Seçiminiz: <span data-checkout-period>{{ $selectedPeriod === 'yearly' ? 'Yıllık (12 ay)' : 'Aylık' }}</span> abonelik · <span data-checkout-total>{{ number_format($selectedPeriod === 'yearly' ? $yearly['amount'] : $monthly['amount'], 2, ',', '.') }} ₺</span> (KDV dahil)</p>
                                                 @include('subscriber.partials.billing-profile-picker', [
                                                     'profiles' => $billingProfiles,
                                                     'selectedId' => $billingMode === 'new' ? null : $selectedBillingProfileId,
@@ -185,7 +188,7 @@
                                         </div>
 
                                         @php
-                                            $previewPeriod = $reopenThisPay ? old('period', 'monthly') : 'monthly';
+                                            $previewPeriod = $selectedPeriod;
                                             $previewProfile = $billingMode !== 'new' && $selectedBillingProfileId
                                                 ? $billingProfiles->firstWhere('id', (int) $selectedBillingProfileId)
                                                 : null;

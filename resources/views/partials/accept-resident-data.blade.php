@@ -1,14 +1,14 @@
 <div class="space-y-2">
     <label class="flex cursor-pointer items-start gap-2 text-sm text-slate-600" data-consent-open="resident-data-dialog">
-        <input type="checkbox" name="accept_resident_data" value="1" class="pointer-events-none mt-0.5" tabindex="-1" @checked(old('accept_resident_data')) required>
-        <span><strong class="font-bold text-slate-950">Kat maliki ve kiracı verileri bildirimini</strong> okudum, bu apartmandaki kat maliki ve kiracı bilgilerini girmeye yetkiliyim.</span>
+        <input type="checkbox" name="accept_resident_data" value="1" class="mt-0.5" @checked(old('accept_resident_data')) required>
+        <span><strong class="font-semibold text-slate-950">Bildirimi</strong> okudum. Kat maliki ve kiracı bilgilerini girmeye yetkiliyim.</span>
     </label>
     @error('accept_resident_data')
         <div class="text-sm text-red-600">{{ $message }}</div>
     @enderror
 
     <label class="flex cursor-pointer items-start gap-2 text-sm text-slate-600" data-consent-open="apartment-privacy-dialog">
-        <input type="checkbox" name="accept_privacy" value="1" class="pointer-events-none mt-0.5" tabindex="-1" @checked(old('accept_privacy')) required>
+        <input type="checkbox" name="accept_privacy" value="1" class="mt-0.5" @checked(old('accept_privacy')) required>
         <span><strong class="font-bold text-slate-950">Gizlilik ve KVKK aydınlatmasını</strong> okudum, kabul ediyorum.</span>
     </label>
     @error('accept_privacy')
@@ -49,10 +49,12 @@
             if (!dialog) return;
             dialog.classList.remove('hidden');
             dialog.classList.add('flex');
+            dialog.querySelector('[data-consent-close]').focus();
         };
         const closeDialog = function (dialog) {
             dialog.classList.add('hidden');
             dialog.classList.remove('flex');
+            document.querySelector('[data-consent-open="' + dialog.id + '"] input')?.focus();
         };
         document.querySelectorAll('[data-consent-open]').forEach(function (label) {
             if (label.dataset.consentBound) return;

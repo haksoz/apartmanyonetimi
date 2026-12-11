@@ -82,6 +82,7 @@
                 </label>
                 <p class="mt-2 text-sm text-amber-800">Bu işlem için henüz otomatik yedekleme ve geri yükleme altyapısı bulunmamaktadır. Devam ederseniz seçilen veriler kalıcı olarak silinebilir ve geri getirilemeyebilir. Bu işlemin öncesinde verilerin yedeği alınmayacaktır.</p>
                 <p class="mt-2 text-xs text-slate-600">Bu kutu, aynı apartmanda veri silinerek kurulum yenilenecekse zorunludur. Dilim değişiminde eski veri silinmediği için aranmaz.</p>
+                <p class="mt-2 text-xs text-slate-600">Aynı apartmanda kurulum yenilendiğinde sayaç ve payölçer geçmişi ile ölçüm ayarları da silinir.</p>
                 @error('skip_archive_check') <div class="mt-1 text-sm text-red-600">{{ $message }}</div> @enderror
             </div>
             <div>
@@ -97,7 +98,7 @@
             </div>
         </div>
         <div class="mt-4 flex justify-end gap-3">
-            <a href="{{ route('apartments.index') }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold">Vazgeç</a>
+            <a href="{{ route('apartments.data-and-setup') }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold">Vazgeç</a>
             <button class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Devam</button>
         </div>
         <script>

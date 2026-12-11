@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('content_width', 'max-w-none')
+
 @section('content')
     @php
         $modeQuery = ['month' => $month, 'month_end' => $monthEnd, 'expense_relation' => $expenseRelation];
@@ -62,7 +64,7 @@
                 <p class="text-xs text-slate-500">{{ $apartment->address }}</p>
             @endif
             <p class="mt-1 text-sm text-slate-600">{{ $rangeLabel }}</p>
-    <p class="mb-4 text-sm text-slate-600">Gider İlişkisi: {{ $expenseRelationLabel }}</p>
+    <p class="mb-4 text-sm text-slate-600">Gider Türü: {{ $expenseRelationLabel }}</p>
         </div>
         <div class="overflow-x-auto">
             @if ($basis === 'category')

@@ -1,4 +1,4 @@
-<section id="opening-balance" class="mt-6 rounded-2xl bg-white p-4 shadow-sm md:p-6" aria-labelledby="opening-balance-heading">
+<section id="opening-balance" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="opening-balance-heading">
     <h3 id="opening-balance-heading" class="text-base font-semibold text-slate-900">Açılış Bakiyesi</h3>
     <p class="mt-1 text-sm text-slate-500">Hesap açılış tarihindeki borç veya alacaktır. Kasayı etkilemez; hesap bilgilerinden ayrı kaydedilir.</p>
     @if ($errors->openingBalance->any())
@@ -8,11 +8,18 @@
             @endforeach
         </div>
     @endif
-    <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-3">
-        <div><dt class="text-slate-500">Hesap Açılış Tarihi</dt><dd class="mt-1 font-medium text-slate-900">{{ $account->account_opening_date?->format('d.m.Y') ?? 'Henüz girilmemiş' }}</dd></div>
-        <div><dt class="text-slate-500">Açılış Tutarı</dt><dd class="mt-1 font-medium text-slate-900">{{ number_format((float) ($openingTransaction?->amount ?? 0), 2, ',', '.') }} TL{{ $openingTransaction ? ($openingTransaction->type === 'debit' ? ' · Borç' : ' · Alacak') : '' }}</dd></div>
-        <div><dt class="text-slate-500">Durum</dt><dd class="mt-1 font-medium text-slate-900">{{ $openingLocked ? 'Eşleştirilmiş · Düzenlemeye kapalı' : ($openingTransaction ? 'Eşleştirilmemiş' : 'Sıfır bakiye · Açılış kaydı yok') }}</dd></div>
-    </dl>
+    <p class="mt-3 text-sm text-slate-700">
+        @if ($account->account_opening_date)
+            <strong class="font-semibold">{{ $account->account_opening_date->format('d.m.Y') }}</strong> tarihli
+        @else
+            Hesap açılış tarihi henüz girilmemiş ve
+        @endif
+        @if ($openingTransaction)
+            açılış bakiyesi <strong class="font-semibold">{{ number_format((float) $openingTransaction->amount, 2, ',', '.') }} TL {{ $openingTransaction->type === 'debit' ? 'borç' : 'alacak' }}</strong> olarak kayıtlı{{ $openingLocked ? ', eşleştirilmiş ve düzenlemeye kapalı' : ' ve henüz eşleştirilmemiş' }}.
+        @else
+            açılış bakiyesi <strong class="font-semibold">0,00 TL</strong> ve açılış kaydı yok.
+        @endif
+    </p>
     @if ($openingTransaction)
         <dl class="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2">
             <div><dt class="text-slate-500">{{ $openingTransaction->transactionable_type === App\Models\Payment::class ? 'Kullanılan Tutar' : 'Kapatılan Tutar' }}</dt><dd class="mt-1 font-medium">{{ number_format(max(0, (float) $openingTransaction->amount - $openingRemaining), 2, ',', '.') }} TL</dd></div>
