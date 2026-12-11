@@ -24,22 +24,27 @@
 <main class="pt-32 pb-20 px-4 sm:px-6">
     <div class="max-w-4xl mx-auto">
         <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-950 mb-3">Fiyatlandırma</h1>
-        <p class="text-slate-500 text-lg mb-3">Ücretli abonelik bedeli, apartmanınızdaki daire sayısına ve seçilen abonelik dönemine göre belirlenir.</p>
-        <p class="mb-10 text-sm font-medium text-slate-600">Fiyatlara KDV dahil değildir.</p>
+        <p class="text-slate-600 text-lg mb-8">Bir apartmanla ücretsiz başlayın. Gelişmiş özelliklere ihtiyaç duyduğunuzda apartmanınıza uygun aylık veya yıllık aboneliği seçin.</p>
 
         <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8 mb-8">
-            <h2 class="text-xl font-bold text-slate-950">Temel Kullanım — Ücretsiz</h2>
+            <h2 class="text-xl font-bold text-slate-950">AidatCep'i Ücretsiz Kullanın</h2>
             <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-700">
-                <li>Her müşteri için 1 apartman yönetimi</li>
+                <li>Ücretsiz üyelikle 1 apartman yönetimi</li>
                 <li>Daire sayısı sınırı olmadan kullanım</li>
                 <li>Süresiz ve abonelik ücreti olmadan temel kullanım</li>
                 <li>Temel aidat, tahsilat, gider ve yönetim özellikleri</li>
             </ul>
+            @if (\App\Models\SystemSetting::registrationEnabled())
+                <a href="{{ route('register') }}" class="mt-5 inline-flex rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Ücretsiz Başla</a>
+            @endif
         </div>
 
+        <h2 id="ucretli-apartman-aboneligi" class="scroll-mt-24 text-2xl font-extrabold text-slate-950 mb-3">Ücretli Apartman Aboneliği</h2>
+        <p class="mb-3 text-slate-600">Otomatik aidat planı, gider dağıtımı ve gelişmiş raporları ihtiyacınız olan apartmanda kullanın. Ücretli apartman aboneliği bedeli, apartmanınızdaki daire sayısına ve seçilen abonelik dönemine göre belirlenir.</p>
+        <p class="mb-4 text-sm font-medium text-slate-600">Fiyatlara KDV dahil değildir.</p>
         <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+                <table aria-labelledby="ucretli-apartman-aboneligi" class="w-full text-sm">
                     <thead class="bg-slate-50 text-left text-slate-500">
                         <tr>
                             <th class="px-5 py-3 font-semibold">Daire sayısı</th>
@@ -65,23 +70,40 @@
         </div>
 
         <ul class="mt-8 list-disc space-y-2 pl-5 text-sm text-slate-600">
-            <li>Ücret, apartmanın daire sayısına göre belirlenir.</li>
             <li>101 ve üzeri daireli apartmanlarda birim fiyat toplam daire sayısına uygulanır. Özel teklif alınması gerekmez.</li>
-            <li>Ücretli abonelik aylık veya yıllık olarak seçilebilir.</li>
             <li>Her apartmanın ücretli abonelik ve sipariş işlemleri ayrı yürütülür.</li>
             <li>Yenileme, yeni bir sipariş oluşturularak yapılır.</li>
-            <li>Birden fazla apartman yönetmek isteyen müşterilerimiz <a href="mailto:info@aidatcep.com" class="font-semibold text-emerald-800 underline">info@aidatcep.com</a> adresinden bizimle iletişime geçebilir.</li>
+            <li>Birden fazla apartmanı tek hesapla yönetmek için <a href="#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">Çoklu Apartman Yönetimi</a> aboneliği hazırlanıyor.</li>
         </ul>
 
-        <h2 class="mt-14 text-2xl font-extrabold text-slate-950 mb-4">Ödeme</h2>
-        <p class="text-slate-600 leading-relaxed">Ücretli abonelik ödemesi havale/EFT ile yapılır. Banka bilgileri, siparişinizi oluşturduktan sonra hesabınızda görünür.</p>
-        <ol class="mt-6 space-y-3 text-sm text-slate-700">
-            <li class="rounded-xl border border-slate-200 bg-white px-4 py-3">Ücretli abonelik siparişinizi oluşturun.</li>
-            <li class="rounded-xl border border-slate-200 bg-white px-4 py-3">Ödeme bilgilerini görüntüleyin.</li>
-            <li class="rounded-xl border border-slate-200 bg-white px-4 py-3">Ödemenizi yapın.</li>
-            <li class="rounded-xl border border-slate-200 bg-white px-4 py-3">Dekont veya ödeme referansınızı gönderin.</li>
-            <li class="rounded-xl border border-slate-200 bg-white px-4 py-3">Ödeme admin tarafından onaylansın.</li>
-        </ol>
+        <section id="kartla-odeme" aria-labelledby="kartla-odeme-baslik" class="mt-8 scroll-mt-24 rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8">
+            <h2 id="kartla-odeme-baslik" class="text-xl font-bold text-slate-950">PayTR ile kredi kartı ödemesi</h2>
+            <p class="mt-3 text-slate-600 leading-relaxed">Hesabınıza giriş yapın, abonelik almak istediğiniz apartmanı ve dönemi seçin. Siparişinizde kredi kartı seçeneği açıksa kart bilgilerinizi PayTR ödeme ekranına girerek işlemi tamamlayabilirsiniz.</p>
+            <a href="{{ route('login') }}" class="mt-5 inline-flex rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Hesabıma Giriş Yap</a>
+        </section>
+
+        <section id="coklu-apartman-yonetimi" aria-labelledby="coklu-apartman-baslik" class="mt-14 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+            <h2 id="coklu-apartman-baslik" class="text-2xl font-extrabold text-slate-950 mb-4">Çoklu Apartman Yönetimi</h2>
+            <p class="text-slate-600 leading-relaxed">Birden fazla bağımsız apartmanı tek bir AidatCep hesabı üzerinden yönetmek isteyen müşterilerimize sunulan aboneliktir.</p>
+            <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600">
+                <li>Tek bir üyelik üzerinden toplam 5 apartmana kadar yönetim imkânı sunar.</li>
+                <li>Abonelik bedeli apartmanların daire sayısından bağımsızdır.</li>
+                <li>Her apartmanda AidatCep'in ücretsiz özellikleri kullanılabilir.</li>
+                <li>İhtiyaç duyulan apartmanlar için ayrıca ücretli apartman aboneliği satın alınabilir.</li>
+                <li>5'ten fazla apartman yönetmek isteyen müşterilerimiz <a href="mailto:info@aidatcep.com" class="font-semibold text-emerald-800 underline">bizimle iletişime geçebilir</a>.</li>
+            </ul>
+            <dl class="mt-6 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <dt class="text-sm font-semibold text-slate-900">Aylık</dt>
+                    <dd class="mt-1 text-sm text-slate-600">Fiyat henüz belirlenmedi</dd>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <dt class="text-sm font-semibold text-slate-900">Yıllık</dt>
+                    <dd class="mt-1 text-sm text-slate-600">Fiyat henüz belirlenmedi</dd>
+                </div>
+            </dl>
+            <p class="mt-4 text-sm font-medium text-slate-600">Bu aboneliği hazırlıyoruz. Henüz satışa açılmadı.</p>
+        </section>
     </div>
 </main>
 

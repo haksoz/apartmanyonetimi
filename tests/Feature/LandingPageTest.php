@@ -58,14 +58,16 @@ class LandingPageTest extends TestCase
         $home->assertDontSee('1.234,50');
         $home->assertDontSee('12.345,00');
         $home->assertDontSee($band->label);
-        $home->assertSee('Tüm apartmanlarda');
+        $home->assertSee('Bir apartmanınızla ücretsiz başlayın.');
+        $home->assertSee('Ücretli Apartman Aboneliği');
+        $home->assertSee(route('pricing').'#coklu-apartman-yonetimi', false);
         $home->assertDontSee('101–150');
         $home->assertDontSee('151 ve üzeri');
         $home->assertDontSee('sakin yönetimi');
         $home->assertDontSee('2 ay');
         $home->assertDontSee('deneme');
-        $home->assertDontSee('Kredi kartı');
-        $home->assertDontSee('kredi kartı');
+        $home->assertSee('PayTR ile kredi kartı ödemesi');
+        $home->assertSee(route('pricing').'#kartla-odeme', false);
         $home->assertDontSee('TL/ay');
         $home->assertDontSee('300 TL');
         $home->assertDontSee('900 TL');
@@ -80,7 +82,14 @@ class LandingPageTest extends TestCase
         $pricing->assertSee('101+ daire');
         $pricing->assertSee('Fiyat henüz tanımlanmadı');
         $pricing->assertSee($quote->label);
-        $pricing->assertSee('Tüm daire sayıları için');
+        $pricing->assertSee('Daire sayısı sınırı olmadan kullanım');
+        $pricing->assertSee('Tek bir üyelik üzerinden toplam 5 apartmana kadar yönetim imkânı sunar.');
+        $pricing->assertSee('Fiyat henüz belirlenmedi');
+        $pricing->assertSee('Bu aboneliği hazırlıyoruz. Henüz satışa açılmadı.');
+        $pricing->assertSee('Siparişinizde kredi kartı seçeneği açıksa');
+        $pricing->assertSee('Hesabıma Giriş Yap');
+        $pricing->assertDontSee('havale/EFT');
+        $pricing->assertDontSee('Dekont');
         $pricing->assertDontSee('101–150 daire ücretsiz açılamaz');
         $pricing->assertDontSee('99.999', false);
         $pricing->assertDontSee('88.888', false);
@@ -105,7 +114,11 @@ class LandingPageTest extends TestCase
         $this->get(route('faq'))
             ->assertOk()
             ->assertSee('Daire Sakini sisteme nasıl eklenir?')
-            ->assertSee('Tüm apartmanlarda')
+            ->assertSee('Üyelik ücretsizdir.')
+            ->assertSee('Çoklu Apartman Yönetimi Aboneliği ile Ücretli Apartman Aboneliği birbirinden bağımsızdır.')
+            ->assertSee('Kredi kartıyla nasıl ödeme yaparım?')
+            ->assertSee(route('pricing').'#kartla-odeme', false)
+            ->assertDontSee('havale/EFT')
             ->assertDontSee('Sakinler sisteme');
     }
 

@@ -116,7 +116,7 @@ class SubscriberPanelTest extends TestCase
 
     public function test_existing_managed_apartment_does_not_get_the_first_apartment_prompt(): void
     {
-        $user = User::factory()->withApartmentQuota(2)->create();
+        $user = User::factory()->withApartmentQuota(1)->create();
         $apartment = Apartment::factory()->forUser($user)->create([
             'is_active' => true,
             'setup_completed_at' => now(),
@@ -125,7 +125,11 @@ class SubscriberPanelTest extends TestCase
 
         $this->actingAs($user)->get(route('subscriber.dashboard'))
             ->assertOk()
-            ->assertDontSee('id="first-apartment-setup"', false);
+            ->assertDontSee('id="first-apartment-setup"', false)
+            ->assertSee(route('pricing').'#coklu-apartman-yonetimi', false)
+            ->assertSee('500 TL')
+            ->assertSee('5.000 TL')
+            ->assertDontSee('id="apartment-quota-request-dialog"', false);
     }
 
     public function test_resumable_setup_is_listed_first_with_the_next_step_and_apartment_code(): void
@@ -146,6 +150,9 @@ class SubscriberPanelTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Z Blok', 'W74G', '3/5 — Kasa oluşturma', 'Kuruluma Devam Et', 'A Blok', 'Apartmanı Yönet'])
             ->assertSee('1 apartman daha oluşturabilirsiniz.')
+            ->assertSee('2 / 3')
+            ->assertDontSee('Taslak fiyatlar')
+            ->assertDontSee('Abonelik hakkında bilgi alın')
             ->assertSee(route('subscriber.apartments.show', $ready), false);
 
         $this->get(route('subscriber.apartments.show', $unfinished))

@@ -53,7 +53,7 @@ class PaymentState
         }, 'can_restart' => ($state === 'screen_failed' || ($state === 'failed' && $failure['retry'] && $order->status === UserSubscription::STATUS_CANCELLED))
             && app(Access::class)->canStart($order->user),
             'can_start' => app(Access::class)->canStart($order->user) && $order->isPending()
-            && (! config('paytr.test_accounts_only') || ! $attempt || $attempt->is_test)
+            && (! $attempt || app(Access::class)->matchesPaymentMode($attempt->is_test))
             && ! $order->checkout_abandoned_at && ($state !== 'failed' || $failure['retry'])
             && in_array($state, ['ready', 'failed'], true)];
     }

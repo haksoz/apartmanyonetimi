@@ -26,7 +26,10 @@
     @endforeach
     @if ($apartments->isNotEmpty())
         @php
-            $canRequestQuota = ! $canCreateApartment && (! $latestQuotaRequest || $latestQuotaRequest->resolved_at);
+            $hasMultiApartmentManagement = ($apartmentLimit ?? 0) > 1 || $apartments->count() > 1;
+            $canRequestQuota = ! $canCreateApartment
+                && ($apartmentCount ?? $apartments->count()) >= 5
+                && (! $latestQuotaRequest || $latestQuotaRequest->resolved_at);
         @endphp
         <section class="mb-8" aria-labelledby="managed-apartments-title">
             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -34,52 +37,100 @@
                     <h1 id="managed-apartments-title" class="text-2xl font-bold text-slate-950">Yönettiğim apartmanlar</h1>
                     @if ($apartmentLimit !== null && $canCreateApartment)
                         <p class="mt-1 text-sm text-slate-600">{{ $apartmentLimit - $apartmentCount }} apartman daha oluşturabilirsiniz.</p>
-                    @elseif ($canRequestQuota)
-                        <p class="mt-1 text-sm text-slate-600">
-                            Ek apartman oluşturma hakkı için
-                            <button type="button" aria-haspopup="dialog" aria-controls="apartment-quota-request-dialog" onclick="document.getElementById('apartment-quota-request-dialog').showModal()" class="font-medium text-emerald-800 underline hover:text-emerald-900">AidatCep ile iletişime geçin</button>.
-                        </p>
                     @endif
                 </div>
                 @if ($canCreateApartment)
                     <a href="{{ route('subscriber.apartments.create') }}" class="inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Yeni Apartman Oluştur</a>
                 @endif
             </div>
-            @if ($latestQuotaRequest)
-                <p class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-                    <strong>Ek apartman hakkı talebiniz</strong> · {{ $latestQuotaRequest->resolved_at ? 'Sonuçlandırıldı' : 'İnceleniyor' }}
-                </p>
-            @endif
-            @if ($canRequestQuota)
-                @php
-                    $draftApartmentCount = old('additional_apartments', 1);
-                    $draftQuotaMessage = old('quota_message');
-                @endphp
-                <dialog id="apartment-quota-request-dialog" aria-labelledby="apartment-quota-request-title" class="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-white p-5 shadow-xl backdrop:bg-black/50 sm:p-6">
-                    <h2 id="apartment-quota-request-title" class="text-lg font-semibold text-slate-950">Ek apartman hakkı talep edin</h2>
-                    <form method="POST" action="{{ route('subscriber.apartment-quota-requests.store') }}" class="mt-4 space-y-3">
-                        @csrf
-                        <div>
-                            <label for="additional-apartments" class="block text-sm font-medium text-slate-700">Ek apartman sayısı</label>
-                            <input id="additional-apartments" name="additional_apartments" type="number" min="1" max="1000" value="{{ is_scalar($draftApartmentCount) ? $draftApartmentCount : '' }}" required class="mt-1 w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                            @error('additional_apartments')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label for="quota-message" class="block text-sm font-medium text-slate-700">Mesajınız</label>
-                            <textarea id="quota-message" name="quota_message" rows="3" maxlength="1000" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ is_string($draftQuotaMessage) ? $draftQuotaMessage : '' }}</textarea>
-                            @error('quota_message')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
-                        </div>
-                        <div class="flex flex-wrap justify-end gap-2">
-                            <button type="button" onclick="this.closest('dialog').close()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Vazgeç</button>
-                            <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Talebi gönder</button>
-                        </div>
-                    </form>
-                </dialog>
-                @if ($errors->hasAny(['additional_apartments', 'quota_message']))
-                    <script>document.getElementById('apartment-quota-request-dialog').showModal();</script>
-                @endif
-            @endif
             @include('subscriber.partials.apartment-cards', ['showDetails' => true])
+        </section>
+        <section class="mb-8 grid items-start gap-4 md:grid-cols-2" aria-labelledby="multi-apartment-management-title">
+            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <header>
+                    <h2 id="multi-apartment-management-title" class="text-lg font-bold text-slate-950">Çoklu Apartman Yönetimi</h2>
+                    <p class="mt-1 text-sm text-slate-600">Tek AidatCep hesabından birden fazla apartman</p>
+                </header>
+                @if ($hasMultiApartmentManagement)
+                    <p class="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
+                        @if ($apartmentLimit !== null)
+                            Aktif apartman kullanımı <strong>{{ $apartmentCount }} / {{ $apartmentLimit }}</strong>
+                        @else
+                            <strong>{{ $apartments->count() }}</strong> apartmanı bu hesaptan yönetiyorsunuz.
+                        @endif
+                    </p>
+                @endif
+                @if ($multiApartmentPending)
+                    <p class="mt-3 text-sm text-amber-800">Ödeme bekleniyor</p>
+                    <a href="{{ route('subscriber.subscriptions.receipt', $multiApartmentPending) }}" class="mt-2 inline-flex text-sm font-semibold text-emerald-800 underline">Sipariş Detayları</a>
+                @elseif ($multiApartmentCoverage)
+                    <p class="mt-2 text-sm text-slate-600">Abonelik bitişi <strong>{{ $multiApartmentCoverage->expires_at->format('d.m.Y') }}</strong></p>
+                    @if ($canBuyMultiApartment)
+                        <a href="{{ route('subscriber.subscriptions.create', ['product' => $multiApartmentCoverage->product_code, 'period' => $multiApartmentCoverage->period]) }}" class="mt-3 inline-flex rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Aboneliği Yenile</a>
+                    @endif
+                @elseif (! $hasMultiApartmentManagement || ($canBuyMultiApartment && ($apartmentLimit ?? 0) < 5))
+                    <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 sm:p-4">
+                        <h3 class="text-sm font-semibold text-emerald-950">5 apartmana kadar yönetim</h3>
+                        <p class="mt-1 text-xs text-emerald-900">{{ $canBuyMultiApartment ? 'Fiyatlara KDV dahil' : 'Taslak fiyatlar · Satış henüz başlamadı' }}</p>
+                        <div class="mt-2 grid grid-cols-2 gap-2">
+                            @foreach (['monthly' => 'Aylık', 'yearly' => 'Yıllık'] as $period => $label)
+                                @php
+                                    $price = number_format(\App\Support\MultiApartmentManagement::quote($period)['amount'], 0, ',', '.').' TL';
+                                @endphp
+                                @if ($canBuyMultiApartment)
+                                    <a href="{{ route('subscriber.subscriptions.create', ['product' => \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => $period]) }}" class="min-w-0 rounded-lg border border-emerald-200 bg-white px-3 py-2.5 hover:border-emerald-700 hover:bg-emerald-100">
+                                        <span class="block text-sm font-semibold text-slate-950">{{ $price }}</span>
+                                        <span class="block text-xs font-semibold text-emerald-800">{{ $label }} seç</span>
+                                    </a>
+                                @else
+                                    <div class="min-w-0 rounded-lg border border-emerald-200 bg-white px-3 py-2.5">
+                                        <p class="text-sm font-semibold text-slate-950">{{ $price }}</p>
+                                        <p class="text-xs font-semibold text-emerald-800">{{ $label }}</p>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                    <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline hover:text-emerald-900">Abonelik hakkında bilgi alın</a>
+                @endif
+                @if ($canRequestQuota)
+                    <button type="button" aria-haspopup="dialog" aria-controls="apartment-quota-request-dialog" onclick="document.getElementById('apartment-quota-request-dialog').showModal()" class="mt-3 block text-sm font-semibold text-emerald-800 underline hover:text-emerald-900">Ek apartman hakkı talep edin</button>
+                @endif
+                @if ($latestQuotaRequest)
+                    <p class="mt-3 text-sm text-slate-700">
+                        <strong>Ek apartman hakkı talebiniz</strong> · {{ $latestQuotaRequest->resolved_at ? 'Sonuçlandırıldı' : 'İnceleniyor' }}
+                    </p>
+                @endif
+                @if ($canRequestQuota)
+                    @php
+                        $draftApartmentCount = old('additional_apartments', 1);
+                        $draftQuotaMessage = old('quota_message');
+                    @endphp
+                    <dialog id="apartment-quota-request-dialog" aria-labelledby="apartment-quota-request-title" class="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-white p-5 shadow-xl backdrop:bg-black/50 sm:p-6">
+                        <h2 id="apartment-quota-request-title" class="text-lg font-semibold text-slate-950">Ek apartman hakkı talep edin</h2>
+                        <form method="POST" action="{{ route('subscriber.apartment-quota-requests.store') }}" class="mt-4 space-y-3">
+                            @csrf
+                            <div>
+                                <label for="additional-apartments" class="block text-sm font-medium text-slate-700">Ek apartman sayısı</label>
+                                <input id="additional-apartments" name="additional_apartments" type="number" min="1" max="1000" value="{{ is_scalar($draftApartmentCount) ? $draftApartmentCount : '' }}" required class="mt-1 w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                @error('additional_apartments')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <label for="quota-message" class="block text-sm font-medium text-slate-700">Mesajınız</label>
+                                <textarea id="quota-message" name="quota_message" rows="3" maxlength="1000" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ is_string($draftQuotaMessage) ? $draftQuotaMessage : '' }}</textarea>
+                                @error('quota_message')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
+                            </div>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <button type="button" onclick="this.closest('dialog').close()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Vazgeç</button>
+                                <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Talebi gönder</button>
+                            </div>
+                        </form>
+                    </dialog>
+                    @if ($errors->hasAny(['additional_apartments', 'quota_message']))
+                        <script>document.getElementById('apartment-quota-request-dialog').showModal();</script>
+                    @endif
+                @endif
+            </article>
         </section>
     @elseif ($residenceAccounts->isEmpty())
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="empty-panel-title">

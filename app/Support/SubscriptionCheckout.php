@@ -19,6 +19,49 @@ class SubscriptionCheckout
 {
     public function __construct(private PriceQuote $prices) {}
 
+    // The caller holds the purchaser's row lock until the order and payment attempt are saved.
+    public function openMultiApartmentPending(User $user, string $period, BillingProfile $billingProfile): UserSubscription
+    {
+        $blocked = MultiApartmentManagement::orders($user)->withTrashed()
+            ->where(fn ($query) => $query->where('status', UserSubscription::STATUS_PENDING)
+                ->orWhereHas('paymentAttempts', fn ($attempts) => $attempts
+                    ->whereIn('status', ['pending', 'unknown'])->orWhere('review_required', true)))
+            ->exists();
+        if ($blocked) {
+            throw ValidationException::withMessages(['payment_method' => 'Önceki Çoklu Apartman Yönetimi siparişinizin ödeme sonucu bekleniyor.']);
+        }
+
+        $quote = MultiApartmentManagement::quote($period);
+        $label = UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_MULTI_APARTMENT];
+        $order = UserSubscription::create([
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
+            'user_id' => $user->id,
+            'package_id' => $this->carrierPackageId(),
+            'period' => $period,
+            'price' => $quote['amount'],
+            'net_amount' => $quote['net_amount'],
+            'tax_rate' => $quote['tax_rate'],
+            'tax_amount' => $quote['tax_amount'],
+            'started_at' => now(),
+            'is_active' => false,
+            'is_trial' => false,
+            'status' => UserSubscription::STATUS_PENDING,
+            'payment_method' => 'kredi_kartı',
+        ] + $billingProfile->orderSnapshot());
+        $order->items()->create([
+            'apartment_name' => $label,
+            'unit_count' => 0,
+            'band_label' => $label,
+            'band_min_units' => 0,
+            ...$quote,
+            'currency' => 'TRY',
+            'plan' => SubscriptionItem::PLAN_PAID,
+            'status' => SubscriptionItem::STATUS_PENDING,
+        ]);
+
+        return $order;
+    }
+
     public function openPending(User $user, Collection $apartments, string $period, string $paymentMethod, BillingProfile $billingProfile, ?string $receiptPath = null, ?string $reference = null): UserSubscription
     {
         return DB::transaction(function () use ($user, $apartments, $period, $paymentMethod, $billingProfile, $receiptPath, $reference) {
@@ -111,6 +154,7 @@ class SubscriptionCheckout
         $linkedIds = collect($records)->pluck('id')->unique()->values();
 
         $subscription = UserSubscription::create([
+            'product_code' => UserSubscription::PRODUCT_APARTMENT,
             'order_number' => $paymentMethod === 'kredi_kartı' ? null : $this->orderNumber(),
             'user_id' => $user->id,
             'subscription_id' => $linkedIds->count() === 1 ? $linkedIds->first() : null,
@@ -191,6 +235,27 @@ class SubscriptionCheckout
 
     private function activateLocked(UserSubscription $subscription): void
     {
+        if ($subscription->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT) {
+            $anchor = MultiApartmentManagement::orders($subscription->user)->active()
+                ->where('status', UserSubscription::STATUS_ACTIVE)->where('expires_at', '>', now())->max('expires_at');
+            $start = $anchor ? Carbon::parse($anchor) : now();
+            $end = $subscription->period === 'yearly' ? $start->copy()->addYearNoOverflow() : $start->copy()->addMonthNoOverflow();
+            $subscription->update([
+                'status' => UserSubscription::STATUS_ACTIVE,
+                'is_active' => true,
+                'checkout_abandoned_at' => null,
+                'started_at' => $start,
+                'expires_at' => $end,
+            ]);
+            $subscription->items()->update([
+                'status' => SubscriptionItem::STATUS_ACTIVE,
+                'started_at' => $start,
+                'expires_at' => $end,
+            ]);
+
+            return;
+        }
+
         $apartmentIds = $subscription->items()->pluck('apartment_id');
         $anchor = SubscriptionItem::query()
             ->whereIn('apartment_id', $apartmentIds)
@@ -296,6 +361,7 @@ class SubscriptionCheckout
 
         return DB::transaction(function () use ($payer, $apartment, $band, $list, $startedAt, $expiresAt) {
             $subscription = UserSubscription::create([
+                'product_code' => UserSubscription::PRODUCT_APARTMENT,
                 'order_number' => $this->orderNumber(),
                 'user_id' => $payer->id,
                 'package_id' => $this->carrierPackageId(),

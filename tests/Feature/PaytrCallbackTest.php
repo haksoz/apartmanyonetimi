@@ -257,22 +257,12 @@ class PaytrCallbackTest extends TestCase
         $this->assertFalse(config('payments.card_enabled'));
     }
 
-    public function test_production_accepts_only_allowlisted_test_order_owners_with_signup_closed(): void
+    public function test_production_does_not_settle_test_payments(): void
     {
-        config(['registration.enabled' => false, 'paytr.test_accounts_only' => true,
-            'paytr.test_account_emails' => ['aidatcep01@ko.com.tr', 'aidatcep02@ko.com.tr']]);
         app()->instance('env', 'production');
-        foreach (config('paytr.test_account_emails') as $email) {
-            $attempt = $this->attempt();
-            $attempt->subscription->user->update(['email' => $email]);
-            $this->send($this->payload($attempt))->assertOk()->assertContent('OK');
-            $this->assertTrue($attempt->subscription->fresh()->is_active);
-        }
-        $other = $this->attempt();
-        $other->update(['payer_snapshot' => ['payer_email' => 'aidatcep01@ko.com.tr']]);
-        $this->send($this->payload($other))->assertStatus(409);
-        $this->assertFalse($other->subscription->fresh()->is_active);
-        $this->assertDatabaseCount('subscription_payments', 2);
+        $attempt = $this->attempt();
+        $this->send($this->payload($attempt))->assertStatus(409);
+        $this->assertUnpaid($attempt);
     }
 
     public function test_callback_has_no_browser_middleware_and_validates_without_csrf_or_session(): void
@@ -391,7 +381,7 @@ class PaytrCallbackTest extends TestCase
 
     public function test_documented_failure_codes_have_safe_customer_messages_and_matching_actions(): void
     {
-        config(['payments.card_enabled' => true, 'paytr.test_accounts_only' => false]);
+        config(['payments.card_enabled' => true]);
         $cases = [
             ['0', 'Ödeme tamamlanamadı', true],
             ['1', 'Doğrulama tamamlanmadı', true],

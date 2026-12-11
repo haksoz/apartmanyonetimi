@@ -47,6 +47,7 @@ class PublishedSaleDocumentsTest extends TestCase
             ->assertDontSee('Bu kabul sırasında belge metni saklanmamış.');
 
         $order = $this->place($ahmet, $apartment);
+        $this->assertSame(UserSubscription::PRODUCT_APARTMENT, $order->product_code);
 
         $distanceAcceptance = $this->acceptance($order, LegalConsent::DISTANCE_SALES);
         $preAcceptance = $this->acceptance($order, LegalConsent::PRE_INFORMATION);
@@ -83,6 +84,17 @@ class PublishedSaleDocumentsTest extends TestCase
 
         $this->assertSame($distance->body, $distance->fresh()->body);
         $this->assertNotNull(LegalDocumentVersion::query()->find($pre->id));
+
+        LegalDocumentVersion::publish(LegalConsent::PRE_INFORMATION, '2', 'Ön Bilgilendirme Formu',
+            file_get_contents(base_path('tests/Fixtures/legal/pre-information-v2.txt')));
+        app(\App\Support\FinalizeSubscriptionPayment::class)->manual($order, 'havale');
+        $start = $order->fresh()->expires_at->format('d.m.Y').' tarihinden itibaren, ödeme onayıyla';
+
+        $this->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
+            ->assertOk()
+            ->assertSee('<dd>'.$start.'</dd>', false)
+            ->assertSee('data-legal-token="service_start">'.$start, false)
+            ->assertSee('Belirtilen abonelik başlangıcından itibaren seçilen hizmet dönemi');
     }
 
     private function publish(string $key, string $title, string $file): LegalDocumentVersion

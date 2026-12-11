@@ -9,11 +9,13 @@ class CheckoutQuote
 {
     public function __construct(private PriceQuote $prices) {}
 
-    public function signature(User $user, Apartment $apartment): string
+    public function signature(User $user, ?Apartment $apartment): string
     {
-        $values = [$user->id, $apartment->id, $apartment->unit_count, 'TRY'];
+        $values = [$user->id, $apartment?->id ?? \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT, $apartment?->unit_count, 'TRY'];
         foreach (['monthly', 'yearly'] as $period) {
-            $quote = $this->prices->forUnits((int) $apartment->unit_count, $period, $apartment);
+            $quote = $apartment
+                ? $this->prices->forUnits((int) $apartment->unit_count, $period, $apartment)
+                : MultiApartmentManagement::quote($period);
             $values[] = [$quote['amount'], $quote['net_amount'], $quote['tax_amount'], $quote['tax_rate'], $quote['campaign_name'] ?? null];
         }
         foreach (LegalConsent::SALE_DOCUMENTS as $key) {

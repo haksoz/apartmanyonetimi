@@ -20,11 +20,7 @@ class UserApartmentQuota
     {
         $override = $user->quotaOverride;
 
-        if (! $override) {
-            return null;
-        }
-
-        return (int) $override->max_apartments;
+        return $this->effectiveLimit($user, $override);
     }
 
     public function currentCount(User $user): int
@@ -69,13 +65,23 @@ class UserApartmentQuota
             ->lockForUpdate()
             ->first();
 
-        $max = $override ? (int) $override->max_apartments : null;
+        $max = $this->effectiveLimit($locked, $override);
         $active = $this->ownerMembershipCount($locked, true);
         if ($max === null || $max <= 0 || $active >= $max) {
             throw ValidationException::withMessages([
                 'name' => self::LIMIT_MESSAGE,
             ]);
         }
+    }
+
+    private function effectiveLimit(User $user, ?UserQuotaOverride $override): ?int
+    {
+        $manual = $override?->max_apartments;
+        if (MultiApartmentManagement::orders($user)->covering()->exists()) {
+            return max($manual ?? 0, MultiApartmentManagement::LIMIT);
+        }
+
+        return $manual;
     }
 
     private function room(User $user, ?int $max, int $count): bool

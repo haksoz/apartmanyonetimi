@@ -14,6 +14,18 @@ class UserSubscription extends Model
     use HasFactory;
     use SoftDeletes;
 
+    public const PRODUCT_APARTMENT = 'apartment_subscription';
+    public const PRODUCT_MULTI_APARTMENT = 'multi_apartment_management';
+
+    public const PRODUCT_LABELS = [
+        self::PRODUCT_APARTMENT => 'Ücretli Apartman Aboneliği',
+        self::PRODUCT_MULTI_APARTMENT => 'Çoklu Apartman Yönetimi',
+    ];
+
+    protected $attributes = [
+        'product_code' => self::PRODUCT_APARTMENT,
+    ];
+
     public const PERIOD_MONTHLY = 'monthly';
 
     public const PERIOD_YEARLY = 'yearly';
@@ -32,6 +44,7 @@ class UserSubscription extends Model
     protected $fillable = [
         'checkout_abandoned_at',
         'order_number',
+        'product_code',
         'checkout_token',
         'checkout_fingerprint',
         'user_id',
@@ -140,10 +153,15 @@ class UserSubscription extends Model
             ?: $this->subscription?->subscription_no;
 
         return collect([
-            collect(['AidatCep', $cycle, 'Abonelik'])->filter()->implode(' '),
+            collect(['AidatCep', $cycle, $this->product_code === self::PRODUCT_MULTI_APARTMENT ? $this->productLabel() : 'Abonelik'])->filter()->implode(' '),
             $subscriptionNumber,
             $this->order_number,
         ])->filter()->implode(' - ');
+    }
+
+    public function productLabel(): string
+    {
+        return self::PRODUCT_LABELS[$this->product_code] ?? $this->product_code;
     }
 
     public function invoice(): \Illuminate\Database\Eloquent\Relations\HasOne

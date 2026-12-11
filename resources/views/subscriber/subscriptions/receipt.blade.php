@@ -73,7 +73,7 @@
                     @endphp
                     <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt class="text-slate-500">Hizmet</dt>
-                        <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $item->apartment_name }} · {{ $item->unit_count }} daire AidatCep Kullanım / {{ $periodLabel }}</dd>
+                        <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $item->apartment_name }}{{ $subscription->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? '' : ' · '.$item->unit_count.' daire AidatCep Kullanım' }} / {{ $periodLabel }}</dd>
                     </div>
                     @if (! $summaryMode && $addressLine !== '')
                         <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">

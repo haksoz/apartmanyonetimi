@@ -111,7 +111,7 @@
         </div>
         <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-                <dt class="text-slate-500">Apartman</dt>
+                <dt class="text-slate-500">{{ $order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? 'Ürün' : 'Apartman' }}</dt>
                 <dd class="font-medium text-slate-900">
                     @php
                         $cardApartment = $linkedSubscription?->apartment ?? ($order->items->count() === 1 ? $order->items->first()?->apartment : null);

@@ -453,6 +453,7 @@ class OrderManagementTest extends TestCase
         $cancelled = UserSubscription::factory()->create([
             'user_id' => $other->id,
             'order_number' => 'SIP-26-IPTAL',
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
             'status' => UserSubscription::STATUS_CANCELLED,
             'is_active' => false,
         ]);
@@ -482,6 +483,9 @@ class OrderManagementTest extends TestCase
             ->assertOk()->assertSee('SIP-26-ARAMA')->assertDontSee('SIP-26-GIZLI');
 
         $this->actingAs($admin)->get(route('admin.orders.index', ['payment' => 'unpaid']))
+            ->assertOk()->assertSee('SIP-26-IPTAL')->assertDontSee('SIP-26-ARAMA')->assertDontSee('SIP-26-GIZLI');
+
+        $this->actingAs($admin)->get(route('admin.orders.index', ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT]))
             ->assertOk()->assertSee('SIP-26-IPTAL')->assertDontSee('SIP-26-ARAMA')->assertDontSee('SIP-26-GIZLI');
 
         foreach (range(1, 21) as $number) {

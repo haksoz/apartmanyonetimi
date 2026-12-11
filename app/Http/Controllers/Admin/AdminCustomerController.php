@@ -178,10 +178,16 @@ class AdminCustomerController extends Controller
     public function updatePaymentSettings(Request $request, User $customer)
     {
         $this->ensureCustomer($customer);
-        $validated = $request->validate(['bank_transfer_allowed' => ['required', 'boolean']]);
+        $validated = $request->validate([
+            'card_payment_allowed' => ['sometimes', 'required', 'boolean'],
+            'bank_transfer_allowed' => ['required', 'boolean'],
+        ]);
         DB::transaction(function () use ($customer, $validated) {
             $customer = User::whereKey($customer->id)->lockForUpdate()->firstOrFail();
             $customer->bank_transfer_allowed = (bool) $validated['bank_transfer_allowed'];
+            if (array_key_exists('card_payment_allowed', $validated)) {
+                $customer->card_payment_allowed = (bool) $validated['card_payment_allowed'];
+            }
             $customer->save();
         });
 

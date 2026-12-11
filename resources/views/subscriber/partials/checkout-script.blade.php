@@ -5,7 +5,7 @@
                 if (!endpoint) return Promise.resolve(null);
                 const read = name => form.querySelector('input[type="hidden"][name="' + name + '"], input[name="' + name + '"]:checked, select[name="' + name + '"]')?.value || null;
                 const payload = {
-                    type, stage: stage || modal.querySelector('[data-pay-panel]:not([hidden])')?.dataset.payPanel || 'plan',
+                    type, stage: stage || modal.querySelector('[data-pay-document][open]')?.dataset.payDocument || modal.querySelector('[data-pay-panel]:not([hidden])')?.dataset.payPanel || 'plan',
                     period: read('period'),
                 };
                 if (payload.stage !== 'plan') {
@@ -22,13 +22,13 @@
                     headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': form.querySelector('[name="_token"]').value},
                     body: JSON.stringify(payload),
                 });
-                if (['closed', 'timeout_closed', 'timeout_dismissed'].includes(type)) { send().catch(() => {}); return; }
+                if (['timeout_closed', 'timeout_dismissed'].includes(type)) { send().catch(() => {}); return; }
                 const task = (modal.journeyQueue || Promise.resolve()).then(send).then(response => {
                     if (!response.ok) {
                         if (response.status === 409 && type !== 'renewed') window.payCheckoutTimers?.expire(modal);
                         throw new Error('İşlem süresi yenilenemedi. Lütfen tekrar deneyin.');
                     }
-                    if (!['timed_out', 'timeout_prompt'].includes(type)) window.payCheckoutTimers?.touch(modal);
+                    if (!['closed', 'timed_out', 'timeout_prompt'].includes(type)) window.payCheckoutTimers?.touch(modal);
                     return response;
                 });
                 modal.journeyQueue = task.catch(() => {});
@@ -39,45 +39,45 @@
                     ? node
                     : (node && node.closest ? node.closest('[data-pay-modal]') : null);
                 if (!modal) return false;
-                if (!['close', 'backdrop', 'open'].includes(action) && window.payCheckoutTimers?.ensure(modal) === false) return false;
+                if (modal.dataset.checkoutCancelling) return false;
+                if (action !== 'close' && window.payCheckoutTimers?.ensure(modal) === false) return false;
                 const reveal = function (element, on) {
                     if (!element) return;
                     element.hidden = !on;
                     element.classList.toggle('hidden', !on);
-                    if (element.hasAttribute('data-pay-panel') || element.hasAttribute('data-pay-modal')) {
+                    if (element.hasAttribute('data-pay-panel')) {
                         element.classList.toggle('flex', on);
                     }
                 };
                 const show = function (name) {
-                    if (name !== 'plan') modal.dataset.checkoutStarted = '1';
+                    modal.querySelector('[data-pay-document][open]')?.close();
                     modal.querySelectorAll('[data-pay-panel]').forEach(function (panel) {
                         reveal(panel, panel.getAttribute('data-pay-panel') === name);
                     });
                     payTrack(modal, 'viewed', name);
+                    const heading = modal.querySelector('[data-pay-panel]:not([hidden]) h2');
+                    heading?.setAttribute('tabindex', '-1');
+                    heading?.focus();
                 };
-                const close = function () {
-                    window.payCheckoutTimers?.stop(modal);
-                    payTrack(modal, 'closed');
-                    if (modal.dataset.checkoutCloseUrl) { window.location.assign(modal.dataset.checkoutCloseUrl); return; }
-                    show('plan');
-                    modal.hidden = true;
-                    modal.classList.add('hidden');
-                    modal.classList.remove('flex');
-                };
-                if (action === 'open') {
-                    modal.hidden = false;
-                    modal.classList.remove('hidden');
-                    modal.classList.add('flex');
-                    show(modal.getAttribute('data-pay-step') || 'plan');
-                    return false;
-                }
-                if (action === 'close' || action === 'backdrop') {
+                if (action === 'close') {
                     const submitButton = modal.querySelector('[data-checkout-submit]');
                     if (modal.dataset.billingSaving || (submitButton?.disabled && !submitButton.hasAttribute('data-payment-unavailable'))) return false;
-                    const progressed = modal.dataset.checkoutStarted || modal.dataset.checkoutDirty
-                        || modal.querySelector('[data-pay-panel]:not([hidden])')?.getAttribute('data-pay-panel') !== 'plan';
-                    if ((progressed || action === 'backdrop') && !window.confirm('İşlemi tamamlamadan çıkmak istiyor musunuz?')) return false;
-                    close();
+                    if (!window.confirm('Satın alma işlemini iptal etmek istiyor musunuz?')) return false;
+
+                    const cancelButton = modal.querySelector('[data-checkout-cancel]');
+                    const error = modal.querySelector('[data-checkout-cancel-error]');
+                    modal.dataset.checkoutCancelling = '1';
+                    cancelButton.disabled = true;
+                    error.hidden = true;
+                    payTrack(modal, 'closed').then(() => {
+                        window.payCheckoutTimers?.stop(modal);
+                        window.location.assign(modal.dataset.checkoutCloseUrl);
+                    }).catch(() => {
+                        delete modal.dataset.checkoutCancelling;
+                        cancelButton.disabled = false;
+                        error.textContent = 'Satın alma işlemi kapatılamadı. Bağlantınızı kontrol edip tekrar deneyin.';
+                        error.hidden = false;
+                    });
                     return false;
                 }
                 if (action === 'next') {
@@ -109,7 +109,10 @@
                 }
                 if (action === 'read') {
                     payLegalFill(modal);
-                    show(node.getAttribute('data-pay-open'));
+                    const documentName = node.getAttribute('data-pay-open');
+                    const dialog = modal.querySelector('[data-pay-document="' + documentName + '"]');
+                    dialog?.showModal();
+                    payTrack(modal, 'viewed', documentName);
                     return false;
                 }
                 if (action === 'accept') {
@@ -331,6 +334,10 @@
             }
             function paySyncPaymentMethod(modal) {
                 const method = modal.querySelector('input[name="payment_method"]:checked, input[type="hidden"][name="payment_method"]');
+                const submit = modal.querySelector('[data-checkout-submit]');
+                if (submit && !submit.disabled) {
+                    submit.textContent = method?.value === 'kredi_kartı' ? 'Güvenli Ödemeye Geç' : 'Siparişi Oluştur';
+                }
                 const payer = modal.querySelector('[data-card-payer]');
                 if (payer) {
                     const show = method?.value === 'kredi_kartı';
@@ -353,6 +360,16 @@
                 modal.querySelectorAll('[data-checkout-total]').forEach(function (label) {
                     label.textContent = payLegalMoney(price);
                 });
+                const billingSummary = modal.querySelector('[data-checkout-billing-summary]');
+                if (billingSummary) {
+                    const billingMode = modal.querySelector('input[name="billing_mode"]:checked, input[type="hidden"][name="billing_mode"]');
+                    const profile = modal.querySelector('[name="billing_profile_id"] option:checked');
+                    const summaryName = billingMode?.value === 'existing' && profile?.value
+                        ? profile.textContent.trim()
+                        : (billingMode?.value === 'new' && billing.legal_name !== 'Belirtilmedi' ? billing.legal_name : '');
+                    billingSummary.querySelector('[data-checkout-billing-name]').textContent = summaryName;
+                    billingSummary.hidden = !summaryName;
+                }
                 const values = {
                     apartment_name: payLegalText(modal.getAttribute('data-apartment-name')),
                     unit_count: payLegalText(modal.getAttribute('data-unit-count')),
@@ -360,8 +377,6 @@
                     price: payLegalMoney(price),
                     payment_method: method === 'kredi_kartı' ? 'Kredi kartı' : (method === 'havale' ? 'Havale / EFT' : payLegalText(method)),
                     order_number: 'Sipariş oluşturulduğunda verilir',
-                    service_start: 'Ödeme onay tarihi itibarıyla',
-                    service_end: 'Ödeme onay tarihinden itibaren seçilen hizmet dönemi',
                     billing_legal_name: billing.legal_name,
                     billing_identity_number: billing.identity_number,
                     billing_tax_office: billing.tax_office,
@@ -400,13 +415,14 @@
 <script>
     ['input', 'change'].forEach(name => document.addEventListener(name, event => {
         const modal = event.target.closest?.('[data-pay-modal]');
-        if (modal) modal.dataset.checkoutDirty = '1';
-        if (modal && event.target.name === 'payment_method') paySyncPaymentMethod(modal);
+        if (modal && (['period', 'payment_method'].includes(event.target.name) || event.target.closest('[data-billing-picker]'))) {
+            payLegalFill(modal);
+        }
     }));
     window.addEventListener('pageshow', () => {
         document.querySelectorAll('[data-checkout-submit]').forEach(button => {
             button.disabled = button.hasAttribute('data-payment-unavailable');
-            button.textContent = 'Ödemeye Geç';
+            paySyncPaymentMethod(button.closest('[data-pay-modal]'));
         });
     });
     document.addEventListener('keydown', event => {
@@ -417,13 +433,6 @@
             event.preventDefault();
             paySaveCheckoutContact(event.target.closest('[data-contact-editor]').querySelector('[data-contact-save]'));
             return;
-        }
-        if (event.key === 'Escape') { event.preventDefault(); payStep(modal, 'backdrop'); return; }
-        if (event.key === 'Tab') {
-            const controls = Array.from(modal.querySelectorAll('a,button,input,select,textarea')).filter(node => !node.disabled && node.offsetParent !== null && node.tabIndex >= 0);
-            const first = controls[0], last = controls[controls.length - 1];
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         }
     });
 </script>

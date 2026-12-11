@@ -116,8 +116,8 @@ class LegalPlaceholders
             ]),
             'billing_email' => self::text($source['billing_email'] ?? null),
             'billing_phone' => self::text($source['billing_phone'] ?? null),
-            'service_start' => self::PENDING_START,
-            'service_end' => self::PENDING_END,
+            'service_start' => $source['service_start'] ?? self::PENDING_START,
+            'service_end' => $source['service_end'] ?? self::PENDING_END,
         ];
     }
 

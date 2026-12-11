@@ -28,6 +28,10 @@ class User extends Authenticatable implements CanResetPasswordContract
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, CanResetPassword;
 
+    protected $attributes = [
+        'card_payment_allowed' => true,
+    ];
+
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
         $this->notify(new ResetPasswordNotification($token));
@@ -58,6 +62,7 @@ class User extends Authenticatable implements CanResetPasswordContract
             'activated_at' => 'datetime',
             'password' => 'hashed',
             'bank_transfer_allowed' => 'boolean',
+            'card_payment_allowed' => 'boolean',
             'is_test_customer' => 'boolean',
         ];
     }

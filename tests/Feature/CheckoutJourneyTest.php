@@ -15,6 +15,33 @@ class CheckoutJourneyTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_account_checkout_supports_contact_completion_timeout_renewal_and_explicit_cancel(): void
+    {
+        $this->freezeTime();
+        config(['payments.card_enabled' => true, 'paytr.test_mode' => true,
+            'paytr.allow_test_settlement' => true]);
+        [$user] = $this->setupJourney();
+        $user->update(['phone' => null, 'address' => null]);
+        $page = $this->get(route('subscriber.subscriptions.create', [
+            'product' => UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => 'yearly',
+        ]))->assertOk()->assertSee('Toplam 5 aktif apartman')->assertSee('Güvenli Ödemeye Geç');
+        $journey = $page->viewData('checkoutJourney');
+        $url = route('subscriber.checkout-journeys.events', $journey->uuid);
+
+        $this->postJson($url, ['type' => 'viewed', 'stage' => 'payment', 'period' => 'yearly'])->assertNoContent();
+        $this->assertEquals(5000, $journey->fresh()->quoted_amount);
+        $this->travel(120)->seconds();
+        $this->postJson($url, ['type' => 'activity', 'stage' => 'payment'])->assertConflict();
+        $this->postJson($url, ['type' => 'renewed', 'stage' => 'payment'])->assertNoContent();
+        $this->patchJson(route('subscriber.checkout-contact.update'), [
+            'checkout_journey' => $journey->uuid, 'phone' => '5551234567', 'address' => 'Test adresi',
+        ])->assertOk()->assertJsonPath('contact.payer_phone', '5551234567');
+        $this->postJson($url, ['type' => 'closed', 'stage' => 'payment'])->assertNoContent();
+        $this->assertNotNull($journey->fresh()->closed_at);
+        $this->postJson($url, ['type' => 'renewed', 'stage' => 'payment'])->assertConflict();
+        $this->assertDatabaseCount('user_subscriptions', 0);
+    }
+
     public function test_timeout_popup_is_logged_once_per_timeout_and_its_close_action_is_explicit(): void
     {
         $this->freezeTime();

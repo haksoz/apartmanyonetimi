@@ -75,7 +75,7 @@ final class VerifiedNotification
             $attempt->currency !== 'TRY', ($this->status === 'success' || $this->currency !== null) && $this->currency !== 'TL' => 'currency_mismatch',
             ($this->status === 'success' || $this->paymentType !== null) && $this->paymentType !== 'card' => 'payment_type_mismatch',
             ($this->status === 'success' || $this->hasTestMode) && $this->isTest !== $attempt->is_test => 'test_mode_mismatch',
-            $this->status === 'success' && $attempt->is_test && ! app(Access::class)->canSettleTest($attempt->subscription->user) => 'test_settlement_disabled',
+            $this->status === 'success' && $attempt->is_test && ! app(Access::class)->canSettleTest() => 'test_settlement_disabled',
             ($this->status === 'success' || $this->paymentAmount !== null) && $this->paymentAmount !== $attempt->amount_minor => 'payment_amount_mismatch',
             $this->status === 'success' && ($this->totalAmount !== $attempt->amount_minor || $attempt->amount_minor <= 0) => 'total_amount_mismatch',
             default => null,

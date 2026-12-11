@@ -78,14 +78,16 @@ class UnifiedCheckoutTest extends TestCase
     public function test_account_restriction_hides_card_option_and_blocks_forged_checkout(): void
     {
         [$user, $apartment, $payload] = $this->customer();
-        config(['payments.card_enabled' => true, 'paytr.test_accounts_only' => true, 'paytr.allow_test_settlement' => true,
-            'paytr.test_account_emails' => ['aidatcep01@ko.com.tr']]);
+        config(['payments.card_enabled' => true, 'paytr.allow_test_settlement' => true]);
+        $user->card_payment_allowed = false;
+        $user->save();
         $url = route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]);
         $this->get($url)->assertOk()->assertDontSee('value="kredi_kartı"', false);
         $payload['payment_method'] = 'kredi_kartı';
         $this->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('payment_method');
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $user->update(['email' => 'aidatcep01@ko.com.tr']);
+        $user->card_payment_allowed = true;
+        $user->save();
         $this->get($url)->assertOk()->assertSee('value="kredi_kartı"', false);
     }
 
@@ -153,7 +155,7 @@ class UnifiedCheckoutTest extends TestCase
         return [$user, $apartment, $payload];
     }
 
-    public function test_all_entry_points_use_one_popup_and_get_requests_create_no_order(): void
+    public function test_all_entry_points_use_one_checkout_page_and_get_requests_create_no_order(): void
     {
         [$user, $apartment] = $this->customer();
         $this->get(route('subscriber.dashboard'))->assertOk()
@@ -163,7 +165,10 @@ class UnifiedCheckoutTest extends TestCase
             ->assertOk()->assertSee('id="subscription-checkout"', false)
             ->assertSee('name="checkout_token"', false)->assertSee('name="quote_signature"', false)
             ->assertSee('type="hidden" name="payment_method" value="havale"', false)
-            ->assertSee('Ödemeye Geç')->assertDontSee('id="sidebar"', false);
+            ->assertSee('Siparişi Oluştur')->assertSee('Satın Almayı İptal Et')
+            ->assertSee('Sipariş Özeti')->assertSee('Fatura Bilgilerine Geç')->assertSee('Ödeme Adımına Geç')
+            ->assertSee('data-pay-document="distance"', false)->assertSee('data-pay-document="pre"', false)
+            ->assertSee('<main id="subscription-checkout"', false)->assertDontSee('id="sidebar"', false);
         $this->get(route('subscriber.subscriptions.create', ['type' => 'renew']))
             ->assertOk()->assertSee('id="subscription-checkout"', false);
         $this->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id, 'from' => 'dashboard']))
@@ -304,7 +309,8 @@ class UnifiedCheckoutTest extends TestCase
         $user->update(['address' => 'Müşteri iletişim adresi']);
         $this->withSession(['_old_input' => ['payer_address' => 'FORGED-ADDRESS']])
             ->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))->assertOk()
-            ->assertSee('PayTR Ödeme İletişim Bilgileri')->assertSee('müşteri profilinizden alınır')
+            ->assertSee('Ödeme İletişim Bilgileri')
+            ->assertSee('Bu bilgiler PayTR ödemesi için hesap profilinizden alınır. Faturanız, Fatura adımında seçtiğiniz profile göre düzenlenir.')
             ->assertSee('Müşteri iletişim adresi')->assertDontSee('Güncellemek için')
             ->assertDontSee('FORGED-ADDRESS')->assertDontSee('Fatura adresini kullan')
             ->assertDontSee('name="payer_name"', false)->assertDontSee('name="payer_email"', false)

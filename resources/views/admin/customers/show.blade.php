@@ -6,7 +6,7 @@
     @php
         $profileEditing = $errors->hasAny(['name', 'email', 'phone', 'address']) || session()->hasOldInput('email');
         $quotaEditing = $errors->has('max_apartments') || session()->hasOldInput('max_apartments');
-        $paymentEditing = $errors->has('bank_transfer_allowed') || session()->hasOldInput('bank_transfer_allowed');
+        $paymentEditing = $errors->hasAny(['card_payment_allowed', 'bank_transfer_allowed']) || session()->hasOldInput('bank_transfer_allowed');
         $membershipLabel = function ($role) {
             return match ($role) {
                 'owner' => 'Yönetici',
@@ -141,7 +141,7 @@
                 <button type="button" data-edit-target="customer-quota-form" aria-controls="customer-quota-form-fields" aria-expanded="{{ $quotaEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-quota-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $quotaEditing])>{{ $isManagementCustomer ? 'Düzelt' : 'Limit tanımla' }}</button>
             </div>
             @if ($isManagementCustomer)
-            <p class="mt-1 text-sm text-slate-500">Yalnızca kabul edilmiş yönetici üyelikleri sayılır. Daire üyeliği ve pasif apartmanlar bu sayıya girmez. Boş bırakılırsa yeni apartman oluşturulamaz. Mevcut apartman erişimleri korunur.</p>
+            <p class="mt-1 text-sm text-slate-500">Yalnızca kabul edilmiş aktif yönetici üyelikleri sayılır. El ile tanımlanan limit ile abonelik hakkından yüksek olan uygulanır. Mevcut apartman erişimleri korunur.</p>
             @else
                 <p class="mt-1 text-sm text-slate-600">Bu kullanıcı portalda bağlı daire hesaplarını takip edebilir. Apartman oluşturma limiti tanımladığınızda yönetim müşterisine dönüşür.</p>
             @endif
@@ -156,8 +156,8 @@
                     </div>
                     @endif
                     <label class="block text-sm text-slate-700">
-                        Limit
-                        <input type="number" name="max_apartments" data-saved-value="{{ $apartmentLimit ?? '' }}" min="1" max="1000" value="{{ old('max_apartments', $apartmentLimit) }}" class="mt-1 w-32 rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
+                        El ile tanımlanan limit
+                        <input type="number" name="max_apartments" data-saved-value="{{ $customer->quotaOverride?->max_apartments ?? '' }}" min="1" max="1000" value="{{ old('max_apartments', $customer->quotaOverride?->max_apartments) }}" class="mt-1 w-32 rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
                         @error('max_apartments')<span class="mt-1 block text-sm text-red-600">{{ $message }}</span>@enderror
                     </label>
                     <div data-edit-actions @class(['flex flex-wrap gap-2', 'hidden' => ! $quotaEditing])>
@@ -166,6 +166,9 @@
                     </div>
                 </fieldset>
             </form>
+            @if ($apartmentLimit !== $customer->quotaOverride?->max_apartments)
+                <p class="mt-2 text-sm text-slate-600">Abonelik dahil geçerli limit <strong>{{ $apartmentLimit }}</strong></p>
+            @endif
         </section>
 
         @if ($isManagementCustomer)
@@ -174,11 +177,17 @@
                 <h2 class="text-lg font-semibold text-slate-900">Ödeme yöntemleri</h2>
                 <button type="button" data-edit-target="customer-payment-form" aria-controls="customer-payment-form-fields" aria-expanded="{{ $paymentEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-payment-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $paymentEditing])>Düzelt</button>
             </div>
-            <p class="mt-2 text-sm text-slate-500">Müşteriler varsayılan olarak kredi kartıyla ödeme yapar. Gerektiğinde bu müşteriye Havale / EFT seçeneğini ayrıca açabilirsiniz.</p>
+            <p class="mt-2 text-sm text-slate-500">Bu müşterinin yeni ödemelerde kullanabileceği yöntemleri seçin.</p>
             <form id="customer-payment-form" data-customer-editor method="POST" action="{{ route('admin.customers.payment-settings.update', $customer) }}" class="mt-4">
                 <fieldset id="customer-payment-form-fields" data-edit-fields @disabled(! $paymentEditing) class="min-w-0 space-y-3">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="card_payment_allowed" value="0">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="card_payment_allowed" data-saved-checked="{{ $customer->card_payment_allowed ? '1' : '0' }}" value="1" class="mt-1" @checked(old('card_payment_allowed', $customer->card_payment_allowed))>
+                        <span>Kredi kartı ile ödeme izni</span>
+                    </label>
+                    @error('card_payment_allowed')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
                     <input type="hidden" name="bank_transfer_allowed" value="0">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="bank_transfer_allowed" data-saved-checked="{{ $customer->bank_transfer_allowed ? '1' : '0' }}" value="1" class="mt-1" @checked(old('bank_transfer_allowed', $customer->bank_transfer_allowed))>

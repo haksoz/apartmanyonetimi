@@ -22,6 +22,7 @@ use App\Support\Paytr\StartIframe;
 use App\Support\PriceQuote;
 use App\Support\SubscriberApartmentOverview;
 use App\Support\SubscriptionCheckout;
+use App\Support\MultiApartmentManagement;
 use App\Support\SubscriptionOrderLock;
 use App\Support\SubscriptionPaymentAttempts;
 use Illuminate\Http\Request;
@@ -50,6 +51,37 @@ class SubscriberSubscriptionController extends Controller
 
     public function create(Request $request, PriceQuote $prices)
     {
+        $paymentMethods = app(CheckoutPaymentMethods::class)->forUser($request->user());
+        if ($paymentMethods === []) {
+            return view('subscriber.subscriptions.create', ['checkoutUnavailable' => CheckoutPaymentMethods::UNAVAILABLE_MESSAGE]);
+        }
+
+        $multiApartment = $request->query('product') === UserSubscription::PRODUCT_MULTI_APARTMENT;
+        if ($multiApartment) {
+            $user = $request->user();
+            abort_unless($user->managesBuilding(), 403);
+            if (! MultiApartmentManagement::availableTo($user)) {
+                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'Çoklu Apartman Yönetimi için kredi kartıyla ödeme şu anda kullanılamıyor.']);
+            }
+            $pending = MultiApartmentManagement::orders($user)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
+            if ($pending) {
+                return redirect()->route('subscriber.subscriptions.receipt', $pending);
+            }
+
+            $billingProfiles = $user->billingProfiles()->where('is_active', true)->orderBy('label')->orderBy('id')->get();
+            $selectedBillingProfileId = old('billing_profile_id', $billingProfiles->first()?->id);
+            $checkoutApartment = null;
+            $coverageEnd = MultiApartmentManagement::orders($user)->active()
+                ->where('status', UserSubscription::STATUS_ACTIVE)->where('expires_at', '>', now())
+                ->orderByDesc('expires_at')->first()?->expires_at;
+            $multiApartmentAction = $coverageEnd ? 'renew' : (MultiApartmentManagement::orders($user)
+                ->where('status', UserSubscription::STATUS_ACTIVE)->where('expires_at', '<=', now())->exists() ? 'restart' : 'upgrade');
+            $quoteSignature = app(CheckoutQuote::class)->signature($user, null);
+            $checkoutJourney = app(CheckoutJourneyTracking::class)->begin($user, null, old('checkout_journey'));
+
+            return view('subscriber.subscriptions.create', compact('multiApartment', 'multiApartmentAction', 'billingProfiles', 'selectedBillingProfileId', 'checkoutApartment', 'quoteSignature', 'coverageEnd', 'checkoutJourney'));
+        }
+
         $apartments = $this->ownedApartments(auth()->user())->get();
         $ids = $apartments->pluck('id');
 
@@ -125,16 +157,26 @@ class SubscriberSubscriptionController extends Controller
 
     public function store(Request $request, SubscriptionCheckout $checkout)
     {
+        $paymentMethods = app(CheckoutPaymentMethods::class)->forUser($request->user());
+        $multiApartment = $request->input('product_code') === UserSubscription::PRODUCT_MULTI_APARTMENT;
+
         try {
+            if ($paymentMethods === []) {
+                throw ValidationException::withMessages(['payment_method' => CheckoutPaymentMethods::UNAVAILABLE_MESSAGE]);
+            }
+            if ($multiApartment) {
+                abort_unless(MultiApartmentManagement::availableTo($request->user()) && $request->user()->managesBuilding(), 403);
+            }
             if ($request->input('payment_method') === 'kredi_kartı') {
                 // Client fields are not authoritative; checkout always uses the customer's profile.
                 $request->merge(PayerContact::fromUser($request->user()->fresh()));
             }
             $validated = $request->validate([
-                'apartment_ids' => ['required', 'array', 'min:1', 'max:1'],
+                'product_code' => ['sometimes', Rule::in(array_keys(UserSubscription::PRODUCT_LABELS))],
+                'apartment_ids' => $multiApartment ? ['prohibited'] : ['required', 'array', 'min:1', 'max:1'],
                 'apartment_ids.*' => ['integer'],
                 'period' => ['required', Rule::in(['monthly', 'yearly'])],
-                'payment_method' => ['required', Rule::in(app(CheckoutPaymentMethods::class)->forUser(auth()->user()))],
+                'payment_method' => ['required', Rule::in($multiApartment ? ['kredi_kartı'] : $paymentMethods)],
                 'checkout_token' => ['required_if:payment_method,kredi_kartı', 'nullable', 'uuid'],
                 'checkout_journey' => ['nullable', 'uuid'],
                 'quote_signature' => ['required_if:payment_method,kredi_kartı', 'nullable', 'string', 'size:64'],
@@ -186,10 +228,10 @@ class SubscriberSubscriptionController extends Controller
 
         $user = auth()->user();
         $apartments = $this->ownedApartments($user)
-            ->whereIn('id', $validated['apartment_ids'])
+            ->whereIn('id', $validated['apartment_ids'] ?? [])
             ->get();
 
-        if ($apartments->count() !== count($validated['apartment_ids'])) {
+        if ($apartments->count() !== count($validated['apartment_ids'] ?? [])) {
             throw ValidationException::withMessages([
                 'apartment_ids' => 'Seçilen apartmanlardan biri size ait değil.',
             ]);
@@ -206,9 +248,12 @@ class SubscriberSubscriptionController extends Controller
         $fingerprint = hash('sha256', json_encode($fingerprintData, JSON_THROW_ON_ERROR));
         $receiptPath = null;
         try {
-            $subscription = DB::transaction(function () use ($checkout, $request, $user, $apartments, $validated, $fingerprint, &$receiptPath) {
+            $subscription = DB::transaction(function () use ($checkout, $request, $user, $apartments, $validated, $fingerprint, $multiApartment, &$receiptPath) {
                 $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
                 if ($validated['payment_method'] === 'kredi_kartı') {
+                    if (! app(\App\Support\Paytr\Access::class)->canStart($lockedUser)) {
+                        throw ValidationException::withMessages(['payment_method' => 'Hesabınız için kredi kartıyla ödeme kapalı.']);
+                    }
                     $validated = array_replace($validated, PayerContact::validated($lockedUser));
                 }
                 if ($validated['payment_method'] === 'havale' && ! $lockedUser->bank_transfer_allowed) {
@@ -227,18 +272,18 @@ class SubscriberSubscriptionController extends Controller
                 }
 
                 $locked = $this->ownedApartments($user)->whereIn('id', $apartments->pluck('id'))->orderBy('id')->lockForUpdate()->get();
-                if ($locked->count() !== 1) {
+                if (! $multiApartment && $locked->count() !== 1) {
                     throw ValidationException::withMessages(['apartment_ids' => 'Apartman yönetim yetkiniz değişti.']);
                 }
                 $apartment = $locked->first();
                 if (! empty($validated['checkout_journey'])) {
                     $journey = CheckoutJourney::where('uuid', $validated['checkout_journey'])
-                        ->where('user_id', $user->id)->where('apartment_id', $apartment->id)->lockForUpdate()->first();
+                        ->where('user_id', $user->id)->where('apartment_id', $apartment?->id)->lockForUpdate()->first();
                     if ($journey?->isFormTimedOut() || $journey?->closed_at) {
                         throw ValidationException::withMessages(['checkout_journey' => 'Formun süresi doldu. Süreyi uzatarak devam edin.']);
                     }
                 }
-                $pending = $apartment->subscriptionItems()->where('status', SubscriptionItem::STATUS_PENDING)
+                $pending = $apartment?->subscriptionItems()->where('status', SubscriptionItem::STATUS_PENDING)
                     ->whereHas('subscription', fn ($query) => $query->where('status', UserSubscription::STATUS_PENDING))
                     ->with('subscription')->first();
                 if ($pending && $pending->subscription->payment_method !== 'kredi_kartı') {
@@ -260,7 +305,9 @@ class SubscriberSubscriptionController extends Controller
                 if ($request->hasFile('receipt')) {
                     $receiptPath = $request->file('receipt')->store("receipts/{$user->id}", 'public');
                 }
-                $order = $checkout->openPending($user, $locked, $validated['period'], $validated['payment_method'], $billingProfile, $receiptPath, $validated['reference_code'] ?? null);
+                $order = $multiApartment
+                    ? $checkout->openMultiApartmentPending($lockedUser, $validated['period'], $billingProfile)
+                    : $checkout->openPending($user, $locked, $validated['period'], $validated['payment_method'], $billingProfile, $receiptPath, $validated['reference_code'] ?? null);
                 $order->update(['checkout_token' => $token, 'checkout_fingerprint' => $fingerprint]);
                 app(CheckoutJourneyTracking::class)->attach($order, $validated['checkout_journey'] ?? null);
                 app(LegalConsent::class)->recordSale($user, $order, $request);

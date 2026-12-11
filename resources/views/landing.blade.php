@@ -23,8 +23,8 @@
                 <a href="{{ route('login') }}" class="inline-flex justify-center rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-base font-semibold text-slate-700 hover:bg-slate-50">Giriş Yap</a>
             </div>
             <p class="mt-5 text-sm text-slate-600 leading-relaxed">
-                Bir apartmanınızla ücretsiz başlayın. Temel kullanımı daire sayısı sınırı olmadan süresiz sürdürün. Birden fazla apartman için
-                <a href="mailto:info@aidatcep.com" class="font-semibold text-emerald-800 underline">bizimle iletişime geçin</a>.
+                Bir apartmanınızla ücretsiz başlayın. Temel kullanımı daire sayısı sınırı olmadan süresiz sürdürün.
+                Birden fazla apartmanı tek hesapla yönetmek için <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">Çoklu Apartman Yönetimi</a> aboneliği hazırlanıyor.
             </p>
         </div>
 
@@ -63,7 +63,7 @@
 <section class="py-16 px-4 sm:px-6 bg-white">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-3xl font-extrabold text-slate-950">Ücretsiz temel kullanım</h2>
-        <p class="mt-3 max-w-2xl text-slate-600">Hesap oluşturmak ücretsizdir. Her müşteri başlangıçta bir apartman oluşturma hakkına sahiptir. Bir apartman için temel kullanım, daire sayısı sınırı olmadan süresiz ve ücretsizdir. Kayıt sırasında ücretli abonelik veya sipariş açılmaz.</p>
+        <p class="mt-3 max-w-2xl text-slate-600">Ücretsiz hesabınızla bir apartman ekleyin. Aidat, tahsilat ve gider takibi gibi temel özellikleri daire sayısı sınırı olmadan süresiz kullanın.</p>
         <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach ([
                 ['Aidat takibi', 'Aidat kayıtlarını oluşturun ve dairelerin borç durumunu izleyin.'],
@@ -84,8 +84,8 @@
 
 <section class="py-16 px-4 sm:px-6 bg-slate-50">
     <div class="max-w-6xl mx-auto">
-        <h2 class="text-3xl font-extrabold text-slate-950">Ücretli abonelik</h2>
-        <p class="mt-3 max-w-2xl text-slate-600">Bu araçlar, ilgili apartmanın ücretli aboneliği onaylandığında açılır. Tarife daire sayısına ve seçilen abonelik dönemine göredir. Her apartmanın ücretli abonelik ve sipariş işlemleri ayrı yürütülür.</p>
+        <h2 class="text-3xl font-extrabold text-slate-950">Ücretli Apartman Aboneliği</h2>
+        <p class="mt-3 max-w-2xl text-slate-600">Aidat planlamasını otomatikleştirin, giderleri dairelere dağıtın ve gelişmiş raporlara erişin. İhtiyaç duyduğunuz apartman için aylık veya yıllık abonelik seçin.</p>
         <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach ([
                 ['Otomatik aidat planlama', 'Aidat planı tanımlayın ve dönemsel tahakkuku plandan üretin.'],
@@ -101,7 +101,10 @@
                 </article>
             @endforeach
         </div>
-        <a href="{{ route('pricing') }}" class="inline-flex mt-8 text-sm font-semibold text-emerald-800 underline">Fiyatlandırmayı inceleyin</a>
+        <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-semibold">
+            <a href="{{ route('pricing') }}#ucretli-apartman-aboneligi" class="inline-flex rounded-xl bg-emerald-700 px-4 py-2 text-white hover:bg-emerald-800">Abonelik Fiyatlarını Gör</a>
+            <a href="{{ route('pricing') }}#kartla-odeme" class="text-emerald-800 underline">PayTR ile kredi kartı ödemesi</a>
+        </div>
     </div>
 </section>
 
@@ -113,7 +116,7 @@
                 ['Hesabınızı oluşturun', 'Ücretsiz hesabınızı açın. Kayıtta sipariş oluşmaz.'],
                 ['Apartmanınızı ekleyin', 'Apartman bilgilerinizi ve dairelerinizi tanımlayın.'],
                 ['Temel kullanımı başlatın', 'Aidat, tahsilat, gider ve kasayı kaydetmeye başlayın.'],
-                ['Gelişmiş özelliklere geçin', 'İhtiyaç olursa o apartman için ücretli abonelik açın.'],
+                ['Gelişmiş özelliklere geçin', 'İhtiyaç duyduğunuz apartman için ücretli apartman aboneliği alın.'],
             ] as $index => [$title, $text])
                 <li>
                     <div class="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-white" style="background:#336633">{{ $index + 1 }}</div>

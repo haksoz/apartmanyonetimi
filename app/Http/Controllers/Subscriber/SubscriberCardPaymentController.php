@@ -27,12 +27,15 @@ class SubscriberCardPaymentController extends Controller
     {
         $this->owned($subscription);
         if ($subscription->checkout_abandoned_at) {
+            if ($subscription->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT) {
+                return redirect()->route('subscriber.subscriptions.create', ['product' => $subscription->product_code, 'period' => $subscription->period]);
+            }
             return redirect()->route('subscriber.subscriptions.create', ['apartment_id' => $subscription->items()->value('apartment_id')]);
         }
         $state = $states->forOrder($subscription);
         $attempt = $subscription->paymentAttempts()->where('provider', 'paytr')->latest('id')->first();
         if ($state['state'] !== 'ready' || ! app(\App\Support\Paytr\Access::class)->canStart(auth()->user()) || ! $attempt?->iframe_token
-            || (config('paytr.test_accounts_only') && ! $attempt->is_test)
+            || ! app(\App\Support\Paytr\Access::class)->matchesPaymentMode($attempt->is_test)
             || ! $attempt->token_expires_at?->isFuture()) {
             return redirect()->route('subscriber.subscriptions.card-result', $subscription);
         }

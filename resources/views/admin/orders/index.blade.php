@@ -36,8 +36,14 @@
                 <option value="pending" @selected($payment === 'pending')>Bekliyor</option>
                 <option value="unpaid" @selected($payment === 'unpaid')>Ödenmedi</option>
             </select>
+            <select name="product" aria-label="Sipariş ürünü" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm">
+                <option value="">Ürün: Tümü</option>
+                @foreach (\App\Models\UserSubscription::PRODUCT_LABELS as $code => $label)
+                    <option value="{{ $code }}" @selected($product === $code)>{{ $label }}</option>
+                @endforeach
+            </select>
             <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
-            @if ($search !== '' || $status !== '' || $payment !== '')
+            @if ($search !== '' || $status !== '' || $payment !== '' || $product !== '')
                 <a href="{{ route('admin.orders.index') }}" class="text-sm font-semibold text-slate-600 hover:text-slate-800">Temizle</a>
             @endif
         </form>

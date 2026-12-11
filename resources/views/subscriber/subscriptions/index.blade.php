@@ -35,12 +35,15 @@
                 <tbody class="divide-y divide-slate-200">
                     @forelse ($subscriptions as $subscription)
                         <tr class="hover:bg-slate-50">
-                            <td class="px-4 py-3 font-mono text-sm font-medium text-slate-900">{{ $subscription->order_number ?? '-' }}</td>
+                            <td class="px-4 py-3 font-mono text-sm font-medium text-slate-900">
+                                {{ $subscription->order_number ?? '-' }}
+                                <span class="block font-sans text-xs text-slate-600">{{ $subscription->productLabel() }}</span>
+                            </td>
                             <td class="px-4 py-3 text-slate-700">{{ $subscription->created_at->format('d.m.Y H:i') }}</td>
                             <td class="px-4 py-3 font-medium text-slate-900">
                                 @if ($subscription->items->isNotEmpty())
                                     @foreach ($subscription->items as $item)
-                                        <div>{{ $item->apartment_name }} · {{ $item->unit_count }} daire AidatCep Kullanım / {{ $subscription->period === 'yearly' ? 'Yıllık' : 'Aylık' }}</div>
+                                        <div>{{ $item->apartment_name }}{{ $subscription->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? '' : ' · '.$item->unit_count.' daire AidatCep Kullanım' }} / {{ $subscription->period === 'yearly' ? 'Yıllık' : 'Aylık' }}</div>
                                     @endforeach
                                     @if ($subscription->billing_label)
                                         <div class="mt-1 text-xs font-normal text-slate-500">{{ $subscription->billing_label }}</div>
@@ -93,6 +96,7 @@
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <p class="font-mono text-sm font-semibold text-slate-900">{{ $subscription->order_number ?? '-' }}</p>
+                            <p class="text-xs text-slate-600">{{ $subscription->productLabel() }}</p>
                             <p class="mt-1 text-xs text-slate-500">{{ $subscription->created_at->format('d.m.Y H:i') }}</p>
                         </div>
                         @if ($subscription->status === App\Models\UserSubscription::STATUS_PENDING && $subscription->hasPaymentProof())
@@ -108,7 +112,7 @@
                     <p class="mt-3 text-sm font-medium text-slate-900">
                         @if ($subscription->items->isNotEmpty())
                             @foreach ($subscription->items as $item)
-                                <span class="block">{{ $item->apartment_name }} · {{ $item->unit_count }} daire AidatCep Kullanım / {{ $subscription->period === 'yearly' ? 'Yıllık' : 'Aylık' }}</span>
+                                <span class="block">{{ $item->apartment_name }}{{ $subscription->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? '' : ' · '.$item->unit_count.' daire AidatCep Kullanım' }} / {{ $subscription->period === 'yearly' ? 'Yıllık' : 'Aylık' }}</span>
                             @endforeach
                             @if ($subscription->billing_label)
                                 <span class="mt-1 block text-xs font-normal text-slate-500">{{ $subscription->billing_label }}</span>

@@ -11,6 +11,7 @@ use App\Support\BuildingPlaces;
 use App\Support\CurrentApartment;
 use App\Support\PriceQuote;
 use App\Support\LegalConsent;
+use App\Support\MultiApartmentManagement;
 use App\Support\SubscriberApartmentOverview;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
@@ -48,6 +49,10 @@ class SubscriberDashboardController extends Controller
         $latestQuotaRequest = $managedApartments->isNotEmpty()
             ? ApartmentQuotaRequest::query()->where('user_id', $user->id)->latest('id')->first()
             : null;
+        $multiApartmentOrders = MultiApartmentManagement::orders($user);
+        $multiApartmentPending = (clone $multiApartmentOrders)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
+        $multiApartmentCoverage = $multiApartmentOrders->active()->where('status', \App\Models\UserSubscription::STATUS_ACTIVE)
+            ->where('expires_at', '>', now())->orderByDesc('expires_at')->first();
 
         $pendingQuoteRequests = QuoteRequest::where('user_id', $user->id)
             ->whereIn('status', [QuoteRequest::STATUS_PENDING, QuoteRequest::STATUS_CONTACTED])
@@ -70,6 +75,9 @@ class SubscriberDashboardController extends Controller
             'canCreateApartment' => $canCreateApartment,
             'showApartmentCreate' => $showApartmentCreate,
             'latestQuotaRequest' => $latestQuotaRequest,
+            'multiApartmentPending' => $multiApartmentPending,
+            'multiApartmentCoverage' => $multiApartmentCoverage,
+            'canBuyMultiApartment' => MultiApartmentManagement::availableTo($user),
         ]);
     }
 }
