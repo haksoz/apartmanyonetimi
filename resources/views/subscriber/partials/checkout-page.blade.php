@@ -1,8 +1,9 @@
 @php
     $multiApartment = $multiApartment ?? false;
     $serviceName = $multiApartment ? \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT] : $apartment->name;
-    $cardEnabled = app(\App\Support\Paytr\Access::class)->canStart(auth()->user());
-    $paymentMethods = $multiApartment ? ['kredi_kartı'] : app(\App\Support\CheckoutPaymentMethods::class)->forUser(auth()->user());
+    $paymentMethods = $multiApartment ? \App\Support\MultiApartmentManagement::paymentMethods(auth()->user())
+        : app(\App\Support\CheckoutPaymentMethods::class)->forUser(auth()->user());
+    $cardEnabled = in_array('kredi_kartı', $paymentMethods, true);
     $selectedMethod = in_array(old('payment_method'), $paymentMethods, true) ? old('payment_method') : ($paymentMethods[0] ?? null);
     $contactFieldsToComplete = \App\Support\Paytr\PayerContact::fieldsToComplete(auth()->user());
     $productName = \App\Models\UserSubscription::PRODUCT_LABELS[$multiApartment

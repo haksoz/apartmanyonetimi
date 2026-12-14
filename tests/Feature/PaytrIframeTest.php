@@ -33,7 +33,7 @@ class PaytrIframeTest extends TestCase
 
     private function order(): UserSubscription
     {
-        $user = User::factory()->withPaymentContact()->create();
+        $user = User::factory()->withMembershipDocuments()->withPaymentContact()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['unit_count' => 10, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         $checkout = app(SubscriptionCheckout::class);
@@ -328,7 +328,7 @@ class PaytrIframeTest extends TestCase
         $this->get(route('subscriber.subscriptions.card', $order))->assertRedirect(route('subscriber.subscriptions.card-result', $order));
         $this->assertUnpaid($order);
         Http::assertNothingSent();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->create());
         // Ownership is also checked independently of the commerce menu middleware.
         $this->get(route('subscriber.subscriptions.card-result', $order))->assertForbidden();
         $this->get(route('subscriber.subscriptions.card-status', $order))->assertForbidden();
@@ -396,12 +396,14 @@ class PaytrIframeTest extends TestCase
 
     public function test_multi_apartment_checkout_uses_shared_paytr_and_renews_account_quota(): void
     {
-        $user = User::factory()->withApartmentQuota(1)->withPaymentContact()->create();
+        $user = User::factory()->withMembershipDocuments()->withApartmentQuota(1)->withPaymentContact()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['is_active' => true, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         $profile = $user->billingProfiles()->create(['label' => 'Ev', 'party_type' => 'individual', 'legal_name' => 'Ad Soyad', 'identity_number' => '12345678901', 'address' => 'Adres', 'is_active' => true]);
         $product = UserSubscription::PRODUCT_MULTI_APARTMENT;
         $quota = app(\App\Support\UserApartmentQuota::class);
+        $admin = User::factory()->admin()->create();
+        $customerDetail = route('admin.customers.show', $user);
         Http::fake([StartIframe::ENDPOINT => Http::response(['status' => 'success', 'token' => 'valid-multi-token'])]);
 
         $this->actingAs($user)->get(route('subscriber.dashboard'))->assertOk()->assertSee('Aylık seç')->assertSee('Yıllık seç');
@@ -429,6 +431,12 @@ class PaytrIframeTest extends TestCase
             $this->assertSame($amountMinor, $attempt->amount_minor);
             $this->assertNull($order->items()->sole()->apartment_id);
             $this->assertSame($previous === null ? 1 : 5, $quota->definedLimit($user));
+            if ($previous === null) {
+                $this->actingAs($admin)->get($customerDetail)->assertOk()
+                    ->assertSee('customer-multi-apartment-title', false)
+                    ->assertSee('Ödeme bekleniyor');
+                $this->actingAs($user);
+            }
 
             $notification = $this->callbackPayload($attempt, 'success');
             $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
@@ -453,13 +461,18 @@ class PaytrIframeTest extends TestCase
         $this->assertSame(5, $quota->currentCount($user));
         $this->assertFalse($quota->canCreate($user));
         $this->assertFalse($quota->hasRoomForManagement($user));
-        $this->actingAs(User::factory()->admin()->create())
-            ->get(route('admin.customers.show', $user))->assertOk()
+        $this->actingAs($admin)
+            ->get($customerDetail)->assertOk()
             ->assertSee('Abonelik dahil geçerli limit')
+            ->assertSee('5 / 5')
+            ->assertSee('Sonraki dönem')
+            ->assertSee('Yenileme siparişi')
             ->assertSee('data-saved-value="1"', false);
         $this->travelTo($previous->expires_at->copy()->addSecond());
         $this->assertSame(1, $quota->definedLimit($user));
         $this->assertSame(5, $quota->currentCount($user));
+        $this->get($customerDetail)->assertOk()->assertSee('Sona erdi')->assertSee('5 / 1')
+            ->assertDontSee('Yenileme siparişi');
     }
 
     public function test_confirmed_exit_hides_checkout_keeps_admin_history_and_restarts_at_plan(): void
@@ -604,7 +617,7 @@ class PaytrIframeTest extends TestCase
         $this->start($order);
         $this->postJson(route('subscriber.subscriptions.card-timer', $order), ['type' => 'paid'])->assertUnprocessable();
         $this->postJson(route('subscriber.subscriptions.card-abandon', $order), ['reason' => 'paid'])->assertUnprocessable();
-        $this->actingAs(User::factory()->withPaymentContact()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->withPaymentContact()->create());
         $this->postJson(route('subscriber.subscriptions.card-timer', $order), ['type' => 'card_timeout_renewed'])->assertForbidden();
         $this->actingAs($order->user);
         $this->travel(31)->minutes();

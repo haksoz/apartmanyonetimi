@@ -20,8 +20,12 @@ class SubscriptionCheckout
     public function __construct(private PriceQuote $prices) {}
 
     // The caller holds the purchaser's row lock until the order and payment attempt are saved.
-    public function openMultiApartmentPending(User $user, string $period, BillingProfile $billingProfile): UserSubscription
+    public function openMultiApartmentPending(User $user, string $period, string $paymentMethod, BillingProfile $billingProfile, ?string $receiptPath = null, ?string $reference = null): UserSubscription
     {
+        if (! in_array($paymentMethod, MultiApartmentManagement::paymentMethods($user), true)) {
+            throw ValidationException::withMessages(['payment_method' => 'Seçilen ödeme yöntemi hesabınız için kullanılamıyor.']);
+        }
+
         $blocked = MultiApartmentManagement::orders($user)->withTrashed()
             ->where(fn ($query) => $query->where('status', UserSubscription::STATUS_PENDING)
                 ->orWhereHas('paymentAttempts', fn ($attempts) => $attempts
@@ -34,6 +38,7 @@ class SubscriptionCheckout
         $quote = MultiApartmentManagement::quote($period);
         $label = UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_MULTI_APARTMENT];
         $order = UserSubscription::create([
+            'order_number' => $paymentMethod === 'havale' ? $this->orderNumber() : null,
             'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
             'user_id' => $user->id,
             'package_id' => $this->carrierPackageId(),
@@ -46,7 +51,9 @@ class SubscriptionCheckout
             'is_active' => false,
             'is_trial' => false,
             'status' => UserSubscription::STATUS_PENDING,
-            'payment_method' => 'kredi_kartı',
+            'payment_method' => $paymentMethod,
+            'receipt_path' => $receiptPath,
+            'receipt_reference' => $reference,
         ] + $billingProfile->orderSnapshot());
         $order->items()->create([
             'apartment_name' => $label,

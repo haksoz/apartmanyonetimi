@@ -13,10 +13,21 @@ class MultiApartmentManagement
 
     public static function availableTo(User $user): bool
     {
-        return app()->environment(['local', 'testing', 'staging'])
-            && config('paytr.test_mode')
-            && app(Access::class)->canStart($user)
-            && app(Access::class)->canSettleTest();
+        return self::paymentMethods($user) !== [];
+    }
+
+    public static function paymentMethods(User $user): array
+    {
+        if (! app()->environment(['local', 'testing', 'staging'])) {
+            return [];
+        }
+
+        $methods = app(CheckoutPaymentMethods::class)->forUser($user);
+        if (! config('paytr.test_mode') || ! app(Access::class)->canSettleTest()) {
+            return array_values(array_diff($methods, ['kredi_kartı']));
+        }
+
+        return $methods;
     }
 
     public static function orders(User $user): Builder

@@ -15,7 +15,7 @@ class CustomerBankTransferPermissionTest extends TestCase
     private function customer(): array
     {
         config(['payments.card_enabled' => true]);
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['unit_count' => 10, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         app(SubscriptionCheckout::class)->openFree($user, $apartment);
@@ -90,5 +90,58 @@ class CustomerBankTransferPermissionTest extends TestCase
         $user->bank_transfer_allowed = true; // Stale in-memory permission; persisted permission is still false.
         $this->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('payment_method');
         $this->assertDatabaseCount('user_subscriptions', 0);
+    }
+
+    public function test_multi_apartment_bank_transfer_uses_order_approval_to_open_account_quota(): void
+    {
+        [$user, $apartment, $payload] = $this->customer();
+        config(['payments.card_enabled' => false]);
+        $product = \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT;
+        $checkoutUrl = route('subscriber.subscriptions.create', ['product' => $product, 'period' => 'yearly']);
+        unset($payload['apartment_ids']);
+        $payload['product_code'] = $product;
+        $payload['period'] = 'yearly';
+
+        $this->get($checkoutUrl)->assertOk()->assertSee('Ödeme yöntemi bulunamadı');
+        $this->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('payment_method');
+        $this->assertDatabaseCount('user_subscriptions', 0);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->patch(route('admin.customers.payment-settings.update', $user), [
+            'bank_transfer_allowed' => true,
+            'card_payment_allowed' => false,
+        ])->assertRedirect();
+
+        $bankAccount = \App\Models\BankAccount::factory()->create(['is_active' => true]);
+        $this->actingAs($user->fresh())->get(route('subscriber.dashboard'))->assertOk()->assertSee('Yıllık seç');
+        $screen = $this->get($checkoutUrl)->assertOk()
+            ->assertSee('name="payment_method" value="havale"', false)
+            ->assertDontSee('name="payment_method" value="kredi_kartı"', false);
+        $response = $this->post(route('subscriber.subscriptions.store'), $payload + [
+            'checkout_journey' => $screen->viewData('checkoutJourney')->uuid,
+        ])->assertSessionHasNoErrors();
+        $order = $user->subscriptions()->sole();
+        $receipt = route('subscriber.subscriptions.receipt', $order);
+        $response->assertRedirect($receipt);
+        $this->assertSame($product, $order->product_code);
+        $this->assertEquals(5000, $order->price);
+        $this->assertNotNull($order->order_number);
+        $this->assertNull($order->items()->sole()->apartment_id);
+        $this->assertSame('bank_transfer', $order->paymentAttempts()->sole()->provider);
+        $this->assertNull(app(\App\Support\UserApartmentQuota::class)->definedLimit($user));
+        $this->get($checkoutUrl)->assertRedirect($receipt);
+        $this->get($receipt)->assertOk()->assertSee($bankAccount->iban)->assertSee('Ödeme Gir');
+        $this->post(route('subscriber.subscriptions.payment-info', $order), ['reference_code' => 'HVL-MULTI'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $adminOrder = route('admin.orders.show', $order);
+        $this->actingAs($admin)->get($adminOrder)->assertOk()->assertSee('Siparişi onayla');
+        $this->from($adminOrder)->patch(route('admin.managers.subscription.approve', [$user, $order]), [
+            'payment_method' => 'havale',
+        ])->assertSessionHasNoErrors()->assertRedirect($adminOrder);
+        $this->assertSame('HVL-MULTI', $order->payments()->sole()->reference_code);
+        $this->assertTrue($order->fresh()->isCovering());
+        $this->assertSame(5, app(\App\Support\UserApartmentQuota::class)->definedLimit($user));
+        $this->assertSame('free', $apartment->fresh()->billing_plan);
     }
 }

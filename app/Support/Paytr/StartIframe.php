@@ -26,7 +26,7 @@ class StartIframe
     {
         $payer = $order->user()->firstOrFail();
         if ($order->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT
-            && ! \App\Support\MultiApartmentManagement::availableTo($payer)) {
+            && ! in_array('kredi_kartı', \App\Support\MultiApartmentManagement::paymentMethods($payer), true)) {
             $this->reject('Çoklu Apartman Yönetimi ödemesi şu anda kullanılamıyor.');
         }
         if (! app(Access::class)->canStart($payer)) {

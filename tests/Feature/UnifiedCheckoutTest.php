@@ -56,7 +56,7 @@ class UnifiedCheckoutTest extends TestCase
         $this->from($summaryUrl)->post(route('subscriber.subscriptions.payment-info', $order), ['reference_code' => 'HVL-SUMMARY'])
             ->assertRedirect($summaryUrl)->assertSessionHasNoErrors();
         $this->get($summaryUrl)->assertOk()->assertSee('Onay bekliyor')->assertSee('HVL-SUMMARY')->assertDontSee('>Ödeme Gir<', false);
-        $this->actingAs(User::factory()->withBankTransfer()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->withBankTransfer()->create());
         $this->get($summaryUrl)->assertForbidden();
         $this->get(route('subscriber.subscriptions.receipt', $order))->assertForbidden();
     }
@@ -121,13 +121,37 @@ class UnifiedCheckoutTest extends TestCase
         $this->postJson($url, $attributes)->assertOk()->assertJsonPath('profile.id', $id);
         $this->assertDatabaseCount('billing_profiles', 1);
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->assertDatabaseCount('legal_acceptances', 0);
+        $this->assertSame(0, LegalAcceptance::whereNotNull('user_subscription_id')->count());
         $this->assertDatabaseCount('subscription_payment_attempts', 0);
         [$other] = $this->customer();
         $other->billingProfiles()->delete();
         $otherId = $this->postJson($url, $attributes)->assertOk()->json('profile.id');
         $this->assertNotEquals($id, $otherId);
         $this->assertDatabaseCount('billing_profiles', 2);
+    }
+
+    public function test_new_checkout_requires_explicit_billing_profile_selection_for_both_products(): void
+    {
+        config(['payments.card_enabled' => true, 'paytr.test_mode' => true, 'paytr.allow_test_settlement' => true]);
+        [, $apartment, $payload] = $this->customer();
+        $profileId = $payload['billing_profile_id'];
+        \App\Models\Subscription::where('apartment_id', $apartment->id)->update(['billing_profile_id' => $profileId]);
+
+        $products = [
+            ['apartment_id' => $apartment->id],
+            ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT],
+        ];
+        foreach ($products as $query) {
+            $this->get(route('subscriber.subscriptions.create', $query))
+                ->assertOk()
+                ->assertViewHas('selectedBillingProfileId', fn ($value) => $value === null);
+        }
+        foreach ($products as $query) {
+            $this->withSession(['_old_input' => ['billing_mode' => 'existing', 'billing_profile_id' => $profileId]])
+                ->get(route('subscriber.subscriptions.create', $query))
+                ->assertOk()
+                ->assertViewHas('selectedBillingProfileId', $profileId);
+        }
     }
 
     public function test_invalid_billing_profile_is_not_saved_before_payment_step(): void
@@ -142,7 +166,7 @@ class UnifiedCheckoutTest extends TestCase
 
     private function customer(): array
     {
-        $user = User::factory()->withBankTransfer()->withPaymentContact()->create();
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->withPaymentContact()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['unit_count' => 10, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         app(SubscriptionCheckout::class)->openFree($user, $apartment);
@@ -187,7 +211,7 @@ class UnifiedCheckoutTest extends TestCase
         $this->post(route('subscriber.subscriptions.store'), $payload)
             ->assertRedirect(route('subscriber.subscriptions.receipt', $order));
         $this->assertDatabaseCount('user_subscriptions', 1);
-        $this->assertDatabaseCount('legal_acceptances', 2);
+        $this->assertSame(2, LegalAcceptance::whereNotNull('user_subscription_id')->count());
         $this->assertDatabaseCount('subscription_payment_attempts', 1);
         $attempt = SubscriptionPaymentAttempt::sole();
         $this->assertSame(PaymentAmount::minor($order->price), $attempt->amount_minor);
@@ -214,7 +238,7 @@ class UnifiedCheckoutTest extends TestCase
         $this->from(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('quote_signature');
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->assertDatabaseCount('legal_acceptances', 0);
+        $this->assertSame(0, LegalAcceptance::whereNotNull('user_subscription_id')->count());
         $this->assertDatabaseCount('subscription_payment_attempts', 0);
     }
 
@@ -245,7 +269,7 @@ class UnifiedCheckoutTest extends TestCase
         \App\Models\LegalDocumentVersion::publish(LegalConsent::DISTANCE_SALES, 'checkout-new', 'Güncel sözleşme', 'Yeni sözleşme metni');
         $this->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('quote_signature');
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->assertDatabaseCount('legal_acceptances', 0);
+        $this->assertSame(0, LegalAcceptance::whereNotNull('user_subscription_id')->count());
     }
 
     public function test_finalization_and_activation_are_idempotent_even_after_payment_soft_delete(): void
@@ -299,7 +323,7 @@ class UnifiedCheckoutTest extends TestCase
             ->assertRedirect(route('subscriber.subscriptions.receipt', $order));
         $this->assertDatabaseCount('user_subscriptions', 1);
         $this->assertDatabaseCount('subscription_payment_attempts', 1);
-        $this->assertDatabaseCount('legal_acceptances', 2);
+        $this->assertSame(2, LegalAcceptance::whereNotNull('user_subscription_id')->count());
     }
 
     public function test_checkout_contact_is_read_only_and_comes_from_profile_instead_of_old_form_values(): void

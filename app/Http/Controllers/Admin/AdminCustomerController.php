@@ -397,6 +397,21 @@ class AdminCustomerController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $multiApartmentOrders = $orders->where('product_code', UserSubscription::PRODUCT_MULTI_APARTMENT);
+        $multiApartmentPaidOrders = $multiApartmentOrders
+            ->where('status', UserSubscription::STATUS_ACTIVE)->where('is_active', true);
+        $multiApartmentCurrent = $multiApartmentPaidOrders
+            ->filter(fn (UserSubscription $order) => $order->isCovering())
+            ->sortByDesc('expires_at')->first();
+        $multiApartmentNext = $multiApartmentPaidOrders
+            ->filter(fn (UserSubscription $order) => $order->started_at?->isFuture())
+            ->sortBy('started_at')->first();
+        $multiApartmentPending = $multiApartmentOrders->where('checkout_abandoned_at', null)
+            ->first(fn (UserSubscription $order) => $order->isPending());
+        $multiApartmentLastPaid = $multiApartmentPaidOrders
+            ->filter(fn (UserSubscription $order) => $order->expires_at && ! $order->expires_at->isFuture())
+            ->sortByDesc('expires_at')->first();
+
         $payments = $orders
             ->flatMap(fn (UserSubscription $order) => $order->payments->map(fn ($payment) => [
                 'payment' => $payment,
@@ -435,6 +450,10 @@ class AdminCustomerController extends Controller
             'subscriptions',
             'apartmentSubscriptions',
             'orders',
+            'multiApartmentCurrent',
+            'multiApartmentNext',
+            'multiApartmentPending',
+            'multiApartmentLastPaid',
             'payments',
             'renewalPassives',
             'summary',

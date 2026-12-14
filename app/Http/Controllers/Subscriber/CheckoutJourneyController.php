@@ -69,7 +69,8 @@ class CheckoutJourneyController extends Controller
             $details = $data;
             unset($details['type']);
             if (! empty($data['payment_method'])) {
-                $methods = $multiApartment ? ['kredi_kartı'] : app(\App\Support\CheckoutPaymentMethods::class)->forUser($request->user());
+                $methods = $multiApartment ? MultiApartmentManagement::paymentMethods($request->user())
+                    : app(\App\Support\CheckoutPaymentMethods::class)->forUser($request->user());
                 $details['payment_method_automatic'] = count($methods) === 1 && $methods[0] === $data['payment_method'];
             }
             if ($profile) {

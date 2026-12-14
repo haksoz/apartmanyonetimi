@@ -61,7 +61,7 @@ class SubscriberSubscriptionController extends Controller
             $user = $request->user();
             abort_unless($user->managesBuilding(), 403);
             if (! MultiApartmentManagement::availableTo($user)) {
-                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'Çoklu Apartman Yönetimi için kredi kartıyla ödeme şu anda kullanılamıyor.']);
+                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'Çoklu Apartman Yönetimi için kullanılabilir bir ödeme yöntemi bulunmuyor.']);
             }
             $pending = MultiApartmentManagement::orders($user)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
             if ($pending) {
@@ -69,7 +69,7 @@ class SubscriberSubscriptionController extends Controller
             }
 
             $billingProfiles = $user->billingProfiles()->where('is_active', true)->orderBy('label')->orderBy('id')->get();
-            $selectedBillingProfileId = old('billing_profile_id', $billingProfiles->first()?->id);
+            $selectedBillingProfileId = old('billing_profile_id');
             $checkoutApartment = null;
             $coverageEnd = MultiApartmentManagement::orders($user)->active()
                 ->where('status', UserSubscription::STATUS_ACTIVE)->where('expires_at', '>', now())
@@ -106,20 +106,13 @@ class SubscriberSubscriptionController extends Controller
             ->orderBy('label')
             ->orderBy('id')
             ->get();
-        $activeProfileIds = $billingProfiles->pluck('id');
-
-        $apartments->each(function (Apartment $apartment) use ($prices, $records, $items, $activeProfileIds) {
+        $apartments->each(function (Apartment $apartment) use ($prices, $records, $items) {
             $apartment->monthly_quote = $prices->forUnits((int) $apartment->unit_count, 'monthly', $apartment);
             $apartment->yearly_quote = $prices->forUnits((int) $apartment->unit_count, 'yearly', $apartment);
             $apartment->setAttribute('offer', $this->offer(
                 $records->get($apartment->id),
                 $items->get($apartment->id, collect())
             ));
-            $suggested = $records->get($apartment->id)?->billing_profile_id;
-            $apartment->setAttribute(
-                'suggested_billing_profile_id',
-                $activeProfileIds->contains($suggested) ? $suggested : null
-            );
         });
 
         $selectable = $apartments->filter(function (Apartment $apartment) {
@@ -140,9 +133,6 @@ class SubscriberSubscriptionController extends Controller
         }
         $selectedApartmentId = $candidate ? $selectable->firstWhere('id', $candidate->id)?->id : null;
         $selectedBillingProfileId = old('billing_profile_id');
-        if ($selectedBillingProfileId === null && old('billing_mode') !== 'new' && ($selectedApartmentId || $selectable->count() === 1)) {
-            $selectedBillingProfileId = ($selectable->firstWhere('id', $selectedApartmentId) ?? $selectable->first())->suggested_billing_profile_id;
-        }
 
         $checkoutApartment = $apartments->firstWhere('id', $selectedApartmentId);
         $quoteSignature = $checkoutApartment ? app(CheckoutQuote::class)->signature($request->user(), $checkoutApartment) : null;
@@ -157,15 +147,17 @@ class SubscriberSubscriptionController extends Controller
 
     public function store(Request $request, SubscriptionCheckout $checkout)
     {
-        $paymentMethods = app(CheckoutPaymentMethods::class)->forUser($request->user());
         $multiApartment = $request->input('product_code') === UserSubscription::PRODUCT_MULTI_APARTMENT;
+        $paymentMethods = $multiApartment
+            ? MultiApartmentManagement::paymentMethods($request->user())
+            : app(CheckoutPaymentMethods::class)->forUser($request->user());
 
         try {
             if ($paymentMethods === []) {
                 throw ValidationException::withMessages(['payment_method' => CheckoutPaymentMethods::UNAVAILABLE_MESSAGE]);
             }
             if ($multiApartment) {
-                abort_unless(MultiApartmentManagement::availableTo($request->user()) && $request->user()->managesBuilding(), 403);
+                abort_unless($request->user()->managesBuilding(), 403);
             }
             if ($request->input('payment_method') === 'kredi_kartı') {
                 // Client fields are not authoritative; checkout always uses the customer's profile.
@@ -176,7 +168,7 @@ class SubscriberSubscriptionController extends Controller
                 'apartment_ids' => $multiApartment ? ['prohibited'] : ['required', 'array', 'min:1', 'max:1'],
                 'apartment_ids.*' => ['integer'],
                 'period' => ['required', Rule::in(['monthly', 'yearly'])],
-                'payment_method' => ['required', Rule::in($multiApartment ? ['kredi_kartı'] : $paymentMethods)],
+                'payment_method' => ['required', Rule::in($paymentMethods)],
                 'checkout_token' => ['required_if:payment_method,kredi_kartı', 'nullable', 'uuid'],
                 'checkout_journey' => ['nullable', 'uuid'],
                 'quote_signature' => ['required_if:payment_method,kredi_kartı', 'nullable', 'string', 'size:64'],
@@ -306,7 +298,7 @@ class SubscriberSubscriptionController extends Controller
                     $receiptPath = $request->file('receipt')->store("receipts/{$user->id}", 'public');
                 }
                 $order = $multiApartment
-                    ? $checkout->openMultiApartmentPending($lockedUser, $validated['period'], $billingProfile)
+                    ? $checkout->openMultiApartmentPending($lockedUser, $validated['period'], $validated['payment_method'], $billingProfile, $receiptPath, $validated['reference_code'] ?? null)
                     : $checkout->openPending($user, $locked, $validated['period'], $validated['payment_method'], $billingProfile, $receiptPath, $validated['reference_code'] ?? null);
                 $order->update(['checkout_token' => $token, 'checkout_fingerprint' => $fingerprint]);
                 app(CheckoutJourneyTracking::class)->attach($order, $validated['checkout_journey'] ?? null);

@@ -205,6 +205,8 @@
     </div>
 
     @if ($isManagementCustomer)
+    @include('admin.customers.partials.multi-apartment-management')
+
     <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-xl border border-slate-200 bg-white p-5">
             <div class="text-sm text-slate-500">Apartmanlar</div>
