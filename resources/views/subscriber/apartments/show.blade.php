@@ -156,18 +156,9 @@
                 @endif
             @endif
 
-            @php($canTriggerAidat = $canManage && \App\Support\FeatureGate::allows($apartment, 'auto_dues'))
-            @if ($canPurchase || $canTriggerAidat)
+            @if ($canPurchase)
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                    @if ($canPurchase)
-                        <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="inline-flex rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">{{ ($active || $expired) ? 'Yenile' : 'Ücretliye Geç' }}</a>
-                    @endif
-                    @if ($canTriggerAidat)
-                        <form method="POST" action="{{ route('subscriber.apartments.trigger-aidat', $apartment) }}">
-                            @csrf
-                            <button type="submit" class="rounded-lg border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">Aidat Tetikle</button>
-                        </form>
-                    @endif
+                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="inline-flex rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">{{ ($active || $expired) ? 'Yenile' : 'Ücretliye Geç' }}</a>
                 </div>
             @endif
         </section>

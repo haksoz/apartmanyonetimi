@@ -8,15 +8,12 @@
         <h2 class="text-sm font-semibold text-slate-900">Fatura profili</h2>
     @endunless
 
-    @if ($profiles->isNotEmpty())
-        <p class="mt-2 text-sm text-slate-600">Fatura profilini seçin veya yeni bir profil oluşturun.</p>
-        <label class="mt-3 flex items-start gap-2 text-sm text-slate-800">
-            <input type="radio" name="billing_mode" value="existing" class="mt-1" @checked($billingMode !== 'new')>
-            <span>Kayıtlı profil</span>
-        </label>
+        <input type="hidden" name="billing_mode" value="{{ $billingMode }}">
+        <input type="hidden" name="billing_profile_id" value="{{ $billingMode === 'new' ? '' : $selectedId }}">
         <label class="mt-2 block text-sm font-medium text-slate-700">
-            <select name="billing_profile_id" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm font-normal">
-                <option value="">Seçin</option>
+            Fatura profili
+            <select data-billing-choice class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm font-normal">
+                <option value="" @selected($billingMode !== 'new' && $selectedId === '')>Fatura profili seçin</option>
                 @foreach ($profiles as $profile)
                     <option
                         value="{{ $profile->id }}"
@@ -31,20 +28,16 @@
                         data-billing-province="{{ $profile->province }}"
                         data-billing-postal-code="{{ $profile->postal_code }}"
                         data-billing-country="{{ $profile->country }}"
-                        @selected($selectedId === (string) $profile->id)
+                        @selected($billingMode !== 'new' && $selectedId === (string) $profile->id)
                     >
                         {{ $profile->label }}{{ $profile->legal_name ? ' · '.$profile->legal_name : '' }}
                     </option>
                 @endforeach
+                <option value="new" @selected($billingMode === 'new')>+ Yeni profil oluştur</option>
             </select>
         </label>
-        <label class="mt-3 flex items-start gap-2 text-sm text-slate-800">
-            <input type="radio" name="billing_mode" value="new" class="mt-1" @checked($billingMode === 'new')>
-            <span>Yeni profil oluştur</span>
-        </label>
-    @else
-        <input type="hidden" name="billing_mode" value="new">
-        <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong class="block font-semibold">Kayıtlı fatura profiliniz yok.</strong><span class="mt-1 block">Bu sipariş için bir profil oluşturun.</span></p>
+    @if ($profiles->isEmpty())
+        <p data-billing-empty class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong class="block font-semibold">Kayıtlı fatura profiliniz yok.</strong><span class="mt-1 block">Bu sipariş için bir profil oluşturun.</span></p>
     @endif
 
     <div data-billing-new @class(['mt-4 grid gap-3', 'hidden' => $billingMode !== 'new']) @if ($billingMode !== 'new') hidden @endif>
@@ -123,9 +116,13 @@
         (function (picker) {
             const panel = picker.querySelector('[data-billing-new]');
             const sync = function () {
-                const selected = picker.querySelector('input[name="billing_mode"]:checked');
+                const choice = picker.querySelector('[data-billing-choice]');
                 const hidden = picker.querySelector('input[type="hidden"][name="billing_mode"]');
-                const isNew = hidden ? hidden.value === 'new' : (selected && selected.value === 'new');
+                const isNew = choice.value === 'new';
+                hidden.value = isNew ? 'new' : 'existing';
+                picker.querySelector('input[name="billing_profile_id"]').value = isNew ? '' : choice.value;
+                const emptyNotice = picker.querySelector('[data-billing-empty]');
+                if (emptyNotice) emptyNotice.hidden = Array.from(choice.options).some(option => option.value !== '' && option.value !== 'new');
                 if (panel) {
                     panel.hidden = !isNew;
                     panel.classList.toggle('hidden', !isNew);
@@ -144,7 +141,7 @@
                 if (type === 'corporate' && corporateName && name) name.value = corporateName.value;
                 if (type === 'corporate' && corporateTax && identity) identity.value = corporateTax.value;
                 const summary = picker.querySelector('[data-billing-summary]');
-                const option = picker.querySelector('[name="billing_profile_id"] option:checked');
+                const option = choice.selectedOptions[0];
                 const showSummary = !isNew && !!option?.value;
                 summary.hidden = !showSummary;
                 summary.classList.toggle('hidden', !showSummary);

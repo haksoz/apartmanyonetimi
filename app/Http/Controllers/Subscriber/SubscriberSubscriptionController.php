@@ -59,7 +59,6 @@ class SubscriberSubscriptionController extends Controller
         $multiApartment = $request->query('product') === UserSubscription::PRODUCT_MULTI_APARTMENT;
         if ($multiApartment) {
             $user = $request->user();
-            abort_unless($user->managesBuilding(), 403);
             if (! MultiApartmentManagement::availableTo($user)) {
                 return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'Çoklu Apartman Yönetimi için kullanılabilir bir ödeme yöntemi bulunmuyor.']);
             }
@@ -155,9 +154,6 @@ class SubscriberSubscriptionController extends Controller
         try {
             if ($paymentMethods === []) {
                 throw ValidationException::withMessages(['payment_method' => CheckoutPaymentMethods::UNAVAILABLE_MESSAGE]);
-            }
-            if ($multiApartment) {
-                abort_unless($request->user()->managesBuilding(), 403);
             }
             if ($request->input('payment_method') === 'kredi_kartı') {
                 // Client fields are not authoritative; checkout always uses the customer's profile.

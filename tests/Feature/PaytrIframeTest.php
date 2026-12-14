@@ -394,6 +394,49 @@ class PaytrIframeTest extends TestCase
             'hash' => base64_encode(hash_hmac('sha256', $attempt->merchant_oid.'iframe-test-salt'.$status.$total, 'iframe-test-key', true))];
     }
 
+    public function test_multi_apartment_can_be_bought_before_any_building_and_opens_capacity_only_after_verified_payment(): void
+    {
+        $user = User::factory()->withMembershipDocuments()->withApartmentQuota(1)->withPaymentContact()
+            ->create(['role' => 'user', 'address' => null]);
+        $quota = app(\App\Support\UserApartmentQuota::class);
+        $billing = $this->billingSelection($user, ['legal_name' => 'Test Üye', 'identity_number' => '12345678901', 'address' => 'Fatura adresi']);
+        $this->actingAs($user)->get(route('subscriber.dashboard'))->assertOk()->assertSee('Aylık seç')->assertSee('Yıllık seç');
+        $screen = $this->get(route('subscriber.subscriptions.create', [
+            'product' => UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => 'yearly',
+        ]))->assertOk();
+        $journey = $screen->viewData('checkoutJourney');
+        $this->assertNull($journey->apartment_id);
+        $this->postJson(route('subscriber.checkout-journeys.events', $journey->uuid), [
+            'type' => 'changed', 'stage' => 'plan', 'period' => 'yearly',
+        ])->assertNoContent();
+        $this->patchJson(route('subscriber.checkout-contact.update'), [
+            'checkout_journey' => $journey->uuid, 'address' => 'Sonradan tamamlanan adres',
+        ])->assertOk();
+        $this->assertSame('Sonradan tamamlanan adres', $user->fresh()->address);
+        Http::fake([StartIframe::ENDPOINT => Http::response(['status' => 'success', 'token' => 'new-member-multi-token'])]);
+        $this->withServerVariables(['REMOTE_ADDR' => '8.8.8.8'])->post(route('subscriber.subscriptions.store'), $billing + [
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => 'yearly',
+            'payment_method' => 'kredi_kartı', 'checkout_token' => (string) \Illuminate\Support\Str::uuid(),
+            'checkout_journey' => $journey->uuid, 'quote_signature' => $screen->viewData('quoteSignature'), 'accept_sales' => 1,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $order = $user->subscriptions()->sole();
+        $this->assertNull($order->items()->sole()->apartment_id);
+        $this->assertSame(1, $quota->definedLimit($user));
+        $this->assertDatabaseCount('apartments', 0);
+        $attempt = $order->paymentAttempts()->sole();
+        $this->assertSame(500000, $attempt->amount_minor);
+        $notification = $this->callbackPayload($attempt, 'success');
+        $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
+        $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
+        $this->assertSame(5, $quota->definedLimit($user));
+        $this->assertSame('user', $user->fresh()->role);
+        $this->assertSame(1, $order->payments()->count());
+        $this->assertDatabaseCount('apartments', 0);
+        $this->get(route('subscriber.dashboard'))->assertOk()->assertSee('0 / 5')
+            ->assertSee('Aktif abonelik')->assertSee(route('apartments.create'), false);
+        $this->get(route('apartments.create'))->assertOk();
+    }
+
     public function test_multi_apartment_checkout_uses_shared_paytr_and_renews_account_quota(): void
     {
         $user = User::factory()->withMembershipDocuments()->withApartmentQuota(1)->withPaymentContact()->create();

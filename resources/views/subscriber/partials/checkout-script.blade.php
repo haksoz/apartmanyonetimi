@@ -184,26 +184,16 @@
                         throw new Error(response.status === 422 ? Object.values(result.errors || {}).flat().join(' ') : 'Fatura profili kaydedilemedi. Lütfen tekrar deneyin.');
                     }
                     const profile = result.profile;
-                    let select = picker.querySelector('[name="billing_profile_id"]');
-                    if (!select) {
-                        select = document.createElement('select');
-                        select.name = 'billing_profile_id';
-                        select.className = 'mt-3 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm';
-                        picker.appendChild(select);
-                        const notice = picker.querySelector('p');
-                        if (notice) notice.textContent = 'Fatura profiliniz kaydedildi. Sonraki siparişlerde de kullanabilirsiniz.';
-                    }
+                    const select = picker.querySelector('[data-billing-choice]');
                     const option = new Option(profile.label + ' · ' + profile.legal_name, profile.id, true, true);
                     Object.entries(profile).forEach(function ([key, value]) {
                         option.setAttribute('data-billing-' + key.replaceAll('_', '-'), value ?? '');
                     });
-                    select.add(option);
+                    const previous = Array.from(select.options).find(item => item.value === String(profile.id));
+                    if (previous) previous.remove();
+                    select.add(option, select.querySelector('option[value="new"]'));
                     select.value = profile.id;
-                    const hiddenMode = picker.querySelector('input[type="hidden"][name="billing_mode"]');
-                    const existingMode = picker.querySelector('input[name="billing_mode"][value="existing"]');
-                    if (hiddenMode) hiddenMode.value = 'existing';
-                    if (existingMode) existingMode.checked = true;
-                    (existingMode || hiddenMode).dispatchEvent(new Event('change'));
+                    select.dispatchEvent(new Event('change', {bubbles: true}));
                     delete modal.dataset.billingSaving;
                     payStep(button, 'next');
                 } catch (failure) {
@@ -313,7 +303,7 @@
                         address: payLegalAddress([read('billing_address'), read('billing_district'), read('billing_province'), read('billing_postal_code'), read('billing_country')]),
                     };
                 }
-                const option = modal.querySelector('[name="billing_profile_id"] option:checked');
+                const option = modal.querySelector('[data-billing-choice] option:checked');
                 if (!option || option.value === '') {
                     return { legal_name: 'Belirtilmedi', identity_number: 'Belirtilmedi', tax_office: 'Belirtilmedi', email: 'Belirtilmedi', phone: 'Belirtilmedi', address: 'Belirtilmedi' };
                 }
@@ -363,7 +353,7 @@
                 const billingSummary = modal.querySelector('[data-checkout-billing-summary]');
                 if (billingSummary) {
                     const billingMode = modal.querySelector('input[name="billing_mode"]:checked, input[type="hidden"][name="billing_mode"]');
-                    const profile = modal.querySelector('[name="billing_profile_id"] option:checked');
+                    const profile = modal.querySelector('[data-billing-choice] option:checked');
                     const summaryName = billingMode?.value === 'existing' && profile?.value
                         ? profile.textContent.trim()
                         : (billingMode?.value === 'new' && billing.legal_name !== 'Belirtilmedi' ? billing.legal_name : '');

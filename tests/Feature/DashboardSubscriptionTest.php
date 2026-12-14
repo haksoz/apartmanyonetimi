@@ -288,7 +288,7 @@ class DashboardSubscriptionTest extends TestCase
     }
     public function test_partial_aidat_notice_links_to_exact_plan_without_creating_debts(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withPaymentContact()->create();
         $apartment = $this->apartment($user);
         \App\Models\Category::createDefaultsFor($apartment->id);
         $apartment->refresh();

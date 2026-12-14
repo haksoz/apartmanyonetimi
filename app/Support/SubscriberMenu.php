@@ -8,14 +8,7 @@ class SubscriberMenu
 {
     public function showsCommerce(User $user): bool
     {
-        if ($user->managesBuilding()) {
-            return true;
-        }
-
-        if ($user->subscriptions()->commercial()->exists()) {
-            return true;
-        }
-
-        return $user->billingProfiles()->exists();
+        // Orders and billing profiles belong to the member, independently of buildings.
+        return true;
     }
 }

@@ -32,8 +32,11 @@
             payLegalFill(checkout);
             payTrack(checkout, 'viewed');
             checkout.addEventListener('change', function (event) {
-                if (['period', 'payment_method', 'billing_mode', 'billing_profile_id', 'billing_party_type'].includes(event.target.name)) {
-                    payTrack(checkout, 'changed', null, event.target.name);
+                const field = event.target.matches('[data-billing-choice]')
+                    ? (checkout.querySelector('[name="billing_mode"]').value === 'new' ? 'billing_mode' : 'billing_profile_id')
+                    : event.target.name;
+                if (['period', 'payment_method', 'billing_mode', 'billing_profile_id', 'billing_party_type'].includes(field)) {
+                    payTrack(checkout, 'changed', null, field);
                 }
             });
             checkout.querySelectorAll('[data-pay-document]').forEach(dialog => {

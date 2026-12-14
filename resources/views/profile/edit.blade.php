@@ -5,53 +5,45 @@
 @section('content')
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold text-slate-950">Hesabım</h1>
-        @if ($remainingApartments > 0)
-            <form method="POST" action="{{ route('profile.open-apartment') }}">
-                @csrf
-                <button type="submit" class="rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">Apartman Oluştur</button>
-            </form>
-        @endif
+        <button type="button" data-password-open class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Parola değiştir</button>
     </div>
 
-    <div class="grid items-start gap-5 xl:grid-cols-5">
-        <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-3" aria-labelledby="contact-details-title">
+    <div class="grid items-start gap-5">
+        <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="contact-details-title">
             <h2 id="contact-details-title" class="text-lg font-semibold text-slate-950">İletişim bilgileri</h2>
             <p class="mt-1 text-sm text-slate-600">Ödeme işlemlerinde bu iletişim bilgileri kullanılır.</p>
-            <form method="POST" action="{{ route('profile.update') }}" class="mt-5 grid gap-5 sm:grid-cols-2">
+            <form method="POST" action="{{ route('profile.update') }}" class="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
                 @csrf
                 @method('PATCH')
                 <div>
-                    <label class="mb-2 block text-sm font-medium text-slate-600" for="name">Ad Soyad</label>
-                    <input id="name" name="name" maxlength="60" type="text" autocomplete="name" value="{{ old('name', $user->name) }}" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                    <label class="mb-1 block text-sm font-medium text-slate-600" for="name">Ad Soyad</label>
+                    <input id="name" name="name" maxlength="60" type="text" autocomplete="name" value="{{ old('name', $user->name) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-950 focus:outline-none">
                     @error('name')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <p class="mb-2 text-sm font-medium text-slate-600">E-posta</p>
-                    <p class="break-all rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">{{ $user->email }}</p>
+                    <p class="mb-1 text-sm font-medium text-slate-600">E-posta</p>
+                    <p class="break-all rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{{ $user->email }}</p>
                     <p class="mt-1 text-xs text-slate-500">Bu adresle giriş yaparsınız.</p>
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-medium text-slate-600" for="phone">Telefon *</label>
-                    <input id="phone" required name="phone" type="tel" inputmode="numeric" pattern="[1-9][0-9]{9}" maxlength="10" autocomplete="tel-national" placeholder="5551234567" title="Başında 0 olmadan 10 hane girin. Örnek: 5551234567" aria-describedby="phone-format" value="{{ old('phone', $user->phone) }}" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                    <label class="mb-1 block text-sm font-medium text-slate-600" for="phone">Telefon *</label>
+                    <input id="phone" required name="phone" type="tel" inputmode="numeric" pattern="[1-9][0-9]{9}" maxlength="10" autocomplete="tel-national" placeholder="5551234567" title="Başında 0 olmadan 10 hane girin. Örnek: 5551234567" aria-describedby="phone-format" value="{{ old('phone', $user->phone) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-950 focus:outline-none">
                     <p id="phone-format" class="mt-1 text-xs text-slate-500">Başında 0 olmadan 10 hane.</p>
                     @error('phone')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="mb-2 block text-sm font-medium text-slate-600" for="address">İletişim adresi *</label>
-                    <textarea id="address" name="address" required maxlength="400" rows="3" autocomplete="street-address" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">{{ old('address', $user->address) }}</textarea>
+                <div class="sm:col-span-2 lg:col-span-3">
+                    <label class="mb-1 block text-sm font-medium text-slate-600" for="address">İletişim adresi *</label>
+                    <textarea id="address" name="address" required maxlength="400" rows="2" autocomplete="street-address" aria-describedby="contact-address-help" @if (request()->query('complete') === 'address') autofocus @endif class="w-full scroll-mt-24 rounded-lg border border-slate-300 px-3 py-2 text-sm target:border-emerald-500 target:ring-2 target:ring-emerald-100">{{ old('address', $user->address) }}</textarea>
+                    <p id="contact-address-help" class="mt-1 text-xs text-slate-500">Hesabınıza ait iletişim adresini girin. Fatura adresi, fatura profilinizde ayrıca saklanır.</p>
                     @error('address')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
-                <div class="border-t border-slate-100 pt-4 sm:col-span-2">
+                <div class="border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-3">
                     <button type="submit" class="rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Bilgileri kaydet</button>
                 </div>
             </form>
         </section>
 
-        <div class="grid min-w-0 gap-5 xl:col-span-2">
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="security-title">
-                <h2 id="security-title" class="text-lg font-semibold text-slate-950">Hesap güvenliği</h2>
-                <button type="button" data-password-open class="mt-3 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Parola değiştir</button>
-            </section>
+        <div class="grid min-w-0 gap-5">
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="accepted-documents-title">
                 <h2 id="accepted-documents-title" class="text-lg font-semibold text-slate-950">Onaylanan belgeler</h2>
                 <p class="mt-1 text-sm text-slate-500">Kabul ettiğiniz aydınlatma ve sözleşmeler.</p>
@@ -74,7 +66,7 @@
                                     <details class="mt-2">
                                         <summary class="cursor-pointer text-xs font-semibold text-slate-600">Kabul edilen metin</summary>
                                         <div class="mt-2">@include('legal.version-metadata', ['documentVersion' => $acceptance->document_version, 'publicationDate' => $acceptance->legalDocumentVersion?->published_at])</div>
-                                        <div class="mt-2 whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">{{ $acceptance->accepted_content }}</div>
+                                        <div class="mt-2 whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm leading-relaxed text-slate-700">{{ $acceptance->accepted_content }}</div>
                                     </details>
                                 @endif
                             </li>

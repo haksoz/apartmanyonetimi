@@ -28,7 +28,7 @@ class PlanReminderTest extends TestCase
     private function setupCase(): array
     {
         $this->travelTo(Carbon::parse('2026-11-20 12:00:00'));
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->withPaymentContact()->create();
         $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Test', 'unit_count' => 2, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         Category::createDefaultsFor($apartment->id);

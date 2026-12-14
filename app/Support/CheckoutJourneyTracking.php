@@ -36,7 +36,7 @@ class CheckoutJourneyTracking
     public function canEdit(CheckoutJourney $journey, User $user): bool
     {
         if ($this->isMultiApartment($journey)) {
-            return MultiApartmentManagement::availableTo($user) && $user->managesBuilding();
+            return MultiApartmentManagement::availableTo($user);
         }
 
         $apartment = $journey->apartment;

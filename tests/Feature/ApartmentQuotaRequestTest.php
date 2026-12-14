@@ -14,7 +14,7 @@ class ApartmentQuotaRequestTest extends TestCase
 
     public function test_a_manager_requests_additional_quota_and_an_admin_resolves_it(): void
     {
-        $manager = User::factory()->withApartmentQuota(5)->create();
+        $manager = User::factory()->withMembershipDocuments()->withApartmentQuota(5)->create();
         $apartments = Apartment::factory()->count(5)->forUser($manager)->create(['is_active' => true]);
         foreach ($apartments as $apartment) {
             $apartment->members()->attach($manager->id, ['role' => 'owner', 'is_active' => true]);
@@ -49,10 +49,10 @@ class ApartmentQuotaRequestTest extends TestCase
 
     public function test_apartment_quota_request_requires_management_and_an_exhausted_limit(): void
     {
-        $manager = User::factory()->withApartmentQuota(2)->create();
+        $manager = User::factory()->withMembershipDocuments()->withApartmentQuota(2)->create();
         $apartment = Apartment::factory()->forUser($manager)->create(['is_active' => true]);
         $apartment->members()->attach($manager->id, ['role' => 'owner', 'is_active' => true]);
-        $resident = User::factory()->create(['role' => 'user']);
+        $resident = User::factory()->withMembershipDocuments()->create(['role' => 'user']);
         $apartment->members()->attach($resident->id, ['role' => 'member', 'is_active' => true]);
         $payload = ['additional_apartments' => 1, 'quota_message' => 'Bir apartman daha eklemek istiyorum.'];
 

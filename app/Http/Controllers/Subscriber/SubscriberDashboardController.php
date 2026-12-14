@@ -43,17 +43,20 @@ class SubscriberDashboardController extends Controller
 
         $quota = app(UserApartmentQuota::class);
         $apartmentLimit = $quota->definedLimit($user);
-        $apartmentCount = $apartmentLimit === null ? null : $quota->currentCount($user);
+        $apartmentCount = $quota->currentCount($user);
         $canCreateApartment = $quota->canCreate($user);
         $showApartmentCreate = $managedApartments->isNotEmpty()
             || ($residenceAccounts->isEmpty() && $canCreateApartment);
         $latestQuotaRequest = $managedApartments->isNotEmpty()
             ? ApartmentQuotaRequest::query()->where('user_id', $user->id)->latest('id')->first()
             : null;
-        $multiApartmentOrders = MultiApartmentManagement::orders($user);
-        $multiApartmentPending = (clone $multiApartmentOrders)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
-        $multiApartmentCoverage = $multiApartmentOrders->active()->where('status', UserSubscription::STATUS_ACTIVE)
-            ->where('expires_at', '>', now())->orderByDesc('expires_at')->first();
+        $multiApartmentOrders = MultiApartmentManagement::orders($user)->latest('id')->get();
+        $multiApartmentPending = $multiApartmentOrders->first(fn ($order) => $order->isPending() && ! $order->checkout_abandoned_at);
+        $paidMultiApartmentOrders = $multiApartmentOrders->filter(fn ($order) => $order->is_active && $order->status === UserSubscription::STATUS_ACTIVE);
+        $multiApartmentCoverage = $paidMultiApartmentOrders->filter(fn ($order) => $order->isCovering())->sortByDesc('expires_at')->first();
+        $multiApartmentNext = $paidMultiApartmentOrders->filter(fn ($order) => $order->started_at?->isFuture())->sortBy('started_at')->first();
+        $multiApartmentCoverageEnd = $paidMultiApartmentOrders->filter(fn ($order) => $order->expires_at?->isFuture())->sortByDesc('expires_at')->first()?->expires_at;
+        $multiApartmentExpired = $paidMultiApartmentOrders->filter(fn ($order) => $order->expires_at && ! $order->expires_at->isFuture())->sortByDesc('expires_at')->first();
 
         $pendingQuoteRequests = QuoteRequest::where('user_id', $user->id)
             ->whereIn('status', [QuoteRequest::STATUS_PENDING, QuoteRequest::STATUS_CONTACTED])
@@ -77,6 +80,11 @@ class SubscriberDashboardController extends Controller
             'latestQuotaRequest' => $latestQuotaRequest,
             'multiApartmentPending' => $multiApartmentPending,
             'multiApartmentCoverage' => $multiApartmentCoverage,
+            'multiApartmentNext' => $multiApartmentNext,
+            'multiApartmentCoverageEnd' => $multiApartmentCoverageEnd,
+            'multiApartmentExpired' => $multiApartmentExpired,
+            'multiApartmentQuotes' => ['monthly' => MultiApartmentManagement::quote('monthly'), 'yearly' => MultiApartmentManagement::quote('yearly')],
+            'canStartMultiApartmentCheckout' => MultiApartmentManagement::availableTo($user),
             'canBuyMultiApartment' => MultiApartmentManagement::availableTo($user),
         ]);
     }
