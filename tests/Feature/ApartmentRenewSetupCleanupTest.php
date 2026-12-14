@@ -38,7 +38,7 @@ class ApartmentRenewSetupCleanupTest extends TestCase
         [$owner, $apartment] = $this->ownerApartment();
         $name = $apartment->name;
         $subscriptionNo = Subscription::query()->where('apartment_id', $apartment->id)->value('subscription_no');
-        $resident = User::factory()->create();
+        $resident = User::factory()->withMembershipDocuments()->create();
         $apartment->members()->attach($resident->id, ['role' => 'member', 'is_active' => true]);
         $other = Apartment::factory()->forUser($owner)->create(['name' => 'Diğer Apartman', 'unit_count' => 2, 'is_active' => true]);
         $other->members()->attach($resident->id, ['role' => 'member', 'is_active' => true]);
@@ -119,7 +119,7 @@ class ApartmentRenewSetupCleanupTest extends TestCase
         [$owner, $apartment] = $this->ownerApartment();
         $own = $this->expenseDocument($apartment, 'eski-fatura.jpg');
 
-        $otherOwner = User::factory()->create();
+        $otherOwner = User::factory()->withMembershipDocuments()->create();
         $other = Apartment::factory()->forUser($otherOwner)->create([
             'name' => 'Diğer Apartman',
             'unit_count' => 2,
@@ -173,7 +173,7 @@ class ApartmentRenewSetupCleanupTest extends TestCase
     {
         $this->acceptArchive();
         [$owner, $apartment] = $this->ownerApartment();
-        $resident = User::factory()->create();
+        $resident = User::factory()->withMembershipDocuments()->create();
         $apartment->members()->attach($resident->id, ['role' => 'member', 'is_active' => true]);
         $due = Due::query()->create([
             'apartment_id' => $apartment->id,
@@ -220,7 +220,7 @@ class ApartmentRenewSetupCleanupTest extends TestCase
      */
     private function ownerApartment(): array
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->withMembershipDocuments()->create();
         $apartment = Apartment::factory()->forUser($owner)->create([
             'name' => 'Kurulum Apartmanı',
             'unit_count' => 4,

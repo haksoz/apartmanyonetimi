@@ -64,11 +64,6 @@
                                 <div class="flex items-start justify-between gap-3">
                                     <div>
                                         <div class="text-sm font-semibold text-slate-900">{{ \App\Support\LegalConsent::label($acceptance->document_key) }}</div>
-                                        @if ($acceptance->order)
-                                            <div class="mt-0.5 text-xs text-slate-500">Sipariş {{ $acceptance->order->order_number }}</div>
-                                        @elseif ($acceptance->apartment)
-                                            <div class="mt-0.5 text-xs text-slate-500">{{ $acceptance->apartment->name }}</div>
-                                        @endif
                                     </div>
                                     <div class="shrink-0 text-right text-xs text-slate-500">
                                         <div>{{ $acceptance->accepted_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') }}</div>
@@ -78,6 +73,7 @@
                                 @if (filled($acceptance->accepted_content))
                                     <details class="mt-2">
                                         <summary class="cursor-pointer text-xs font-semibold text-slate-600">Kabul edilen metin</summary>
+                                        <div class="mt-2">@include('legal.version-metadata', ['documentVersion' => $acceptance->document_version, 'publicationDate' => $acceptance->legalDocumentVersion?->published_at])</div>
                                         <div class="mt-2 whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">{{ $acceptance->accepted_content }}</div>
                                     </details>
                                 @endif

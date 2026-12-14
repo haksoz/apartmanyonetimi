@@ -33,12 +33,6 @@
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">Bu apartmanın tek yöneticisi olursunuz. Mevcut yöneticilerin bu apartmana erişimi kapanır. Apartman, abonelik numarası ve mevcut ücretli hizmet süresi korunur. Tanımlı yönetim limitiniz varsa bu apartman da limite dahil edilir.</p>
                 <form method="POST" action="{{ route('management-offers.accept', $offer) }}" class="mt-5 space-y-5">
                     @csrf
-                    @if ($needsResidentData)
-                        <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
-                            <h2 class="mb-3 text-sm font-semibold text-emerald-950">Devam etmek için onaylarınız</h2>
-                            @include('partials.accept-resident-data', ['consentTheme' => 'emerald'])
-                        </div>
-                    @endif
                     @error('accept')
                         <p class="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{{ $message }}</p>
                     @enderror

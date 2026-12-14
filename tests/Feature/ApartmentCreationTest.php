@@ -18,7 +18,7 @@ class ApartmentCreationTest extends TestCase
     public function test_manager_can_create_apartment_with_units_and_accounts(): void
     {
         $package = Package::factory()->create(['apartment_limit' => 5]);
-        $user = User::factory()->withSubscription($package)->withApartmentQuota(5)->create();
+        $user = User::factory()->withMembershipDocuments()->withSubscription($package)->withApartmentQuota(5)->create();
         $existingApartment = Apartment::factory()->forUser($user)->create();
         $user->apartments()->attach($existingApartment->id, ['role' => 'owner', 'is_active' => true]);
 
@@ -60,7 +60,7 @@ class ApartmentCreationTest extends TestCase
 
     public function test_apartment_settings_page_includes_service_history(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['name' => 'Ayar Apartmanı']);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
 

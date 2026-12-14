@@ -60,9 +60,9 @@ class LegalConsentTest extends TestCase
         $this->assertSame(2, LegalAcceptance::query()->count());
     }
 
-    public function test_free_apartment_opening_stores_resident_data_acceptance_without_a_sale(): void
+    public function test_free_apartment_opening_does_not_repeat_membership_documents(): void
     {
-        $user = User::factory()->withBankTransfer()->withApartmentQuota(1)->create();
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->withApartmentQuota(1)->create();
         $payload = [
             'name' => 'Ücretsiz Blok',
             'address' => 'Adres',
@@ -73,41 +73,19 @@ class LegalConsentTest extends TestCase
         $this->actingAs($user)
             ->from(route('subscriber.apartments.create'))
             ->post(route('subscriber.apartments.store'), $payload)
-            ->assertRedirect(route('subscriber.apartments.create'))
-            ->assertSessionHasErrors(['accept_resident_data', 'accept_privacy']);
-
-        $this->assertDatabaseCount('apartments', 0);
-
-        $this->actingAs($user)
-            ->post(route('subscriber.apartments.store'), $payload + ['accept_resident_data' => '1'])
-            ->assertSessionHasErrors('accept_privacy');
-
-        $this->actingAs($user)
-            ->post(route('subscriber.apartments.store'), $payload + ['accept_resident_data' => '1', 'accept_privacy' => '1'])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $apartment = Apartment::where('name', 'Ücretsiz Blok')->firstOrFail();
-        $this->assertDatabaseHas('legal_acceptances', [
-            'user_id' => $user->id,
-            'apartment_id' => $apartment->id,
-            'document_key' => LegalConsent::RESIDENT_DATA,
-            'document_version' => '1',
-            'user_subscription_id' => null,
-        ]);
-        $this->assertDatabaseHas('legal_acceptances', [
-            'user_id' => $user->id,
-            'apartment_id' => $apartment->id,
-            'document_key' => LegalConsent::PRIVACY,
-            'document_version' => '1',
-            'user_subscription_id' => null,
-        ]);
+        $this->assertSame(0, LegalAcceptance::where('apartment_id', $apartment->id)->count());
+        $this->assertDatabaseCount('legal_acceptances', 2);
         $this->assertDatabaseCount('user_subscriptions', 0);
         $this->assertSame(0, LegalAcceptance::query()->where('document_key', LegalConsent::DISTANCE_SALES)->count());
     }
 
     public function test_apartment_opening_ignores_paid_choice_and_does_not_store_a_sale(): void
     {
-        $user = User::factory()->withBankTransfer()->withApartmentQuota(1)->create();
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->withApartmentQuota(1)->create();
         $payload = [
             'name' => 'Ücretli Blok',
             'address' => 'Adres',
@@ -127,15 +105,13 @@ class LegalConsentTest extends TestCase
         $this->assertSame('free', $apartment->billing_plan);
         $this->assertDatabaseCount('user_subscriptions', 0);
         $this->assertSame(0, LegalAcceptance::query()->whereIn('document_key', [LegalConsent::DISTANCE_SALES, LegalConsent::PRE_INFORMATION])->count());
-        $this->assertDatabaseHas('legal_acceptances', [
-            'apartment_id' => $apartment->id,
-            'document_key' => LegalConsent::RESIDENT_DATA,
-        ]);
+        $this->assertSame(0, LegalAcceptance::where('apartment_id', $apartment->id)->count());
+        $this->assertDatabaseCount('legal_acceptances', 2);
     }
 
     public function test_each_later_paid_order_stores_its_own_acceptance(): void
     {
-        $user = User::factory()->withBankTransfer()->create();
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->create();
         $apartment = Apartment::factory()->forUser($user)->create([
             'name' => 'Yenileme Apartmanı',
             'unit_count' => 10,
@@ -163,7 +139,7 @@ class LegalConsentTest extends TestCase
 
         $order = UserSubscription::query()->firstOrFail();
         $this->assertSame(2, LegalAcceptance::query()->where('user_subscription_id', $order->id)->count());
-        $this->assertSame(0, LegalAcceptance::query()->where('document_key', LegalConsent::MEMBERSHIP)->count());
+        $this->assertSame(1, LegalAcceptance::query()->where('document_key', LegalConsent::MEMBERSHIP)->count());
     }
 
     public function test_membership_page_is_a_public_placeholder(): void

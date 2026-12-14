@@ -13,16 +13,19 @@ use App\Models\SubscriptionItem;
 use App\Models\Unit;
 use App\Services\LateCompensationEnrollment;
 use App\Support\ApartmentCommercial;
-use App\Support\BulkImportGuard;
+use App\Support\ApartmentManagementHistory;
 use App\Support\ApartmentReset\ApartmentReset;
 use App\Support\ApartmentReset\ResetPolicy;
+use App\Support\BulkImportGuard;
 use App\Support\CurrentApartment;
 use App\Support\LateCompensationScope;
 use App\Support\LateCompensationSettings;
-use App\Support\LegalConsent;
+use App\Support\SubscriptionCheckout;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ApartmentController extends Controller
 {
@@ -156,10 +159,8 @@ class ApartmentController extends Controller
             return redirect()->route('subscriber.dashboard')->with('status', ApartmentCommercial::QUOTE_MESSAGE);
         }
 
-        app(LegalConsent::class)->requireForApartment($request, false);
-
         $apartment = DB::transaction(function () use ($validated, $user, $decision) {
-            app(\App\Support\UserApartmentQuota::class)->assertCanCreate($user);
+            app(UserApartmentQuota::class)->assertCanCreate($user);
 
             $apartment = Apartment::create([
                 'user_id' => $user->id,
@@ -173,8 +174,8 @@ class ApartmentController extends Controller
             ]);
 
             $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
-            app(\App\Support\ApartmentManagementHistory::class)->startInitial($apartment, $user);
-            app(\App\Support\SubscriptionCheckout::class)->openFree($user, $apartment);
+            app(ApartmentManagementHistory::class)->startInitial($apartment, $user);
+            app(SubscriptionCheckout::class)->openFree($user, $apartment);
             Category::createDefaultsFor($apartment->id);
 
             for ($i = 1; $i <= $validated['unit_count']; $i++) {
@@ -203,7 +204,6 @@ class ApartmentController extends Controller
         });
 
         $currentApartment->setFor($user, $apartment->id);
-        app(LegalConsent::class)->recordResidentData($user, $apartment, $request);
         $request->session()->forget('open_apartment_requested');
 
         return redirect()->route('apartments.wizard.manager', $apartment)
@@ -333,6 +333,7 @@ class ApartmentController extends Controller
         $apartment->update($details);
 
         $redirectRoute = auth()->user()->isSubscriber() ? 'subscriber.apartments.show' : 'apartments.show';
+
         return redirect()->route($redirectRoute, $apartment)->with('status', 'Apartman bilgileri güncellendi.');
     }
 
@@ -369,14 +370,14 @@ class ApartmentController extends Controller
         }
         if ($request->boolean('preview_late_compensation') || $refresh) {
             if (! $include) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'late_compensation.include_open' => 'Önizleme için mevcut açık borçları kapsama alma seçeneğini işaretleyin.',
                 ]);
             }
             $preview = $enrollment->preview($apartment, $policyInput);
             $request->session()->put('late_compensation_enrollment', [
                 'apartment' => $apartment->id, 'user' => auth()->id(), 'preview' => $preview,
-                'token' => \Illuminate\Support\Str::random(64),
+                'token' => Str::random(64),
             ]);
 
             return redirect()->route('apartments.late-compensation')->with('show_late_compensation_preview', true)->withInput();
@@ -397,7 +398,7 @@ class ApartmentController extends Controller
                     ->latest('effective_from')->first();
                 if (! $current?->is_active) {
                     $field = $action === 'enroll' ? 'include_open' : 'effective_from';
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'late_compensation.'.$field => 'Bu işlem için Gecikme Tazminatı aktif olmalıdır.',
                     ]);
                 }
@@ -407,7 +408,7 @@ class ApartmentController extends Controller
                 if ($action === 'rate' && (empty($policyInput['effective_from']) ||
                     ! $locked->lateCompensationPolicies()->whereDate('effective_from', '<=', $policyInput['effective_from'])
                         ->latest('effective_from')->value('is_active'))) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'late_compensation.effective_from' => 'Oran değişikliği için politikanın aktif olduğu bir geçerlilik tarihi seçin.',
                     ]);
                 }
@@ -418,12 +419,12 @@ class ApartmentController extends Controller
                 $preview = $enrollment->preview($locked, $policyInput, $initial);
                 if (($pending['apartment'] ?? null) !== $locked->id || ($pending['user'] ?? null) !== auth()->id()
                     || ($pending['preview'] ?? null) !== $preview) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'late_compensation.include_open' => 'Kapsama alınacak açık borçları yeniden önizleyin.',
                     ]);
                 }
                 if ($confirmation === null || ! hash_equals($pending['token'] ?? '', $confirmation)) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'late_compensation.include_open' => 'Açık borçları kapsama almak için önizlemede Bu tarihi kullan düğmesine basın.',
                     ]);
                 }
@@ -437,7 +438,7 @@ class ApartmentController extends Controller
             if ($preview !== null) {
                 if (! $locked->lateCompensationPolicies()->whereDate('effective_from', '<=', $preview['start'])
                     ->latest('effective_from')->value('is_active')) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'late_compensation.include_open' => 'Kapsama alma tarihinde gecikme tazminatı politikası aktif olmalıdır.',
                     ]);
                 }
@@ -511,7 +512,7 @@ class ApartmentController extends Controller
     /**
      * Daire sayısı kuralına göre aynı apartmanda kurulumu yeniler veya ayrı ücretsiz apartman açar.
      */
-    public function renewSetup(Request $request, string $id, ApartmentReset $reset, LegalConsent $consent)
+    public function renewSetup(Request $request, string $id, ApartmentReset $reset)
     {
         $apartment = $this->managedApartment($id);
         abort_unless($this->isOwnerOf($apartment), 403);
@@ -546,8 +547,6 @@ class ApartmentController extends Controller
 
             return back()->with('status', ApartmentCommercial::QUOTE_MESSAGE)->withInput();
         }
-
-        $consent->requireForApartment($request, false);
 
         if ($decision['decision'] === ResetPolicy::BLOCKED_DECREASE) {
             $reset->renew($request->user(), $apartment, $unitCount, $decision, $request);
@@ -596,8 +595,6 @@ class ApartmentController extends Controller
             return redirect()->route('apartments.wizard.cash-box', $outcome)
                 ->with('status', 'Yeni ücretsiz apartman açıldı. Eski apartman pasife alındı. Ücretli kullanım hakkı eski apartmanda duruyor.');
         }
-
-        $consent->recordResidentData($request->user(), $apartment, $request);
 
         return redirect()->route('apartments.wizard.cash-box', $apartment)
             ->with('status', 'Kurulum yenilendi. Abonelik bu apartmanda duruyor. Silinen verilerin yedeği alınmadı.');

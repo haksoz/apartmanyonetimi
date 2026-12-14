@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Account;
+use App\Models\Apartment;
 use App\Models\Category;
 use App\Models\QuoteRequest;
 use App\Models\Unit;
 use App\Support\ApartmentCommercial;
+use App\Support\ApartmentManagementHistory;
 use App\Support\CurrentApartment;
-use App\Support\LegalConsent;
+use App\Support\SubscriptionCheckout;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,11 +41,11 @@ class OnboardingController extends Controller
         }
 
         $validated = $request->validate([
-            'name'             => ['required', 'string', 'max:255'],
-            'address'          => ['nullable', 'string'],
-            'unit_count'       => ['required', 'integer', 'min:1', 'max:500'],
-            'manager_type'     => ['required', 'in:external,owner,tenant'],
-            'manager_unit_no'  => ['required_if:manager_type,owner,tenant', 'nullable', 'integer', 'min:1'],
+            'name' => ['required', 'string', 'max:255'],
+            'address' => ['nullable', 'string'],
+            'unit_count' => ['required', 'integer', 'min:1', 'max:500'],
+            'manager_type' => ['required', 'in:external,owner,tenant'],
+            'manager_unit_no' => ['required_if:manager_type,owner,tenant', 'nullable', 'integer', 'min:1'],
         ]);
 
         $user = auth()->user();
@@ -55,22 +57,20 @@ class OnboardingController extends Controller
             return back()->with('status', ApartmentCommercial::QUOTE_MESSAGE)->withInput();
         }
 
-        app(LegalConsent::class)->requireForApartment($request, false);
+        $apartment = DB::transaction(function () use ($validated, $user, $currentApartment, $decision) {
+            app(UserApartmentQuota::class)->assertCanCreate($user);
 
-        $apartment = DB::transaction(function () use ($validated, $user, $currentApartment, $decision, $request) {
-            app(\App\Support\UserApartmentQuota::class)->assertCanCreate($user);
-
-            $apartment = \App\Models\Apartment::create([
-                'user_id'    => $user->id,
-                'name'       => $validated['name'],
-                'address'    => $validated['address'] ?? null,
+            $apartment = Apartment::create([
+                'user_id' => $user->id,
+                'name' => $validated['name'],
+                'address' => $validated['address'] ?? null,
                 'unit_count' => $validated['unit_count'],
                 'billing_plan' => $decision['plan'],
             ]);
 
             $apartment->members()->attach($user->id, ['role' => 'owner']);
-            app(\App\Support\ApartmentManagementHistory::class)->startInitial($apartment, $user);
-            app(\App\Support\SubscriptionCheckout::class)->openFree($user, $apartment);
+            app(ApartmentManagementHistory::class)->startInitial($apartment, $user);
+            app(SubscriptionCheckout::class)->openFree($user, $apartment);
             Category::createDefaultsFor($apartment->id);
 
             $managerUnitId = null;
@@ -81,20 +81,20 @@ class OnboardingController extends Controller
 
                 $unit = Unit::create([
                     'apartment_id' => $apartment->id,
-                    'unit_no'      => $unitNo,
+                    'unit_no' => $unitNo,
                 ]);
 
                 // Boş kat maliki hesabı oluştur (user_id = null, bilgiler boş)
                 $ownerAccount = Account::create([
                     'apartment_id' => $apartment->id,
-                    'unit_id'      => $unit->id,
-                    'type'         => Account::TYPE_OWNER,
-                    'name'         => $unitNo.'. Daire Kat Maliki',
-                    'user_id'      => null, // Başlangıçta user yok
+                    'unit_id' => $unit->id,
+                    'type' => Account::TYPE_OWNER,
+                    'name' => $unitNo.'. Daire Kat Maliki',
+                    'user_id' => null, // Başlangıçta user yok
                 ]);
 
                 $unit->update([
-                    'owner_account_id'    => $ownerAccount->id,
+                    'owner_account_id' => $ownerAccount->id,
                     'occupant_account_id' => $ownerAccount->id,
                 ]);
 
@@ -116,10 +116,10 @@ class OnboardingController extends Controller
             if ($validated['manager_type'] === 'tenant' && $managerUnitId) {
                 $tenantAccount = Account::create([
                     'apartment_id' => $apartment->id,
-                    'unit_id'      => $managerUnitId,
-                    'user_id'      => $user->id,
-                    'type'         => Account::TYPE_TENANT,
-                    'name'         => $user->name,
+                    'unit_id' => $managerUnitId,
+                    'user_id' => $user->id,
+                    'type' => Account::TYPE_TENANT,
+                    'name' => $user->name,
                 ]);
 
                 $managerUnit = Unit::find($managerUnitId);
@@ -132,7 +132,6 @@ class OnboardingController extends Controller
             }
 
             $currentApartment->setFor($user, $apartment->id);
-            app(LegalConsent::class)->recordResidentData($user, $apartment, $request);
 
             return $apartment;
         });

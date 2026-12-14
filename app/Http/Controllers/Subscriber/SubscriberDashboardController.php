@@ -4,14 +4,15 @@ namespace App\Http\Controllers\Subscriber;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\AccountPortalAccessEvent;
 use App\Models\ApartmentQuotaRequest;
 use App\Models\QuoteRequest;
-use App\Models\AccountPortalAccessEvent;
+use App\Models\UserSubscription;
 use App\Support\BuildingPlaces;
 use App\Support\CurrentApartment;
-use App\Support\PriceQuote;
 use App\Support\LegalConsent;
 use App\Support\MultiApartmentManagement;
+use App\Support\PriceQuote;
 use App\Support\SubscriberApartmentOverview;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
@@ -51,7 +52,7 @@ class SubscriberDashboardController extends Controller
             : null;
         $multiApartmentOrders = MultiApartmentManagement::orders($user);
         $multiApartmentPending = (clone $multiApartmentOrders)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
-        $multiApartmentCoverage = $multiApartmentOrders->active()->where('status', \App\Models\UserSubscription::STATUS_ACTIVE)
+        $multiApartmentCoverage = $multiApartmentOrders->active()->where('status', UserSubscription::STATUS_ACTIVE)
             ->where('expires_at', '>', now())->orderByDesc('expires_at')->first();
 
         $pendingQuoteRequests = QuoteRequest::where('user_id', $user->id)
@@ -59,7 +60,6 @@ class SubscriberDashboardController extends Controller
             ->latest('id')->get();
 
         $hasPendingLegalConsent = ! $request->session()->has('impersonate_admin_id')
-            && ! $user->isAdminPanelUser()
             && ($consent->needsMembership($user) || $consent->needsPrivacy($user));
 
         return view('subscriber.dashboard', [

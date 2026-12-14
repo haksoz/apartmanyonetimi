@@ -4,6 +4,7 @@
 <div class="max-w-4xl">
     <h1 class="text-2xl font-bold text-slate-950">Önizleme: {{ $data['title'] }}</h1>
     <p class="mt-2 text-sm text-slate-500">Sipariş alanları açıklamalarıyla gösterilir. Bu önizleme metni yayınlamaz.</p>
+    <p class="mt-2 text-sm text-slate-500">Taslak önizlemesi — sürüm ve yayın tarihi, yayınlama sırasında belirlenir ve metnin üzerinde ayrıca gösterilir.</p>
     <article class="mt-6 whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-6 text-sm leading-relaxed">{!! $html !!}</article>
     <form method="POST" action="{{ route('admin.contracts.update', $contract) }}" class="mt-5 flex flex-wrap gap-3">
         @csrf @method('PUT')

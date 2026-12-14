@@ -82,7 +82,7 @@
                         </div>
                     @endif
 
-                    @include('auth._consents', ['includeMembership' => ! $requiresLogin])
+                    @include('auth._consents')
 
                     <button type="submit" class="w-full rounded-lg bg-[#336633] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#285128] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#336633]">{{ $requiresLogin ? 'Daveti kabul et' : 'Hesabı aç ve daveti kabul et' }}</button>
                 </form>

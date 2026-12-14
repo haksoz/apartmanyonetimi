@@ -6,7 +6,6 @@ use App\Models\Apartment;
 use App\Models\ManagementOffer;
 use App\Models\User;
 use App\Support\CurrentApartment;
-use App\Support\LegalConsent;
 use App\Support\ManagementTransfer;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
@@ -14,36 +13,25 @@ use Illuminate\Support\Facades\DB;
 
 class ManagementOfferController extends Controller
 {
-    public function show(ManagementOffer $offer, LegalConsent $consent)
+    public function show(ManagementOffer $offer)
     {
         $this->authorizeOffer($offer);
 
         return view('management-offers.show', [
             'offer' => $offer->load(['apartment', 'offerer']),
-            'needsResidentData' => $consent->needsResidentData(auth()->user(), $offer->apartment),
         ]);
     }
 
-    public function accept(Request $request, ManagementOffer $offer, LegalConsent $consent, UserApartmentQuota $quota)
+    public function accept(Request $request, ManagementOffer $offer, UserApartmentQuota $quota)
     {
         $this->authorizeOffer($offer);
 
         $user = $request->user();
         $apartment = $offer->apartment;
 
-        if ($consent->needsResidentData($user, $apartment)) {
-            $request->validate([
-                'accept_resident_data' => ['accepted'],
-                'accept_privacy' => ['accepted'],
-            ], [
-                'accept_resident_data.accepted' => 'Devam etmek için kat maliki ve kiracı verileri bildirimini kabul edin.',
-                'accept_privacy.accepted' => 'Devam etmek için gizlilik ve KVKK aydınlatmasını kabul edin.',
-            ]);
-        }
-
         $blocked = false;
 
-        DB::transaction(function () use ($offer, $user, $apartment, $quota, $consent, $request, &$blocked) {
+        DB::transaction(function () use ($offer, $user, $apartment, $quota, &$blocked) {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $apartment = Apartment::whereKey($offer->apartment_id)->lockForUpdate()->firstOrFail();
             abort_unless($apartment->is_active, 403);
@@ -66,10 +54,6 @@ class ManagementOfferController extends Controller
                 $blocked = true;
 
                 return;
-            }
-
-            if ($consent->needsResidentData($user, $apartment)) {
-                $consent->recordResidentData($user, $apartment, $request);
             }
 
             app(ManagementTransfer::class)->complete($apartment, $user, $locked);

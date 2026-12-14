@@ -5,7 +5,9 @@ namespace Database\Factories;
 use App\Models\Package;
 use App\Models\User;
 use App\Models\UserSubscription;
+use App\Support\LegalConsent;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -62,6 +64,16 @@ class UserFactory extends Factory
     public function withPaymentContact(): static
     {
         return $this->state(fn () => ['phone' => '5551234567', 'address' => 'Test Mahallesi, Test Sokak No: 1']);
+    }
+
+    public function withMembershipDocuments(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            $consent = app(LegalConsent::class);
+            $request = Request::create('/');
+            $consent->recordMembership($user, $request);
+            $consent->recordPrivacy($user, $request);
+        });
     }
 
     public function withSubscription(?Package $package = null, string $period = 'monthly'): static

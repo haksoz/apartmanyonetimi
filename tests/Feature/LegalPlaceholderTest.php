@@ -206,7 +206,7 @@ class LegalPlaceholderTest extends TestCase
             $this->assertSame('Bilinmeyen sözleşme alanı: secret_field', $exception->getMessage());
         }
 
-        $this->assertSame(0, LegalAcceptance::query()->count());
+        $this->assertSame(0, LegalAcceptance::query()->whereIn('document_key', LegalConsent::SALE_DOCUMENTS)->count());
     }
 
     public function test_public_pages_explain_placeholders_and_the_checkout_previews_the_selection(): void
@@ -232,13 +232,14 @@ class LegalPlaceholderTest extends TestCase
             ->assertDontSee('[Siparişte seçilen apartman]');
 
         $this->actingAs($ahmet)
+            ->withSession(['_old_input' => ['billing_profile_id' => $profile->id]])
             ->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->assertOk()
             ->assertSeeInOrder(['Alıcı / Tüketici:', 'A Apartmanı Yönetimi'])
             ->assertSeeInOrder(['Apartman:', 'A Apartmanı'])
             ->assertSeeInOrder(['Daire sayısı:', '10'])
             ->assertSee('Hizmet başlangıcı: ')
-            ->assertSee(LegalPlaceholders::PENDING_START)
+            ->assertSee('Ödeme onayından itibaren')
             ->assertSee(LegalPlaceholders::PREVIEW_ORDER_NUMBER)
             ->assertDontSee('{{apartment_name}}')
             ->assertDontSee('{{billing_legal_name}}');
@@ -272,7 +273,7 @@ class LegalPlaceholderTest extends TestCase
      */
     private function apartmentFor(): array
     {
-        $user = User::factory()->withBankTransfer()->create(['name' => 'Ahmet']);
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['name' => 'Ahmet']);
         $apartment = Apartment::factory()->forUser($user)->create([
             'name' => 'A Apartmanı',
             'unit_count' => 10,
@@ -321,7 +322,7 @@ class LegalPlaceholderTest extends TestCase
 
     private function approve(User $user, UserSubscription $order): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $this->actingAs($admin)
             ->patch(route('admin.managers.subscription.approve', [$user, $order]), [
                 'payment_method' => 'havale',

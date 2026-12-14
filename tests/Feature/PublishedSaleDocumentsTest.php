@@ -8,6 +8,7 @@ use App\Models\LegalAcceptance;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
 use App\Models\UserSubscription;
+use App\Support\FinalizeSubscriptionPayment;
 use App\Support\LegalConsent;
 use App\Support\SubscriptionCheckout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,7 +88,7 @@ class PublishedSaleDocumentsTest extends TestCase
 
         LegalDocumentVersion::publish(LegalConsent::PRE_INFORMATION, '2', 'Ön Bilgilendirme Formu',
             file_get_contents(base_path('tests/Fixtures/legal/pre-information-v2.txt')));
-        app(\App\Support\FinalizeSubscriptionPayment::class)->manual($order, 'havale');
+        app(FinalizeSubscriptionPayment::class)->manual($order, 'havale');
         $start = $order->fresh()->expires_at->format('d.m.Y').' tarihinden itibaren, ödeme onayıyla';
 
         $this->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
@@ -118,7 +119,7 @@ class PublishedSaleDocumentsTest extends TestCase
      */
     private function apartmentFor(string $name): array
     {
-        $user = User::factory()->withBankTransfer()->create(['name' => $name]);
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['name' => $name]);
         $apartment = Apartment::factory()->forUser($user)->create([
             'name' => 'A Apartmanı',
             'unit_count' => 10,

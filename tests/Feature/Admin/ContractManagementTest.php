@@ -37,7 +37,7 @@ class ContractManagementTest extends TestCase
 
     public function test_admin_can_manage_drafts_preview_and_publish_without_changing_old_acceptances(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $customer = User::factory()->create();
         $contract = $this->contract();
         $old = LegalDocumentVersion::publish($contract->document_key, '1', 'Eski başlık', 'ESKI-METIN');
@@ -47,7 +47,8 @@ class ContractManagementTest extends TestCase
         $this->actingAs($admin)->get(route('admin.contracts.index'))->assertOk()->assertSee('Sözleşmeler');
         $this->get(route('admin.contracts.edit', $contract))->assertOk()->assertSee('Sürüm geçmişi');
         $this->post(route('admin.contracts.preview', $contract), $this->draft($contract, '<script>alert(1)</script>'))
-            ->assertOk()->assertSee('&lt;script&gt;', false)->assertDontSee('<script>alert(1)</script>', false);
+            ->assertOk()->assertSee('&lt;script&gt;', false)->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('Taslak önizlemesi')->assertSee('yayınlama sırasında belirlenir');
         $this->assertNull($contract->fresh()->body);
         $this->put(route('admin.contracts.update', $contract), $this->draft($contract))->assertRedirect();
         $this->assertSame($old->id, LegalDocumentVersion::current($contract->document_key)->id);
@@ -69,7 +70,7 @@ class ContractManagementTest extends TestCase
         $contract = $this->contract();
         $version = LegalDocumentVersion::publish($contract->document_key, '1', 'Başlık', 'METIN');
         $this->get(route('admin.contracts.index'))->assertRedirect(route('login'));
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->create());
         $this->get(route('admin.contracts.index'))->assertForbidden();
         $this->get(route('admin.contracts.edit', $contract))->assertForbidden();
         $this->put(route('admin.contracts.update', $contract), $this->draft($contract))->assertForbidden();
@@ -80,7 +81,7 @@ class ContractManagementTest extends TestCase
 
     public function test_stale_save_or_publish_cannot_overwrite_a_newer_draft(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
         $contract = $this->contract();
         $this->put(route('admin.contracts.update', $contract), $this->draft($contract, 'SON-METIN'))->assertSessionHasNoErrors();
         $this->put(route('admin.contracts.update', $contract), $this->draft($contract, 'ESKI-TASLAK'))->assertSessionHasErrors('revision');
@@ -91,7 +92,7 @@ class ContractManagementTest extends TestCase
 
     public function test_unknown_fields_and_order_fields_in_common_documents_are_rejected(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
         $contract = $this->contract();
         $this->put(route('admin.contracts.update', $contract), $this->draft($contract, '{{price}}'))->assertSessionHasErrors('body');
         $sale = $this->contract(LegalConsent::DISTANCE_SALES);
@@ -103,7 +104,7 @@ class ContractManagementTest extends TestCase
 
     public function test_publication_requires_confirmation_and_cannot_repeat_or_use_another_contracts_version(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
         $contract = $this->contract();
         $this->publish($contract)->assertSessionHasErrors('body');
         $this->put(route('admin.contracts.update', $contract), $this->draft($contract))->assertSessionHasNoErrors();
@@ -134,7 +135,7 @@ class ContractManagementTest extends TestCase
 
     public function test_an_old_version_can_be_republished_without_rewriting_historical_acceptances(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
         $contract = $this->contract();
         $old = LegalDocumentVersion::publish($contract->document_key, '1', 'Eski başlık', 'ESKI-METIN');
         $customer = User::factory()->create();
@@ -149,7 +150,7 @@ class ContractManagementTest extends TestCase
         $this->assertSame('2.0.0', $current->version);
         $this->assertSame($old->body, $current->body);
         $this->assertNotSame($old->id, $current->id);
-        $this->assertSame($old->id, LegalAcceptance::sole()->legal_document_version_id);
-        $this->assertSame('ESKI-METIN', LegalAcceptance::sole()->accepted_content);
+        $this->assertSame($old->id, LegalAcceptance::where('user_id', $customer->id)->sole()->legal_document_version_id);
+        $this->assertSame('ESKI-METIN', LegalAcceptance::where('user_id', $customer->id)->sole()->accepted_content);
     }
 }

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Apartment;
 use App\Models\ApartmentManagementPeriod;
 use App\Models\ManagementOffer;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Support\ApartmentManagementHistory;
 use App\Support\CurrentApartment;
@@ -21,7 +22,7 @@ class ApartmentManagementHistoryTest extends TestCase
     {
         $this->travelTo(now()->setDate(2026, 11, 1)->startOfDay());
         [$old, $next, $apartment] = $this->building();
-        $subscription = \App\Models\Subscription::where('apartment_id', $apartment->id)->sole();
+        $subscription = Subscription::where('apartment_id', $apartment->id)->sole();
         $start = now()->copy();
         $this->travel(2)->days();
         $this->transfer($old, $next, $apartment);
@@ -33,7 +34,7 @@ class ApartmentManagementHistoryTest extends TestCase
         $this->assertFalse(app(CurrentApartment::class)->hasAvailableFor($old));
         $this->assertFalse($old->fresh()->managesBuilding());
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
         $response = $this->get(route('admin.customers.show', $old))->assertOk()
             ->assertSee($apartment->name)->assertSee('Eski yönetici')
             ->assertSee('01.11.2026 – 03.11.2026')->assertDontSee('2 gün 0 saat')
@@ -59,13 +60,13 @@ class ApartmentManagementHistoryTest extends TestCase
     public function test_repeated_terms_are_separate_and_a_non_founder_stays_in_the_customer_list(): void
     {
         [$first, $second, $apartment] = $this->building();
-        $third = User::factory()->create(['name' => 'Ucuncu Yonetici']);
+        $third = User::factory()->withMembershipDocuments()->create(['name' => 'Ucuncu Yonetici']);
         $apartment->members()->attach($third->id, ['role' => 'member', 'is_active' => true]);
         $this->transfer($first, $second, $apartment);
         $this->travel(3)->days();
         $this->transfer($second, $third, $apartment);
         $this->assertFalse($second->ownedApartments()->exists());
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
         $this->get(route('admin.customers.index', ['search' => $second->email]))->assertOk()->assertSee($second->name);
         $this->get(route('admin.customers.index', ['search' => $second->email, 'filtre' => 'uyeler']))->assertOk()->assertDontSee($second->name);
         $apartment->members()->updateExistingPivot($first->id, ['is_active' => true]);
@@ -81,9 +82,9 @@ class ApartmentManagementHistoryTest extends TestCase
 
     public function test_backfill_is_idempotent_and_does_not_invent_member_management_or_unknown_dates(): void
     {
-        $old = User::factory()->create(['name' => 'Onceki Yonetici']);
-        $next = User::factory()->create(['name' => 'Guncel Yonetici']);
-        $resident = User::factory()->create();
+        $old = User::factory()->withMembershipDocuments()->create(['name' => 'Onceki Yonetici']);
+        $next = User::factory()->withMembershipDocuments()->create(['name' => 'Guncel Yonetici']);
+        $resident = User::factory()->withMembershipDocuments()->create();
         $apartment = Apartment::factory()->forUser($old)->create();
         $apartment->members()->attach($old->id, ['role' => 'member', 'is_active' => false]);
         $apartment->members()->attach($next->id, ['role' => 'owner', 'is_active' => true]);
@@ -104,7 +105,7 @@ class ApartmentManagementHistoryTest extends TestCase
         $this->assertFalse($period->is_current);
         $this->assertSame(0, ApartmentManagementPeriod::where('user_id', $resident->id)->count());
         $this->assertFalse(app(CurrentApartment::class)->hasAvailableFor($old));
-        $unknown = User::factory()->create();
+        $unknown = User::factory()->withMembershipDocuments()->create();
         $other = Apartment::factory()->create();
         $other->members()->attach($unknown->id, ['role' => 'owner', 'is_active' => true]);
         app(ApartmentManagementHistory::class)->backfill($other);
@@ -122,15 +123,15 @@ class ApartmentManagementHistoryTest extends TestCase
         $this->assertNull($period->apartment_id);
         $this->assertSame($originalId, $period->original_apartment_id);
         $this->assertSame($name, $period->apartment_name);
-        $this->actingAs(User::factory()->admin()->create())->get(route('admin.customers.show', $old))->assertOk()
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create())->get(route('admin.customers.show', $old))->assertOk()
             ->assertSee($name)->assertSee('Eski yönetici')
             ->assertViewHas('apartmentSubscriptions', fn ($rows) => $rows->count() === 1 && ! $rows->first()['can_delete']);
     }
 
     private function building(): array
     {
-        $old = User::factory()->create(['name' => 'Onceki Musteri']);
-        $next = User::factory()->create(['name' => 'Sonraki Musteri']);
+        $old = User::factory()->withMembershipDocuments()->create(['name' => 'Onceki Musteri']);
+        $next = User::factory()->withMembershipDocuments()->create(['name' => 'Sonraki Musteri']);
         $apartment = Apartment::factory()->forUser($old)->create(['unit_count' => 8]);
         $apartment->members()->attach($old->id, ['role' => 'owner', 'is_active' => true]);
         $apartment->members()->attach($next->id, ['role' => 'member', 'is_active' => true]);

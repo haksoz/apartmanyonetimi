@@ -223,7 +223,7 @@ class ApartmentResetTest extends TestCase
         [$owner, $apartment] = $this->ownerApartment(10);
         $account = $this->account($apartment);
         $due = $this->due($apartment, $account);
-        $stranger = User::factory()->create();
+        $stranger = User::factory()->withMembershipDocuments()->create();
         $other = Apartment::factory()->forUser($stranger)->create(['name' => 'Başka', 'unit_count' => 4, 'is_active' => true]);
         $other->members()->attach($stranger->id, ['role' => 'owner', 'is_active' => true]);
 
@@ -272,7 +272,7 @@ class ApartmentResetTest extends TestCase
      */
     private function ownerApartment(int $units): array
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->withMembershipDocuments()->create();
         $apartment = Apartment::factory()->forUser($owner)->create([
             'name' => 'Deneme Apartmanı',
             'unit_count' => $units,

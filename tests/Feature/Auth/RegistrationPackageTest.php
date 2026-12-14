@@ -16,15 +16,17 @@ class RegistrationPackageTest extends TestCase
 
         $this->get(route('register'))
             ->assertOk()
+            ->assertDontSee('name="address"', false)
             ->assertDontSee($package->name);
     }
 
-    public function test_registration_requires_phone_and_address(): void
+    public function test_registration_requires_phone_without_requiring_address(): void
     {
         $this->withSession(['register_challenge' => ['a' => 2, 'b' => 3, 'sum' => 5, 'opened_at' => now()->subSeconds(10)->timestamp]])
             ->post(route('register'), ['name' => 'Yeni müşteri', 'email' => 'new@example.com',
                 'password' => 'password123', 'password_confirmation' => 'password123', 'human_answer' => 5,
-                'accept_membership' => 1, 'accept_privacy' => 1])->assertSessionHasErrors(['phone', 'address']);
+                'accept_membership' => 1, 'accept_privacy' => 1])->assertSessionHasErrors('phone')
+            ->assertSessionDoesntHaveErrors('address');
         $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
     }
 
@@ -41,7 +43,6 @@ class RegistrationPackageTest extends TestCase
             'name' => 'Test Manager',
             'email' => 'manager@example.com',
             'phone' => '5551234567',
-            'address' => 'Test adresi',
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'human_answer' => 5,
@@ -54,7 +55,7 @@ class RegistrationPackageTest extends TestCase
         $this->assertDatabaseHas('users', [
             'email' => 'manager@example.com',
             'phone' => '5551234567',
-            'address' => 'Test adresi',
+            'address' => null,
             'role' => 'manager',
         ]);
 
@@ -63,6 +64,14 @@ class RegistrationPackageTest extends TestCase
             'user_id' => \App\Models\User::query()->where('email', 'manager@example.com')->value('id'),
             'max_apartments' => 1,
         ]);
+
+        $user = \App\Models\User::query()->where('email', 'manager@example.com')->firstOrFail();
+        $this->assertSame(['address'], \App\Support\Paytr\PayerContact::fieldsToComplete($user));
+        $this->patch(route('profile.update'), [
+            'name' => $user->name, 'phone' => $user->phone, 'address' => 'Sonradan eklenen adres',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+        $this->assertSame('Sonradan eklenen adres', $user->fresh()->address);
+        $this->assertSame([], \App\Support\Paytr\PayerContact::fieldsToComplete($user->fresh()));
     }
 
     public function test_registration_rejects_array_email_and_oversized_multibyte_password(): void
@@ -109,7 +118,7 @@ class RegistrationPackageTest extends TestCase
         ])->assertRedirect(route('register'))
             ->assertSessionHasErrors('human_answer')
             ->assertSessionHasInput('phone', '5551234567')
-            ->assertSessionHasInput('address', 'Test adresi')
+            ->assertSessionMissing('_old_input.address')
             ->assertSessionHasInput('accept_membership', '1')
             ->assertSessionHasInput('accept_privacy', '1')
             ->assertSessionMissing('_old_input.human_answer')

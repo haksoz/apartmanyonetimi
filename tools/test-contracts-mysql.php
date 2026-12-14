@@ -60,13 +60,23 @@ try {
     $process = new Process([
         PHP_BINARY, 'vendor/bin/phpunit', '--bootstrap', 'tests/Support/contract-test-bootstrap.php',
         '--stop-on-error', '--log-junit', $directory.'/junit.xml',
+        ...isset($argv[1]) ? ['--filter', $argv[1]] : [],
         'tests/Feature/Admin/ContractManagementTest.php',
-        'tests/Feature/Admin/ContractManagementMigrationTest.php',
+        'tests/Feature/MembershipDocumentFlowTest.php',
+        'tests/Feature/UserInvitationTest.php',
+        'tests/Feature/AidatCepAccountUserTest.php',
+        'tests/Feature/ManagementOfferTest.php',
+        'tests/Feature/ManagementTransferTest.php',
+        'tests/Feature/ApartmentManagementHistoryTest.php',
+        'tests/Feature/ApartmentResetTest.php',
+        'tests/Feature/ApartmentRenewSetupCleanupTest.php',
+        'tests/Feature/ApartmentCreateQuotaTest.php',
+        'tests/Feature/ApartmentCreationTest.php',
+        'tests/Feature/Auth/RegistrationPackageTest.php',
         'tests/Feature/LegalDocumentVersionTest.php',
         'tests/Feature/LegalPlaceholderTest.php',
         'tests/Feature/LegalConsentTest.php',
         'tests/Feature/PublishedSaleDocumentsTest.php',
-        'tests/Feature/Admin/ContractPublicationConcurrencyTest.php',
     ], $root, $environment);
     $process->setTimeout(600);
     $exitCode = $process->run(function ($type, $output) use ($directory) {

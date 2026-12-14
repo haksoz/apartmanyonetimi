@@ -76,7 +76,7 @@ class ManagementOfferTest extends TestCase
         $this->actingAs($member)
             ->get(route('management-offers.show', $offer))
             ->assertOk()
-            ->assertSee('Kat maliki ve kiracı bilgilerini girmeye yetkiliyim.');
+            ->assertDontSee('accept_resident_data');
 
         $this->actingAs($member)
             ->post(route('management-offers.accept', $offer), [
@@ -91,7 +91,7 @@ class ManagementOfferTest extends TestCase
         $this->assertSame(1, app(UserApartmentQuota::class)->definedLimit($member->fresh()));
         $this->assertFalse(app(UserApartmentQuota::class)->canCreate($member->fresh()));
         $this->assertSame(0, app(UserApartmentQuota::class)->currentCount($manager));
-        $this->assertDatabaseHas('legal_acceptances', [
+        $this->assertDatabaseMissing('legal_acceptances', [
             'user_id' => $member->id,
             'apartment_id' => $apartment->id,
             'document_key' => LegalConsent::RESIDENT_DATA,
@@ -175,7 +175,7 @@ class ManagementOfferTest extends TestCase
             ->assertSessionMissing('management_offer_url')
             ->assertSessionHas('status', 'Yöneticilik daveti kullanıcının panelinde gösteriliyor. Kabulü bekleniyor.');
 
-        $subscriber = User::factory()->create(['role' => 'manager']);
+        $subscriber = User::factory()->withMembershipDocuments()->create(['role' => 'manager']);
         $subscriberBuilding = Apartment::factory()->forUser($subscriber)->create(['is_active' => true]);
         $subscriberBuilding->members()->attach($subscriber->id, ['role' => 'owner', 'is_active' => true]);
         $apartment->members()->attach($subscriber->id, ['role' => 'member', 'is_active' => true]);
@@ -191,10 +191,10 @@ class ManagementOfferTest extends TestCase
 
     public function test_existing_owner_membership_counts_and_demotion_releases_it(): void
     {
-        $opener = User::factory()->create();
+        $opener = User::factory()->withMembershipDocuments()->create();
         $apartment = Apartment::factory()->forUser($opener)->create(['is_active' => true, 'name' => 'Eyup']);
         $apartment->members()->attach($opener->id, ['role' => 'owner', 'is_active' => true]);
-        $manager = User::factory()->create(['role' => 'user']);
+        $manager = User::factory()->withMembershipDocuments()->create(['role' => 'user']);
         UserQuotaOverride::query()->create([
             'user_id' => $manager->id,
             'max_apartments' => 1,
@@ -223,7 +223,7 @@ class ManagementOfferTest extends TestCase
             ->assertSee('Apartman Oluştur')
             ->assertSee(route('profile.open-apartment'), false);
 
-        $former = User::factory()->create(['role' => 'manager']);
+        $former = User::factory()->withMembershipDocuments()->create(['role' => 'manager']);
         UserQuotaOverride::query()->create([
             'user_id' => $former->id,
             'max_apartments' => 1,
@@ -276,7 +276,7 @@ class ManagementOfferTest extends TestCase
         $this->actingAs($member)->withSession(['open_apartment_requested' => true])
             ->get(route('apartments.create'))->assertOk()->assertDontSee('Apartman Adı');
 
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $this->actingAs($admin)->patch(route('admin.customers.quota.update', $member), ['max_apartments' => 1])
             ->assertSessionHasNoErrors();
         $member->refresh();
@@ -319,7 +319,7 @@ class ManagementOfferTest extends TestCase
 
     public function test_registering_an_existing_email_sends_the_person_to_login_or_the_invite(): void
     {
-        $member = User::factory()->create([
+        $member = User::factory()->withMembershipDocuments()->create([
             'role' => 'user',
             'email' => 'ahmet@example.com',
         ]);
@@ -343,7 +343,7 @@ class ManagementOfferTest extends TestCase
 
         $this->post(route('logout'));
 
-        $invitee = User::factory()->create([
+        $invitee = User::factory()->withMembershipDocuments()->create([
             'role' => 'user',
             'email' => 'davet@example.com',
             'activated_at' => null,
@@ -364,7 +364,7 @@ class ManagementOfferTest extends TestCase
      */
     private function building(): array
     {
-        $manager = User::factory()->create(['role' => 'manager']);
+        $manager = User::factory()->withMembershipDocuments()->create(['role' => 'manager']);
         $apartment = Apartment::factory()->forUser($manager)->create([
             'name' => 'B Apartmani',
             'is_active' => true,
@@ -377,7 +377,7 @@ class ManagementOfferTest extends TestCase
 
     private function memberOf(Apartment $apartment): User
     {
-        $member = User::factory()->create(['role' => 'user']);
+        $member = User::factory()->withMembershipDocuments()->create(['role' => 'user']);
         $apartment->members()->attach($member->id, ['role' => 'member', 'is_active' => true]);
 
         return $member;

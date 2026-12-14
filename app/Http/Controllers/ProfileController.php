@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LegalAcceptance;
+use App\Support\LegalConsent;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
@@ -26,8 +27,11 @@ class ProfileController extends Controller
             'user' => $user,
             'remainingApartments' => $remainingApartments,
             'acceptances' => LegalAcceptance::query()
+                ->with('legalDocumentVersion:id,published_at')
                 ->where('user_id', $user->id)
-                ->with(['apartment:id,name', 'order:id,order_number'])
+                ->whereIn('document_key', LegalConsent::MEMBERSHIP_DOCUMENTS)
+                ->whereNull('apartment_id')
+                ->whereNull('user_subscription_id')
                 ->orderByDesc('accepted_at')
                 ->orderByDesc('id')
                 ->get(),

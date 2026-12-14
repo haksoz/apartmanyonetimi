@@ -23,19 +23,20 @@ class EnsurePromotedManagerMembership
             'legal.membership.accept',
             'legal.membership.accept.store',
             'logout',
-            'management-offers.show',
-            'management-offers.accept',
+            'invite.accept',
             'management-offers.reject',
         )) {
             return $next($request);
         }
 
-        if (! $this->consent->needsMembership($user) || $request->isMethod('GET') || $request->isMethod('HEAD')) {
+        if ($this->consent->missingMembershipDocuments($user) === [] || $request->isMethod('GET') || $request->isMethod('HEAD')) {
             return $next($request);
         }
 
         return redirect()
             ->back()
-            ->withErrors(['accept_membership' => 'Devam etmek için üyelik sözleşmesini kabul edin.']);
+            ->withErrors($this->consent->needsMembership($user)
+                ? ['accept_membership' => 'Devam etmek için üyelik sözleşmesini kabul edin.']
+                : ['accept_privacy' => 'Devam etmek için Gizlilik ve KVKK Aydınlatma Metnini okuduğunuzu doğrulayın.']);
     }
 }

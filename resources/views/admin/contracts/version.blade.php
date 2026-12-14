@@ -4,7 +4,7 @@
 <div class="max-w-4xl">
     <a href="{{ route('admin.contracts.edit', $contract) }}" class="text-sm font-semibold text-emerald-700">← Düzenlemeye dön</a>
     <h1 class="mt-3 text-2xl font-bold text-slate-950">{{ $version->title }}</h1>
-    <p class="mt-2 text-sm text-slate-500">Sürüm {{ $version->version }} · {{ $version->published_at->format('d.m.Y H:i') }}</p>
+    <div class="mt-2">@include('legal.version-metadata', ['documentVersion' => $version->version, 'publicationDate' => $version->published_at])</div>
     <article class="mt-6 whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-6 text-sm leading-relaxed">{!! \App\Support\LegalPlaceholders::html($version->body, null) !!}</article>
     <p class="mt-4 break-all text-xs text-slate-500">İçerik özeti (SHA-256): {{ $version->content_sha256 }}</p>
     <form method="POST" action="{{ route('admin.contracts.update', $contract) }}" class="mt-6">

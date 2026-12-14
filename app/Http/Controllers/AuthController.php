@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\UserQuotaOverride;
-use App\Support\LegalConsent;
 use App\Support\AccountEntry;
+use App\Support\LegalConsent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
@@ -57,7 +59,7 @@ class AuthController extends Controller
 
     public function showRegister($package = null)
     {
-        if (! \App\Models\SystemSetting::registrationEnabled()) {
+        if (! SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
         if (! session()->has('register_challenge')) {
@@ -74,7 +76,7 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        if (! \App\Models\SystemSetting::registrationEnabled()) {
+        if (! SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
         $emailRules = ['bail', 'required', 'string', 'max:100', 'email', 'ascii'];
@@ -91,7 +93,6 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:60'],
             'email' => [...$emailRules, 'unique:users,email'],
             'phone' => ['required', 'string', 'regex:/^[1-9][0-9]{9}$/D'],
-            'address' => ['required', 'string', 'max:400'],
             'password' => ['bail', 'required', 'string', 'min:8', function ($attribute, $value, $fail) {
                 if (strlen($value) > 72 || str_contains($value, "\0")) {
                     $fail('Şifre en fazla 72 bayt olabilir ve NUL karakteri içeremez.');
@@ -111,8 +112,6 @@ class AuthController extends Controller
             'email.ascii' => 'E-posta adresinde yalnızca ASCII karakterler kullanın.',
             'email.unique' => 'Bu e-posta adresi zaten kullanılıyor.',
             'phone.required' => 'Telefon numaranızı girin.',
-            'address.required' => 'İletişim adresinizi girin.',
-            'address.max' => 'İletişim adresi en fazla 400 karakter olabilir.',
             'password.required' => 'Şifrenizi girin.',
             'password.min' => 'Şifre en az 8 karakter olmalıdır.',
             'password.confirmed' => 'Şifre ve şifre tekrarı eşleşmiyor.',
@@ -122,7 +121,7 @@ class AuthController extends Controller
             'company.prohibited' => 'Kayıt doğrulanamadı. Lütfen tekrar deneyin.',
             'accept_membership.accepted' => 'Devam etmek için üyelik sözleşmesini kabul edin.',
             'phone.regex' => 'Telefonu başında 0 olmadan 10 hane girin. Örnek: 5551234567.',
-            'accept_privacy.accepted' => 'Devam etmek için gizlilik ve KVKK aydınlatmasını kabul edin.',
+            'accept_privacy.accepted' => 'Devam etmek için Gizlilik ve KVKK Aydınlatma Metnini okuduğunuzu doğrulayın.',
         ]);
 
         $challenge = session('register_challenge');
@@ -133,13 +132,13 @@ class AuthController extends Controller
 
             return back()->withErrors([
                 'human_answer' => 'Kayıt doğrulanamadı. Lütfen tekrar deneyin.',
-            ])->onlyInput('name', 'email', 'phone', 'address', 'accept_membership', 'accept_privacy');
+            ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
         }
 
         if (now()->timestamp - $openedAt < 3) {
             return back()->withErrors([
                 'human_answer' => 'Form çok hızlı gönderildi. Lütfen güvenlik sorusunu yanıtlayıp tekrar deneyin.',
-            ])->onlyInput('name', 'email', 'phone', 'address', 'accept_membership', 'accept_privacy');
+            ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
         }
 
         if ((int) $validated['human_answer'] !== (int) $challenge['sum']) {
@@ -147,28 +146,33 @@ class AuthController extends Controller
 
             return back()->withErrors([
                 'human_answer' => 'Güvenlik sorusu hatalı. Yeni soruyu yanıtlayın.',
-            ])->onlyInput('name', 'email', 'phone', 'address', 'accept_membership', 'accept_privacy');
+            ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
         }
+
+        $consent = app(LegalConsent::class);
+        $documents = $consent->validateMembershipDocuments($request);
 
         session()->forget('register_challenge');
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'address' => $validated['address'],
-            'password' => $validated['password'],
-            'role' => 'manager',
-            'activated_at' => now(),
-        ]);
+        $user = DB::transaction(function () use ($validated, $consent, $documents, $request) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'],
+                'password' => $validated['password'],
+                'role' => 'manager',
+                'activated_at' => now(),
+            ]);
 
-        UserQuotaOverride::query()->create([
-            'user_id' => $user->id,
-            'max_apartments' => 1,
-        ]);
+            UserQuotaOverride::query()->create([
+                'user_id' => $user->id,
+                'max_apartments' => 1,
+            ]);
 
-        app(LegalConsent::class)->recordMembership($user, $request);
-        app(LegalConsent::class)->recordPrivacy($user, $request);
+            $consent->recordMembershipDocuments($user, $request, $documents);
+
+            return $user;
+        });
 
         Auth::login($user);
 

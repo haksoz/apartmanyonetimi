@@ -59,7 +59,7 @@ class LegalDocumentVersionTest extends TestCase
             ->assertSee('ONBILGI-SURUM-1-METIN')
             ->assertDontSee('Bu kabul sırasında belge metni saklanmamış.');
 
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $this->actingAs($admin)
             ->get(route('admin.orders.show', $order))
             ->assertOk()
@@ -204,7 +204,7 @@ class LegalDocumentVersionTest extends TestCase
 
         [$ahmet, $apartment] = $this->apartmentFor('Ahmet');
         $order = $this->place($ahmet, $apartment);
-        $stranger = User::factory()->withBankTransfer()->create();
+        $stranger = User::factory()->withMembershipDocuments()->withBankTransfer()->create();
 
         $this->actingAs($stranger)
             ->get(route('subscriber.subscriptions.receipt', $order))
@@ -242,7 +242,7 @@ class LegalDocumentVersionTest extends TestCase
 
         $rejected = $this->place($ahmet, $apartment);
         $rejectedId = $this->acceptance($rejected, LegalConsent::PRE_INFORMATION)->legal_document_version_id;
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $this->actingAs($admin)
             ->patch(route('admin.managers.subscription.reject', [$ahmet, $rejected]))
             ->assertRedirect();
@@ -302,7 +302,7 @@ class LegalDocumentVersionTest extends TestCase
      */
     private function apartmentFor(string $name): array
     {
-        $user = User::factory()->withBankTransfer()->create(['name' => $name]);
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['name' => $name]);
         $apartment = Apartment::factory()->forUser($user)->create([
             'name' => 'A Apartmanı',
             'unit_count' => 10,
@@ -343,7 +343,7 @@ class LegalDocumentVersionTest extends TestCase
 
     private function approve(User $user, UserSubscription $order): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
 
         $this->actingAs($admin)
             ->patch(route('admin.managers.subscription.approve', [$user, $order]), [

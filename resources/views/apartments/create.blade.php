@@ -64,9 +64,6 @@
                     <textarea id="apartment-address" name="address" class="mt-1 block w-full resize-y rounded-lg border border-slate-300 px-2.5 py-2 text-sm" rows="2" required>{{ old('address') }}</textarea>
                     @error('address') <div class="mt-1 text-sm text-red-600">{{ $message }}</div> @enderror
                 </div>
-                <div id="resident-consent" class="col-span-full border-t border-slate-200 pt-2.5">
-                    @include('partials.accept-resident-data')
-                </div>
             </div>
             <div class="mt-4 flex justify-end gap-3">
                 <a href="{{ request()->routeIs('subscriber.*') ? route('subscriber.dashboard') : route('apartments.index') }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold">Vazgeç</a>

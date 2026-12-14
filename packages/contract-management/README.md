@@ -43,3 +43,17 @@ MySQL'in kurulu ikili dosyalarının yolu test aracında belirtilmiştir.
 DDL/geri alma testi `ContractManagementMigrationTest` içinde, MySQL'in implicit
 commit davranışından dolayı transaction dışında çalışır. Eşzamanlı yayınlama
 testi iki ayrı PHP işlemiyle gerçek InnoDB satır kilidini doğrular.
+
+İç yönetim hesapları (`isAdminPanelUser`) üyelik belgelerinden muaftır.
+Üyelerde rol, apartman ve üründen bağımsız olarak yalnızca üyelik sözleşmesi ve
+gizlilik/KVKK aydınlatması izlenir. Aydınlatma kaydı açık rıza değildir. Yalnızca
+eksik kullanıcı belgeleri istenir; yeni yayın mevcut üyelerden otomatik tekrar
+onay istemez. Apartman işlemleri ayrıca belge kaydı oluşturmaz; mevcut apartman
+belgeleri ve geçmişleri silinmez. Hesabım yalnızca kullanıcıya bağlı iki belgeyi,
+sipariş detayı ise ilgili siparişin satış belgelerini gösterir.
+
+Üyelik formunda görüntülenen sürüm, aynı snapshot'tan üretilen şifreli belge
+belirteciyle oturuma ve kullanıcıya bağlanır. Kayıtta güncel sürüm yerine bu
+sürüm kullanılır. Form yeniden gösterildiğinde kutular yeniden işaretlenmelidir.
+`MembershipDocumentFlowTest` bu akışı doğrular; MySQL aracı üyelik, davet,
+apartman ve satış belgeleriyle ilgili testleri bağımsız sunucuda çalıştırır.
