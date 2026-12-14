@@ -305,6 +305,7 @@
                                 </svg>
                                 <span class="sidebar-text">Tanımlamalar</span>
                             </a>
+                            <a href="{{ route('admin.rules') }}" class="nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100"><span class="sidebar-text">Kurallar</span></a>
                         @endif
                     @else
 

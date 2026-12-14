@@ -27,6 +27,9 @@ class AdminSubscriptionItemController extends Controller
         ]);
 
         $record = $subscriptionItem->apartmentSubscription;
+        if ($record) {
+            return app(PermanentSubscriptionController::class)->show($record, app(\App\Support\PermanentSubscriptionOverview::class));
+        }
 
         return view('admin.subscription-items.show', $this->viewData($record, $subscriptionItem));
     }

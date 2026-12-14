@@ -28,6 +28,7 @@ class AdminTestData
                 ->whereNull($table.'.user_id')->orWhereNotIn($table.'.user_id', $users())),
             'subscription_payment_attempts' => $query->whereNotIn($table.'.subscription_id', $orders()),
             'subscriptions' => $query
+                ->where(fn ($q) => $q->whereNull('subscriptions.user_id')->orWhereNotIn('subscriptions.user_id', $users()))
                 ->where(fn ($q) => $q->whereNull('subscriptions.apartment_id')->orWhereNotIn('subscriptions.apartment_id', $apartments()))
                 ->where(fn ($q) => $q->whereNull('subscriptions.retained_user_id')->orWhereNotIn('subscriptions.retained_user_id', $users())),
             'subscription_items' => $query->whereNotIn($table.'.subscription_id', $orders())

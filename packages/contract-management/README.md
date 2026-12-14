@@ -57,3 +57,26 @@ belirteciyle oturuma ve kullanıcıya bağlanır. Kayıtta güncel sürüm yerin
 sürüm kullanılır. Form yeniden gösterildiğinde kutular yeniden işaretlenmelidir.
 `MembershipDocumentFlowTest` bu akışı doğrular; MySQL aracı üyelik, davet,
 apartman ve satış belgeleriyle ilgili testleri bağımsız sunucuda çalıştırır.
+
+Satış belgelerinde `product_name`, `service_scope` ve `service_details` alanları
+iki ürünün kapsamını ayırır. Apartman ürününde ayrıntılar sipariş satırındaki
+apartman adı ve daire sayısından, çoklu yönetimde ürünün hesaba bağlı yönetim
+hakkından üretilir. PHP önizlemesi ve tarayıcı aynı ürün açıklamalarını kullanır;
+kabul edilen son metin mevcut `accepted_content` alanında saklanır. Ürün
+açıklamaları checkout imzasına dahildir; açık formdaki açıklama değişmişse
+onaydan önce yeniden inceleme istenir. Yeni tablo veya geçmiş kayıt dönüşümü yoktur.
+
+Ortak satış sözleşmesi inceleme taslağı:
+`docs/legal/aidatcep-mesafeli-satis-sozlesmesi-taslak.txt`.
+Dosya kendiliğinden taslağa aktarılmaz veya yayımlanmaz; MERSİS bilgisi
+tamamlanmalı ve cayma, fesih, temsil yetkisi ile kalıcı nüsha sunumu yayımdan
+önce değerlendirilmelidir.
+
+Ortak ön bilgilendirme formu inceleme taslağı:
+`docs/legal/aidatcep-on-bilgilendirme-formu-taslak.txt`.
+Aynı ürün alanlarını kullanır; isteğe bağlı cayma bildirimi örneği içerir.
+Dosya yönetim paneline otomatik aktarılmaz veya yayımlanmaz. MERSİS bilgisi,
+şirket iletişim bilgileri, teknik koşullar ve cayma istisnasının uygulanma
+biçimi yayımdan önce kontrol edilmelidir. Kaynaklar: Mesafeli Sözleşmeler
+Yönetmeliği (https://mevzuat.adalet.gov.tr/mevzuat/107645) ve Ticaret Bakanlığı
+bilgilendirmesi (https://tuketici.ticaret.gov.tr/yayinlar/tuketici-bilgi-rehberi/mesafeli-sozlesmeler-hakkinda-bilgilendirme).

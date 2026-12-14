@@ -33,6 +33,9 @@ class RequireApartment
         }
 
         $apartment = $currentApartment->getFor($user);
+        if ($apartment && ! $request->routeIs('residence.*', 'current-apartment.*') && ! app(\App\Support\ManagementCapacity::class)->allows($user, $apartment)) {
+            return redirect()->route('subscriber.dashboard')->with('error', 'Ücretsiz yöneteceğiniz apartmanı seçin veya Çoklu Apartman Yönetimi aboneliğinizi yenileyin.');
+        }
 
         if (! $apartment && ! $request->routeIs('current-apartment.*')) {
             return redirect()->route('subscriber.dashboard');

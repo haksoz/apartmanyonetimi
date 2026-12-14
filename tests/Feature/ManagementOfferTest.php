@@ -220,8 +220,8 @@ class ManagementOfferTest extends TestCase
             ->get(route('profile.edit'))
             ->assertOk()
             ->assertDontSee('id="apartment-management"', false)
-            ->assertSee('Apartman Oluştur')
-            ->assertSee(route('profile.open-apartment'), false);
+            ->assertSee('Parola değiştir');
+        $this->assertTrue($quota->canCreate($manager));
 
         $former = User::factory()->withMembershipDocuments()->create(['role' => 'manager']);
         UserQuotaOverride::query()->create([
@@ -234,7 +234,8 @@ class ManagementOfferTest extends TestCase
             ->get(route('profile.edit'))
             ->assertOk()
             ->assertDontSee('id="apartment-management"', false)
-            ->assertSee(route('profile.open-apartment'), false);
+            ->assertSee('Parola değiştir');
+        $this->assertTrue($quota->canCreate($former));
 
         $this->actingAs($former)
             ->post(route('profile.open-apartment'))

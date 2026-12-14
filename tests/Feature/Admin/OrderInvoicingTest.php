@@ -36,7 +36,7 @@ class OrderInvoicingTest extends TestCase
         $this->assertEquals(100, $invoice->snapshot['net_amount']);
         $this->assertEquals(20, $invoice->snapshot['tax_amount']);
         $this->assertStringContainsString("\t1\t100.00\t20\t0", $invoice->atmacaText());
-        $this->assertStringContainsString('AidatCep Aylık Abonelik - '.$order->subscription->subscription_no.' - '.$order->order_number, $invoice->atmacaText());
+        $this->assertStringContainsString('Ücretli Apartman Aboneliği · Aylık · '.$order->subscription->subscription_no, $invoice->atmacaText());
         $original = $invoice->atmacaText();
         $order->update(['billing_legal_name' => 'Sonradan Degisti', 'price' => 999]);
         $order->items()->update(['amount' => 999, 'apartment_name' => 'Yeni Ad']);
@@ -83,13 +83,13 @@ class OrderInvoicingTest extends TestCase
     {
         $order = $this->order();
         $this->pay($order, 120);
-        $this->actingAs(User::factory()->create())->post(route('admin.orders.invoice.store', $order))->assertForbidden();
+        $this->actingAs(User::factory()->withMembershipDocuments()->create())->post(route('admin.orders.invoice.store', $order))->assertForbidden();
         $this->actingAs(User::factory()->admin()->create());
         $this->post(route('admin.orders.invoice.store', $order), ['invoice_number' => 'REAL-123', 'invoice_date' => '2026-11-19'])
             ->assertSessionHasNoErrors();
         $this->assertNull(OrderInvoice::sole()->invoice_number);
         $this->assertNull(OrderInvoice::sole()->invoice_date);
-        $this->actingAs(User::factory()->create())->get(route('admin.order-invoices.show', OrderInvoice::sole()))->assertForbidden();
+        $this->actingAs(User::factory()->withMembershipDocuments()->create())->get(route('admin.order-invoices.show', OrderInvoice::sole()))->assertForbidden();
     }
 
     public function test_inconsistent_amounts_and_cancelled_orders_are_rejected(): void

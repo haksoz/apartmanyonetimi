@@ -31,7 +31,7 @@
                 <p class="mt-1">Yönetim hakkınızı kesintisiz kullanmak için aboneliğinizi yenileyebilirsiniz.</p>
             </div>
         @elseif (! $multiApartmentCoverage && ! $multiApartmentNext)
-            <p class="mt-3 text-sm text-amber-800">Çoklu yönetim aboneliğiniz sona erdi. Yönetim hakkınız hesabınızdaki mevcut kurallara göre hesaplanır.</p>
+            <p class="mt-3 text-sm text-amber-800">Çoklu yönetim aboneliğiniz sona erdi. Yönetim kapasiteniz 1 apartmandır. Ücretsiz yönetim seçiminizi bu panelden tamamlayabilirsiniz.</p>
         @endif
         @if ($multiRenewalEnd && ! $multiApartmentPending && $canStartMultiApartmentCheckout)
             <p class="mt-2 text-xs text-slate-500">Yeni dönem mevcut abonelik bitişiniz olan {{ $multiRenewalEnd->format('d.m.Y') }} tarihinden itibaren, ödeme onayıyla başlar.</p>

@@ -43,7 +43,7 @@
             ->unique()
             ->values();
         $periods = $order->items->map(fn ($item) => $periodText($item))->unique()->values();
-        $summaryPeriod = $order->items->isEmpty() ? '—' : ($periods->count() === 1 ? $periods->first() : 'Birden fazla dönem');
+        $summaryPeriod = $order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? ($order->started_at ? $order->started_at->format('d.m.Y').' – '.($order->expires_at?->format('d.m.Y') ?? '—') : 'Ödeme onayından sonra başlar') : ($order->items->isEmpty() ? '—' : ($periods->count() === 1 ? $periods->first() : 'Birden fazla dönem'));
         $summaryApartment = $apartmentNames->isNotEmpty()
             ? $apartmentNames->join(', ')
             : ($linkedSubscription?->displayApartmentName() ?: '—');
@@ -93,50 +93,12 @@
         </details>
     @endif
 
-    <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sipariş no</p>
-                <p class="mt-1 font-mono text-lg font-bold text-slate-900">{{ $order->order_number ?: '—' }}</p>
-                <p class="mt-1 text-xs text-slate-500">Sipariş tarihi: {{ $order->created_at?->format('d.m.Y') ?? '—' }}</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                @include('admin.orders.partials.badges', ['order' => $order])
-                @if ($order->status === \App\Models\UserSubscription::STATUS_CANCELLED && $order->cancelled_by === \App\Models\UserSubscription::CANCELLED_BY_CUSTOMER)
-                    <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Müşteri iptal etti</span>
-                @elseif ($order->status === \App\Models\UserSubscription::STATUS_CANCELLED && $order->cancelled_by === \App\Models\UserSubscription::CANCELLED_BY_ADMIN)
-                    <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Admin iptal etti</span>
-                @endif
-            </div>
-        </div>
-        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-                <dt class="text-slate-500">{{ $order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? 'Ürün' : 'Apartman' }}</dt>
-                <dd class="font-medium text-slate-900">
-                    @php
-                        $cardApartment = $linkedSubscription?->apartment ?? ($order->items->count() === 1 ? $order->items->first()?->apartment : null);
-                    @endphp
-                    @if ($cardApartment)
-                        <a href="{{ route('admin.apartments.show', $cardApartment) }}" class="font-semibold text-emerald-700 hover:text-emerald-800">{{ $cardApartment->name }}</a>
-                    @else
-                        {{ $summaryApartment }}
-                    @endif
-                </dd>
-            </div>
-            <div>
-                <dt class="text-slate-500">Abonelik</dt>
-                <dd class="font-medium text-slate-900">
-                    @if ($linkedSubscription)
-                        <a href="{{ route('admin.subscriptions.show', $linkedSubscription) }}" class="font-semibold text-emerald-700 hover:text-emerald-800">{{ $linkedSubscription->subscription_no ?: 'Abonelik' }}</a>
-                    @else
-                        —
-                    @endif
-                </dd>
-            </div>
-            <div>
-                <dt class="text-slate-500">Dönem</dt>
-                <dd class="font-medium text-slate-900">{{ $summaryPeriod }}</dd>
-            </div>
+    @include('admin.orders.partials.overview')
+
+    @if ($order->product_code !== \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT)
+        <details class="mt-4 rounded-xl border border-slate-200 bg-white p-5">
+            <summary class="cursor-pointer text-sm font-semibold text-slate-700">Sipariş kalemleri ve vergi ayrıntıları</summary>
+            <dl class="mt-3 text-sm">
             <div class="order-last sm:col-span-2 lg:col-span-4 border-t border-slate-100 pt-3">
                 <dt class="text-slate-500">Plan</dt>
                 <dd class="font-medium text-slate-900">
@@ -204,24 +166,16 @@
                     @endif
                 </dd>
             </div>
-            <div>
-                <dt class="text-slate-500">Müşteri</dt>
-                <dd class="font-medium text-slate-900">
-                    @if ($payer && ! $payer->isAdminPanelUser())
-                        <a href="{{ route('admin.customers.show', $payer) }}" class="font-semibold text-emerald-700 hover:text-emerald-800">{{ $payer->name ?: 'Müşteri detayı' }}</a>
-                    @else
-                        {{ $payer?->name ?: '—' }}
-                    @endif
-                    @if ($payer?->email)
-                        <div class="font-normal text-slate-500">{{ $payer->email }}</div>
-                    @endif
-                    @if ($payer?->phone)
-                        <div class="font-normal text-slate-500">{{ $payer->phone }}</div>
-                    @endif
-                </dd>
-            </div>
-        </dl>
-    </section>
+            </dl>
+        </details>
+    @endif
+
+    @if ($order->notes)
+        <section class="mt-4 rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="text-sm font-semibold text-slate-900">Sipariş notları ve işlem açıklamaları</h2>
+            <p class="mt-2 whitespace-pre-line break-words text-sm text-slate-600">{{ $order->notes }}</p>
+        </section>
+    @endif
 
     @if ($order->checkout_abandoned_at)
         @if ($order->paymentAttempts->first()?->token_failure_code)
@@ -231,13 +185,13 @@
         @endif
     @endif
     @if ($order->isPending() && ! $order->checkout_abandoned_at && $order->payment_method !== 'kredi_kartı' && $payer)
-        <section class="mt-6">
+        <section id="siparis-karari" class="mt-6">
             <h2 class="mb-3 text-lg font-semibold text-slate-900">Sipariş kararı</h2>
             @include('admin.managers.partials.approve', ['manager' => $payer, 'subscription' => $order, 'open' => true])
         </section>
     @endif
 
-    <details class="mt-6 rounded-xl border border-slate-200 bg-white">
+    <details open class="mt-6 rounded-xl border border-slate-200 bg-white">
         <summary class="cursor-pointer px-6 py-4 text-sm font-semibold text-slate-900">Fatura bilgileri</summary>
         <div class="border-t border-slate-100 px-6 pb-2">
             @include('partials.billing-snapshot', ['subscription' => $order])
@@ -291,7 +245,7 @@
     @endif
 
     <details class="mt-3 rounded-xl border border-slate-200 bg-white">
-        <summary class="cursor-pointer px-6 py-4 text-sm font-semibold text-slate-900">Tahsilatlar</summary>
+        <summary class="cursor-pointer px-6 py-4 text-sm font-semibold text-slate-900">Tahsilatlar · {{ $order->payments->count() }} kayıt</summary>
         <div class="border-t border-slate-100 px-6 pb-6">
             @if ($order->receipt_reference || $order->receipt_path)
                 <p class="mt-3 text-sm text-slate-700">

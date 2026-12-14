@@ -37,7 +37,12 @@ class SubscriptionCheckout
 
         $quote = MultiApartmentManagement::quote($period);
         $label = UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_MULTI_APARTMENT];
+        $record = Subscription::firstOrCreate([
+            'user_id' => $user->id,
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
+        ], ['status' => Subscription::STATUS_ACTIVE, 'started_at' => now()]);
         $order = UserSubscription::create([
+            'subscription_id' => $record->id,
             'order_number' => $paymentMethod === 'havale' ? $this->orderNumber() : null,
             'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
             'user_id' => $user->id,
@@ -56,6 +61,7 @@ class SubscriptionCheckout
             'receipt_reference' => $reference,
         ] + $billingProfile->orderSnapshot());
         $order->items()->create([
+            'apartment_subscription_id' => $record->id,
             'apartment_name' => $label,
             'unit_count' => 0,
             'band_label' => $label,

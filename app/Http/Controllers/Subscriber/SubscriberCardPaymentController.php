@@ -50,6 +50,11 @@ class SubscriberCardPaymentController extends Controller
     {
         $this->owned($subscription);
         $paymentState = $states->forOrder($subscription);
+        if ($paymentState['state'] === 'paid') {
+            return redirect()->route('subscriber.subscriptions.receipt', ['subscription' => $subscription,
+                'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber'])
+                ->header('Cache-Control', 'no-store, private');
+        }
 
         return response()->view('subscriber.subscriptions.card-result', compact('subscription', 'paymentState'))
             ->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');

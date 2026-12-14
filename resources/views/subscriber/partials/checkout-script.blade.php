@@ -361,6 +361,9 @@
                     billingSummary.hidden = !summaryName;
                 }
                 const values = {
+                    product_name: payLegalText(modal.getAttribute('data-product-name')),
+                    service_scope: payLegalText(modal.getAttribute('data-service-scope')),
+                    service_details: payLegalText(modal.getAttribute('data-service-details')),
                     apartment_name: payLegalText(modal.getAttribute('data-apartment-name')),
                     unit_count: payLegalText(modal.getAttribute('data-unit-count')),
                     period: period === 'yearly' ? '12 aylık' : (period === 'monthly' ? 'Aylık' : payLegalText(period)),

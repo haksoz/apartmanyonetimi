@@ -9,9 +9,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Apartmanın kalıcı aboneliği.
+ * Apartmana veya üye hesabına bağlı kalıcı abonelik.
  *
- * Ödeyen bu kayıtta tutulmaz; siparişin user_id alanındadır.
+ * Apartman ürününde ödeyen siparişte tutulur; bu kaydın user_id alanı yalnızca hesap ürününün sahibidir.
  * Güncel yönetici apartment_user üzerinden okunur.
  * subscription_no bir kez üretilir ve sonraki dönemlerde değişmez.
  */
@@ -23,6 +23,8 @@ class Subscription extends Model
 
     protected $fillable = [
         'uuid',
+        'product_code',
+        'user_id',
         'subscription_no',
         'apartment_id',
         'apartment_name',
@@ -71,6 +73,18 @@ class Subscription extends Model
     public function apartment(): BelongsTo
     {
         return $this->belongsTo(Apartment::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function productLabel(): string
+    {
+        return $this->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT
+            ? UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_MULTI_APARTMENT]
+            : 'Apartman Aboneliği';
     }
 
     public function retainedUser(): BelongsTo

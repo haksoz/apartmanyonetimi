@@ -152,11 +152,7 @@ class UserSubscription extends Model
         $subscriptionNumber = $item?->apartmentSubscription?->subscription_no
             ?: $this->subscription?->subscription_no;
 
-        return collect([
-            collect(['AidatCep', $cycle, $this->product_code === self::PRODUCT_MULTI_APARTMENT ? $this->productLabel() : 'Abonelik'])->filter()->implode(' '),
-            $subscriptionNumber,
-            $this->order_number,
-        ])->filter()->implode(' - ');
+        return collect([$this->productLabel(), $cycle, $subscriptionNumber])->filter()->implode(' · ');
     }
 
     public function productLabel(): string

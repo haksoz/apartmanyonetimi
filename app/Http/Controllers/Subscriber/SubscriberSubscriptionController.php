@@ -64,7 +64,8 @@ class SubscriberSubscriptionController extends Controller
             }
             $pending = MultiApartmentManagement::orders($user)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
             if ($pending) {
-                return redirect()->route('subscriber.subscriptions.receipt', $pending);
+                return redirect()->route('subscriber.subscriptions.receipt', ['subscription' => $pending,
+                    'from' => $request->query('from') === 'dashboard' ? 'dashboard' : 'subscriber']);
             }
 
             $billingProfiles = $user->billingProfiles()->where('is_active', true)->orderBy('label')->orderBy('id')->get();
@@ -127,7 +128,7 @@ class SubscriberSubscriptionController extends Controller
 
             return redirect()->route('subscriber.subscriptions.receipt', array_filter([
                 'subscription' => $candidate->offer['order'],
-                'from' => $request->input('from') === 'dashboard' ? 'dashboard' : null,
+                'from' => $request->input('from') === 'dashboard' ? 'dashboard' : 'subscriber',
             ]));
         }
         $selectedApartmentId = $candidate ? $selectable->firstWhere('id', $candidate->id)?->id : null;
@@ -323,7 +324,7 @@ class SubscriberSubscriptionController extends Controller
 
         session(['subscription_return.'.$subscription->id => $request->input('checkout_return') === 'dashboard' ? 'dashboard' : 'subscriber']);
         $receiptParameters = array_filter(['subscription' => $subscription,
-            'from' => $request->input('checkout_return') === 'dashboard' ? 'dashboard' : null]);
+            'from' => $request->input('checkout_return') === 'dashboard' ? 'dashboard' : 'subscriber']);
         if ($subscription->payment_method === 'kredi_kartı' && $subscription->isPending()) {
             try {
                 app(StartIframe::class)->start($subscription, (string) $request->ip());
@@ -342,7 +343,9 @@ class SubscriberSubscriptionController extends Controller
     {
         $this->authorizeSubscription($subscription);
         if ($subscription->checkout_abandoned_at) {
-            return redirect()->route('subscriber.subscriptions.create', ['apartment_id' => $subscription->items()->value('apartment_id')]);
+            return redirect()->route('subscriber.subscriptions.create', ['apartment_id' => $subscription->items()->value('apartment_id'),
+                'product' => $subscription->product_code, 'period' => $subscription->period,
+                'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber']);
         }
 
         $subscription->load(['items.apartment', 'items.apartmentSubscription', 'package', 'legalAcceptances.legalDocumentVersion']);
@@ -350,7 +353,7 @@ class SubscriberSubscriptionController extends Controller
             ? app(PaymentState::class)->forOrder($subscription) : null;
         $accounts = BankAccount::active()->ordered()->get();
 
-        $summaryMode = $request->query('from') === 'dashboard';
+        $summaryMode = in_array($request->query('from'), ['dashboard', 'subscriber'], true);
 
         return view('subscriber.subscriptions.receipt', compact('subscription', 'accounts', 'cardPaymentState', 'summaryMode'));
     }

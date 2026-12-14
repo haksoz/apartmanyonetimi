@@ -1,6 +1,10 @@
 @php
     $multiApartment = $multiApartment ?? false;
     $serviceName = $multiApartment ? \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT] : $apartment->name;
+    $legalProductFields = \App\Support\LegalPlaceholders::preview([
+        'product_code' => $multiApartment ? \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT : \App\Models\UserSubscription::PRODUCT_APARTMENT,
+        'apartment_name' => $serviceName, 'unit_count' => $apartment?->unit_count,
+    ]);
     $paymentMethods = $multiApartment ? \App\Support\MultiApartmentManagement::paymentMethods(auth()->user())
         : app(\App\Support\CheckoutPaymentMethods::class)->forUser(auth()->user());
     $cardEnabled = in_array('kredi_kartı', $paymentMethods, true);
@@ -31,6 +35,7 @@
         data-timeout-deadline="{{ $checkoutJourney->last_seen_at->copy()->addSeconds(\App\Models\CheckoutJourney::FORM_TIMEOUT_SECONDS)->toIso8601String() }}"
         data-pay-step="{{ $payStep }}" data-checkout-close-url="{{ $checkoutCloseUrl }}"
         data-apartment-name="{{ $serviceName }}" data-unit-count="{{ $apartment?->unit_count }}"
+        data-product-name="{{ $legalProductFields['product_name'] }}" data-service-scope="{{ $legalProductFields['service_scope'] }}" data-service-details="{{ $legalProductFields['service_details'] }}"
         data-price-monthly="{{ $monthly['amount'] ?? '' }}" data-price-yearly="{{ $yearly['amount'] ?? '' }}"
         class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <div data-pay-content>
@@ -242,6 +247,7 @@
                 : null;
             $legalPlaceholderTokens = true;
             $legalPlaceholderValues = \App\Support\LegalPlaceholders::preview([
+                'product_code' => $multiApartment ? \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT : \App\Models\UserSubscription::PRODUCT_APARTMENT,
                 'apartment_name' => $serviceName,
                 'unit_count' => $apartment?->unit_count,
                 'period' => $previewPeriod,

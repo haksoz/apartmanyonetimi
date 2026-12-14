@@ -10,6 +10,7 @@
         <p class="mt-1 text-sm text-slate-600">Apartmanlarınızı ve aboneliklerinizi yönetin.</p>
     </header>
     @include('subscriber.partials.panel-notices')
+    @include('subscriber.partials.free-management-choice')
 
     <div class="mb-6 grid items-stretch gap-4 lg:grid-cols-2">
         @include('subscriber.partials.management-capacity')

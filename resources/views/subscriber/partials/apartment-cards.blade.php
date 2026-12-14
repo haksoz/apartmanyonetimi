@@ -70,6 +70,9 @@
                 </div>
             @endif
             <div class="mt-3 flex flex-wrap items-center gap-2">
+                @if (! app(\App\Support\ManagementCapacity::class)->allows(auth()->user(), $apartment))
+                    <p class="text-sm font-semibold text-amber-800">Yönetim erişimi kapasite nedeniyle kısıtlı.</p>
+                @else
                 <form method="POST" action="{{ route('subscriber.apartment.update') }}">
                     @csrf
                     <input type="hidden" name="apartment_id" value="{{ $apartment->id }}">
@@ -77,6 +80,7 @@
                 </form>
                 @if ($showDetails ?? false)
                     <a href="{{ route('subscriber.apartments.show', $apartment) }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Ayrıntılar</a>
+                @endif
                 @endif
                 @if (! $nextStep && $active && $canRenew)
                     <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="rounded-lg {{ $renewSoon ? 'bg-amber-600 text-white hover:bg-amber-700' : 'border border-emerald-200 text-emerald-800 hover:bg-emerald-50' }} px-3 py-2 text-sm font-semibold">Aboneliği Yenile</a>

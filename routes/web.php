@@ -393,7 +393,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::patch('customers/{customer}/activate', [AdminCustomerController::class, 'activate'])->name('customers.activate');
     Route::delete('customers/{customer}/apartments/{apartment}', [AdminCustomerController::class, 'destroyApartment'])->name('customers.apartments.destroy');
     Route::delete('customers/{customer}', [AdminCustomerController::class, 'destroy'])->name('customers.destroy');
-    Route::get('managers', [AdminManagerController::class, 'index'])->name('managers.index');
+    Route::get('managers', [\App\Http\Controllers\Admin\PermanentSubscriptionController::class, 'index'])->name('managers.index');
+    Route::view('rules', 'admin.rules')->name('rules');
     Route::post('orders/{order}/invoice', [AdminOrderInvoiceController::class, 'store'])->name('orders.invoice.store');
     Route::get('order-invoices/xml/upload', [AdminOrderInvoiceXmlController::class, 'create'])->name('order-invoices.xml.create');
     Route::post('order-invoices/xml/upload', [AdminOrderInvoiceXmlController::class, 'upload'])->name('order-invoices.xml.upload');
@@ -407,7 +408,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::post('orders/{order}/close-test', [AdminOrderController::class, 'closeTest'])->withTrashed()->name('orders.close-test');
     Route::delete('orders/{order}/payments/{payment}', [AdminOrderController::class, 'destroyPayment'])->name('orders.payments.destroy');
     Route::delete('orders/{order}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
-    Route::get('subscriptions/{subscription}', [AdminSubscriptionItemController::class, 'subscription'])->name('subscriptions.show');
+    Route::get('subscriptions/{subscription}', [\App\Http\Controllers\Admin\PermanentSubscriptionController::class, 'show'])->name('subscriptions.show');
     Route::get('subscription-items/{subscriptionItem}', [AdminSubscriptionItemController::class, 'show'])->name('subscription-items.show');
     Route::get('managers/{manager}', [AdminManagerController::class, 'show'])->name('managers.show');
     Route::patch('managers/{manager}/subscription/{subscription}/approve', [AdminManagerController::class, 'approveSubscriptionOrder'])->name('managers.subscription.approve');
@@ -449,6 +450,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 });
 
 Route::prefix('subscriber')->name('subscriber.')->middleware(['auth'])->group(function () {
+    Route::post('free-management-apartment', [\App\Http\Controllers\Subscriber\FreeManagementApartmentController::class, 'store'])->name('free-management-apartment.store');
     Route::get('/', SubscriberDashboardController::class)->name('dashboard');
     Route::post('apartment-quota-requests', [\App\Http\Controllers\Subscriber\SubscriberApartmentQuotaRequestController::class, 'store'])
         ->middleware('throttle:5,1')->name('apartment-quota-requests.store');

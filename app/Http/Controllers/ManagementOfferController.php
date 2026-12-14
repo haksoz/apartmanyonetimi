@@ -45,6 +45,8 @@ class ManagementOfferController extends Controller
             $sender = $locked->offerer;
             abort_unless($membership && $membership->pivot->is_active, 403);
             abort_unless($sender && ($sender->isAdmin() || $apartment->managers()->whereKey($sender->id)->exists()), 403);
+            abort_unless(app(\App\Support\ManagementCapacity::class)->allows($sender, $apartment), 403,
+                'Bu apartmanın yönetim devri için mevcut yöneticinin Çoklu Apartman Yönetimi aboneliğini yeniden başlatması gerekir.');
 
             if (! $quota->hasRoomForManagement($user)) {
                 $locked->update([

@@ -12,6 +12,11 @@ class CheckoutQuote
     public function signature(User $user, ?Apartment $apartment): string
     {
         $values = [$user->id, $apartment?->id ?? \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT, $apartment?->unit_count, 'TRY'];
+        $product = LegalPlaceholders::preview([
+            'product_code' => $apartment ? \App\Models\UserSubscription::PRODUCT_APARTMENT : \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT,
+            'apartment_name' => $apartment?->name, 'unit_count' => $apartment?->unit_count,
+        ]);
+        $values[] = array_intersect_key($product, array_flip(['product_name', 'service_scope', 'service_details']));
         foreach (['monthly', 'yearly'] as $period) {
             $quote = $apartment
                 ? $this->prices->forUnits((int) $apartment->unit_count, $period, $apartment)

@@ -43,9 +43,10 @@ class CurrentApartment
         return $this->queryFor($user)->exists();
     }
 
-    public function setFor(User $user, int $apartmentId): Apartment
+    public function setFor(User $user, int $apartmentId, bool $management = true): Apartment
     {
         $apartment = $this->queryFor($user)->whereKey($apartmentId)->firstOrFail();
+        abort_unless(! $management || app(ManagementCapacity::class)->allows($user, $apartment), 403, 'Bu apartman için yönetim kapasiteniz bulunmuyor.');
 
         session([self::SESSION_KEY => $apartment->id]);
 

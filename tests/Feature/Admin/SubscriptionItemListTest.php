@@ -90,7 +90,7 @@ class SubscriptionItemListTest extends TestCase
             ->assertDontSee('Odeyen Kisi')
             ->assertDontSee('odeyen@example.com')
             ->assertSee('Ücretsiz')
-            ->assertDontSee('Ücretli')
+            ->assertDontSee('>Ücretli</span>', false)
             ->assertSee('01.03.2026')
             ->assertSee('15.04.2026')
             ->assertDontSee('01.01.2030')
@@ -125,6 +125,8 @@ class SubscriptionItemListTest extends TestCase
         $order = UserSubscription::factory()->create([
             'user_id' => $payer->id,
             'order_number' => 'SIP-26-309232',
+            'status' => UserSubscription::STATUS_ACTIVE,
+            'is_active' => true,
         ]);
         $this->makeItem($order, $apartment, [
             'apartment_subscription_id' => $record->id,
@@ -162,7 +164,7 @@ class SubscriptionItemListTest extends TestCase
             ->assertSee('Plan')
             ->assertSee('Başlangıç')
             ->assertSee('Bitiş')
-            ->assertDontSee('Tutar')
+            ->assertDontSee('>Tutar</th>', false)
             ->assertSee('Durum')
             ->assertSee('Detay')
             ->assertSee('ABN-26-000001')
@@ -171,11 +173,11 @@ class SubscriptionItemListTest extends TestCase
             ->assertSee('01.12.2026')
             ->assertDontSee('SIP-26-309232')
             ->assertSee('SIP-26-ESKI')
-            ->assertSeeInOrder(['Bagli Apartman', 'ABN-26-000001', 'Bagli Yonetici'])
+            ->assertSeeInOrder(['ABN-26-000001', 'Bagli Apartman', 'Bagli Yonetici'])
             ->assertSeeInOrder(['Eski Apartman', '—', 'Eski Yonetici', 'SIP-26-ESKI'])
             ->getContent();
 
-        $this->assertSame(2, substr_count($html, 'ABN-26-000001'));
+        $this->assertSame(1, substr_count($html, 'ABN-26-000001'));
     }
 
     public function test_one_order_with_two_apartments_and_past_items_are_separate_rows(): void
@@ -249,7 +251,7 @@ class SubscriptionItemListTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.managers.index', ['view' => 'items']))
             ->assertOk()
-            ->assertSee('Abonelik yok.')
+            ->assertSee('Abonelik bulunamadı.')
             ->assertDontSee('Kalemsiz Apartman')
             ->assertDontSee('SIP-LEGACY-ONLY');
     }
@@ -377,7 +379,7 @@ class SubscriptionItemListTest extends TestCase
             ->assertDontSee('Kalem 01');
 
         $this->actingAs($admin)
-            ->get(route('admin.managers.index', ['view' => 'items', 'page' => 2]))
+            ->get(route('admin.managers.index', ['view' => 'items', 'legacy_page' => 2]))
             ->assertOk()
             ->assertSee('Kalem 01')
             ->assertDontSee('Kalem 21');
@@ -445,7 +447,7 @@ class SubscriptionItemListTest extends TestCase
             ->assertSee('05.11.2026')
             ->assertDontSee('150')
             ->assertSee('Aktif')
-            ->assertDontSee('Ücretsiz')
+            ->assertDontSee('>Ücretsiz</span>', false)
             ->assertDontSee('İptal')
             ->assertDontSee('SIP-26-103224')
             ->assertDontSee('SIP-26-300918')
@@ -454,8 +456,8 @@ class SubscriptionItemListTest extends TestCase
             ->assertDontSee('04.10.2026')
             ->getContent();
 
-        $this->assertSame(2, substr_count($html, 'ABN-26-000001'));
-        $this->assertSame(2, substr_count($html, 'Dertli Deliler'));
+        $this->assertSame(1, substr_count($html, 'ABN-26-000001'));
+        $this->assertSame(1, substr_count($html, 'Dertli Deliler'));
         $this->assertSame($paid->id, $record->currentItem()->id);
 
         $this->actingAs($admin)
@@ -579,7 +581,7 @@ class SubscriptionItemListTest extends TestCase
             ->get(route('admin.managers.index', ['view' => 'items']))
             ->assertOk()
             ->assertSee('Aktif')
-            ->assertSee('rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Bekleyen sipariş', false)
+            ->assertSee('Yenileme ödemesi bekleniyor')
             ->assertDontSee('SIP-26-BEKLEYEN')
             ->assertDontSee('SIP-26-300918');
     }

@@ -53,7 +53,10 @@ class FinalizeSubscriptionPayment
                 $reject('order_items_mismatch');
             }
             if ($multiApartment) {
-                if ($items->count() !== 1 || $items->first()->apartment_id !== null || $items->first()->apartment_subscription_id !== null) {
+                if ($items->count() !== 1 || $items->first()->apartment_id !== null
+                    || ! $order->subscription_id || (int) $items->first()->apartment_subscription_id !== (int) $order->subscription_id
+                    || ! \App\Models\Subscription::whereKey($order->subscription_id)
+                        ->where('user_id', $order->user_id)->where('product_code', UserSubscription::PRODUCT_MULTI_APARTMENT)->exists()) {
                     $reject('account_order_items_mismatch');
                 }
             } else {

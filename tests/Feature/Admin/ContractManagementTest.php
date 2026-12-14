@@ -100,6 +100,9 @@ class ContractManagementTest extends TestCase
         $this->post(route('admin.contracts.preview', $sale), $this->draft($sale, 'Tutar: {{price}}'))
             ->assertOk()->assertSee('vergiler dahil toplam bedel');
         $this->put(route('admin.contracts.update', $sale), $this->draft($sale, 'Tutar: {{price}}'))->assertSessionHasNoErrors();
+        $this->post(route('admin.contracts.preview', $sale), $this->draft($sale, '{{product_name}} / {{service_scope}} / {{service_details}}'))
+            ->assertOk()->assertSee('Siparişte satın alınan ürünün adı')->assertSee('Satın alınan ürünün sağladığı kullanım hakkı');
+        $this->put(route('admin.contracts.update', $contract), $this->draft($contract, '{{product_name}}'))->assertSessionHasErrors('body');
     }
 
     public function test_publication_requires_confirmation_and_cannot_repeat_or_use_another_contracts_version(): void

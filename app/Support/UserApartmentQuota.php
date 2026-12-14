@@ -77,8 +77,11 @@ class UserApartmentQuota
     private function effectiveLimit(User $user, ?UserQuotaOverride $override): ?int
     {
         $manual = $override?->max_apartments;
+        if (app(ManagementCapacity::class)->restricted($user)) {
+            return 1;
+        }
         if (MultiApartmentManagement::orders($user)->covering()->exists()) {
-            return max($manual ?? 0, MultiApartmentManagement::LIMIT);
+            return MultiApartmentManagement::LIMIT;
         }
 
         return $manual;

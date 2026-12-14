@@ -16,7 +16,7 @@ class ApartmentSwitchController extends Controller
             'account_id' => ['nullable', 'integer'],
         ]);
 
-        $apartment = $currentApartment->setFor($request->user(), (int) $validated['apartment_id']);
+        $apartment = $currentApartment->setFor($request->user(), (int) $validated['apartment_id'], ($validated['destination'] ?? null) !== 'dairem');
         $user = $request->user();
         $isOwner = $user->isAdmin() || $apartment->members()
             ->whereKey($user->id)

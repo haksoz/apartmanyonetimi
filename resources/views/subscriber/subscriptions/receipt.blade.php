@@ -3,7 +3,7 @@
 @section('setup_title', 'Sipariş özeti')
 @section('setup_description', 'Sipariş no: '.($subscription->payment_reference ?: '—'))
 @section('setup_width', '46rem')
-@section('setup_close_url', route('dashboard'))
+@section('setup_close_url', route(request('from') === 'dashboard' ? 'dashboard' : 'subscriber.dashboard'))
 
 @section('title', 'Sipariş detayı')
 @section('content_width', 'max-w-4xl')
@@ -19,13 +19,32 @@
         $canCancel = $isPending && $isHavale && ! $hasProof;
         $reopenPaymentModal = $canSubmitProof && ($errors->has('reference_code') || $errors->has('receipt') || $errors->has('payment_info'));
         $statusLabel = match (true) {
+            $isCard && ($cardPaymentState['state'] ?? null) === 'review' => 'Ödeme kontrol ediliyor',
             $isPending && $hasProof => 'Onay bekliyor',
             $isPending => 'Ödeme bekliyor',
+            $subscription->status === App\Models\UserSubscription::STATUS_ACTIVE && $subscription->started_at?->isFuture() => 'Başlangıç bekleniyor',
+            $subscription->status === App\Models\UserSubscription::STATUS_ACTIVE && $subscription->expires_at?->lte(now()) => 'Süresi doldu',
             $subscription->status === App\Models\UserSubscription::STATUS_ACTIVE => 'Aktif',
             $subscription->status === App\Models\UserSubscription::STATUS_CANCELLED => 'İptal edildi',
             default => '—',
         };
     @endphp
+
+    @if ($summaryMode)
+        <script>
+            if (window.top !== window.self) {
+                try {
+                    const exitForm = window.top.document.getElementById('payment-exit-form');
+                    if (exitForm) exitForm.dataset.exitSent = '1';
+                    window.top.location.replace(window.location.href);
+                } catch (_) {}
+            }
+        </script>
+    @endif
+
+    @if ($subscription->status === App\Models\UserSubscription::STATUS_ACTIVE && (! $isCard || ($cardPaymentState['state'] ?? null) === 'paid'))
+        <p role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Ödemeniz onaylandı. Kullanım döneminizi aşağıda görebilirsiniz.</p>
+    @endif
 
     @unless ($summaryMode)
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -51,6 +70,10 @@
     <article @if ($summaryMode) data-receipt-summary @endif class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <dl class="divide-y divide-slate-200 text-sm">
             <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                <dt class="text-slate-500">Ürün</dt>
+                <dd class="mt-1 font-semibold text-slate-900 sm:col-span-2 sm:mt-0">{{ $subscription->productLabel() }}</dd>
+            </div>
+            <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                 <dt class="text-slate-500">Tarih</dt>
                 <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $subscription->created_at?->format('d.m.Y H:i') ?? '—' }}</dd>
             </div>
@@ -73,7 +96,7 @@
                     @endphp
                     <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt class="text-slate-500">Hizmet</dt>
-                        <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $item->apartment_name }}{{ $subscription->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? '' : ' · '.$item->unit_count.' daire AidatCep Kullanım' }} / {{ $periodLabel }}</dd>
+                        <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $subscription->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? '5 apartmana kadar yönetim' : $item->apartment_name.' · '.$item->unit_count.' daire AidatCep Kullanım' }} / {{ $periodLabel }}</dd>
                     </div>
                     @if (! $summaryMode && $addressLine !== '')
                         <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
@@ -81,7 +104,7 @@
                             <dd class="mt-1 text-slate-900 sm:col-span-2 sm:mt-0">{{ $addressLine }}</dd>
                         </div>
                     @endif
-                    @if (! $summaryMode && $item->apartmentSubscription?->subscription_no)
+                    @if ($item->apartmentSubscription?->subscription_no)
                         <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                             <dt class="text-slate-500">Abonelik no</dt>
                             <dd class="mt-1 font-mono font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $item->apartmentSubscription->subscription_no }}</dd>
@@ -98,6 +121,11 @@
                     <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $periodLabel }}</dd>
                 </div>
             @endif
+
+            <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                <dt class="text-slate-500">Kullanım dönemi</dt>
+                <dd class="mt-1 font-medium text-slate-900 sm:col-span-2 sm:mt-0">{{ $isPending ? 'Ödeme onayından sonra kesinleşir' : ($subscription->started_at?->format('d.m.Y').' – '.$subscription->expires_at?->format('d.m.Y')) }}</dd>
+            </div>
 
             <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                 <dt class="text-slate-500">Ödeme yöntemi</dt>
@@ -151,7 +179,7 @@
             <p class="border-t border-amber-200 bg-amber-50 px-4 py-4 text-sm font-semibold text-amber-800 sm:px-6">Ödeme bilgileriniz alınmıştır, admin onayı bekleniyor.</p>
         @endif
 
-        @if ($isHavale && $accounts->isNotEmpty() && (! $summaryMode || $canSubmitProof))
+        @if ($isHavale && $isPending && $accounts->isNotEmpty() && (! $summaryMode || $canSubmitProof))
             <div class="border-t border-slate-200 px-4 py-5 sm:px-6">
                 <h2 class="text-base font-semibold text-slate-900">Banka hesap bilgileri</h2>
                 <p class="mt-2 text-sm text-slate-600">Havale/EFT açıklama kısmına aşağıdaki sipariş numarasını yazmayı unutmayın.</p>

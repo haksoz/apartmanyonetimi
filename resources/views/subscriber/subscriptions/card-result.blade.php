@@ -55,6 +55,10 @@
                     if (!response.ok) { stopWaiting(); return; }
                     const result = await response.json();
                     state = result.state;
+                    if (state === 'paid') {
+                        window.location.replace(@json(route('subscriber.subscriptions.receipt', ['subscription' => $subscription, 'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber'])));
+                        return;
+                    }
                     document.getElementById('card-payment-reference').textContent = result.reference || '';
                     document.getElementById('apartment-setup-title').textContent = result.title;
                     document.title = result.title + ' — AidatCep';
