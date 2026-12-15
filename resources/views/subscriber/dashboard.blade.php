@@ -21,7 +21,7 @@
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="managed-apartments-title" class="text-lg font-bold text-slate-950">Yönettiğim Apartmanlar</h2>
             @if ($canCreateApartment && ! $hasPendingLegalConsent)
-                <a href="{{ $apartmentCreateUrl }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">+ Apartman Ekle</a>
+                <a href="{{ $apartmentCreateUrl }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">+ Apartman Ekle</a>
             @endif
         </div>
         @if ($apartments->isNotEmpty())
@@ -32,7 +32,7 @@
                 @if ($canCreateApartment)
                     <p class="mt-1 text-sm text-slate-600">İlk apartmanınızı oluşturarak AidatCep'i kullanmaya başlayabilirsiniz.</p>
                     @if (! $hasPendingLegalConsent)
-                        <a href="{{ $apartmentCreateUrl }}" class="mt-3 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Apartman Ekle</a>
+                        <a href="{{ $apartmentCreateUrl }}" class="mt-3 inline-flex rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Apartman Ekle</a>
                     @endif
                 @else
                     <p class="mt-1 text-sm text-slate-600">Apartman oluşturmak için hesabınıza yönetim hakkı tanımlanması gerekiyor.</p>

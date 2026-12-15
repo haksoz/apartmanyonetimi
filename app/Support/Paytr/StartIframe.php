@@ -27,7 +27,7 @@ class StartIframe
         $payer = $order->user()->firstOrFail();
         if ($order->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT
             && ! in_array('kredi_kartı', \App\Support\MultiApartmentManagement::paymentMethods($payer), true)) {
-            $this->reject('Çoklu Apartman Yönetimi ödemesi şu anda kullanılamıyor.');
+            $this->reject('AidatCep Çoklu Yönetim ödemesi şu anda kullanılamıyor.');
         }
         if (! app(Access::class)->canStart($payer)) {
             $this->reject('Kartla ödeme şu anda kapalı.');
@@ -82,7 +82,7 @@ class StartIframe
                     || ! $order->subscription_id || (int) $items->first()->apartment_subscription_id !== (int) $order->subscription_id
                     || ! \App\Models\Subscription::whereKey($order->subscription_id)->where('user_id', $order->user_id)
                         ->where('product_code', UserSubscription::PRODUCT_MULTI_APARTMENT)->exists()) {
-                    $this->reject('Çoklu Apartman Yönetimi sipariş kalemi geçersiz.');
+                    $this->reject('AidatCep Çoklu Yönetim sipariş kalemi geçersiz.');
                 }
             } else {
                 $apartmentIds = $items->pluck('apartment_id')->filter()->unique();

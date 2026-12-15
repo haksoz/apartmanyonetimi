@@ -50,7 +50,7 @@ Sipariş numarası ve kesin hizmet tarihleri henüz oluşmamışsa, bu bilgiler 
 
 Aşağıdaki ürün hükümlerinden yalnızca yukarıdaki sipariş özetinde satın alındığı belirtilen ürüne ilişkin olanı uygulanır.
 
-3.1. Ücretli Apartman Aboneliği
+3.1. AidatCep Apartman Plus
 
 Bu ürün, hizmet ayrıntılarında belirtilen apartman için seçilen dönem boyunca ücretli yazılım özelliklerinden yararlanma hakkı sağlar. Başka apartmanlara ücretli özellik hakkı kazandırmaz ve tek başına hesabın apartman yönetim kapasitesini artırmaz.
 
@@ -58,7 +58,7 @@ Kapsam; satın alma sırasında açıklanan özelliklerle sınırlı olmak üzer
 
 İlgili apartman ve daire sayısı hizmet ayrıntılarında belirtilir. Daire sayısı, seçilen dönem ve siparişte gösterilen diğer fiyatlandırma unsurları hizmet bedelinin belirlenmesinde esas alınır.
 
-3.2. Çoklu Apartman Yönetimi
+3.2. AidatCep Çoklu Yönetim
 
 Bu ürün, hizmetin bağlandığı AidatCep kullanıcı hesabında, seçilen dönem boyunca hizmet ayrıntılarında belirtilen toplam yönetim kapasitesinden yararlanma hakkı sağlar. Belirli bir apartmana veya mevcut daire sayısına bağlı bir ürün değildir.
 
@@ -66,7 +66,7 @@ Belirtilen kapasite, ücretsiz yönetim hakkına aynı sayıda ilave apartman ek
 
 Ürün, apartman oluşturulmadan önce de satın alınabilir. Kullanım süresi hizmetin etkinleşmesiyle başlar; ilk apartmanın daha sonra oluşturulması süreyi yeniden başlatmaz.
 
-Çoklu Apartman Yönetimi, apartmanların her birine ücretli yazılım özelliklerini otomatik olarak kazandırmaz. Apartman bazlı ücretli özelliklerden yararlanmak için ilgili apartmana ayrıca Ücretli Apartman Aboneliği alınması gerekir.
+AidatCep Çoklu Yönetim, apartmanların her birine ücretli yazılım özelliklerini otomatik olarak kazandırmaz. Apartman bazlı ücretli özelliklerden yararlanmak için ilgili apartmana ayrıca AidatCep Apartman Plus alınması gerekir.
 
 4. Sözleşmenin kurulması
 
@@ -100,9 +100,9 @@ Bu sipariş otomatik yenileme veya düzenli otomatik tahsilat talimatı oluştur
 
 7. Dönemin sona ermesi
 
-Ücretli Apartman Aboneliği sona erdiğinde ilgili apartmanın ücretli özelliklere erişimi sona erer. Mevcut ücretsiz temel kullanım koşulları çerçevesinde hizmetten yararlanılmaya devam edilebilir.
+AidatCep Apartman Plus sona erdiğinde ilgili apartmanın ücretli özelliklere erişimi sona erer. Mevcut ücretsiz temel kullanım koşulları çerçevesinde hizmetten yararlanılmaya devam edilebilir.
 
-Çoklu Apartman Yönetimi sona erdiğinde hesabın yönetim kapasitesi, hesabında geçerli olan diğer yönetim haklarına göre yeniden hesaplanır. Yeni apartman ekleme ve yönetim devralma işlemleri mevcut kapasite kontrollerine tabi olur.
+AidatCep Çoklu Yönetim sona erdiğinde hesabın yönetim kapasitesi, hesabında geçerli olan diğer yönetim haklarına göre yeniden hesaplanır. Yeni apartman ekleme ve yönetim devralma işlemleri mevcut kapasite kontrollerine tabi olur.
 
 Abonelik süresinin sona ermesi tek başına kullanıcı hesabının veya apartman kayıtlarının otomatik olarak silinmesi anlamına gelmez. Yeni ücretli dönem için yeni sipariş sırasında açıklanan fiyat ve koşullar uygulanır.
 

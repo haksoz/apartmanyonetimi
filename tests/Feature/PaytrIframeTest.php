@@ -453,7 +453,7 @@ class PaytrIframeTest extends TestCase
         $previous = null;
         foreach (['monthly' => 50000, 'yearly' => 500000] as $period => $amountMinor) {
             $checkout = route('subscriber.subscriptions.create', ['product' => $product, 'period' => $period]);
-            $screen = $this->get($checkout)->assertOk()->assertSee('Çoklu Apartman Yönetimi');
+            $screen = $this->get($checkout)->assertOk()->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği');
             $payload = [
                 'product_code' => $product,
                 'period' => $period,
@@ -487,7 +487,7 @@ class PaytrIframeTest extends TestCase
             $order->refresh();
             $this->assertSame(UserSubscription::STATUS_ACTIVE, $order->status);
             $this->assertSame(1, $order->payments()->count());
-            $this->get(route('subscriber.subscriptions.receipt', $order))->assertOk()->assertSee('Çoklu Apartman Yönetimi');
+            $this->get(route('subscriber.subscriptions.receipt', $order))->assertOk()->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği');
             if ($previous !== null) {
                 $this->assertTrue($previous->expires_at->equalTo($order->started_at));
             }
@@ -496,7 +496,7 @@ class PaytrIframeTest extends TestCase
 
         $this->assertSame(5, $quota->definedLimit($user));
         $this->assertSame('free', $apartment->fresh()->billing_plan);
-        $this->get(route('subscriber.subscriptions.index'))->assertOk()->assertSee('Çoklu Apartman Yönetimi');
+        $this->get(route('subscriber.subscriptions.index'))->assertOk()->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği');
         $this->get(route('subscriber.dashboard'))->assertOk()->assertSee('1 / 5')->assertSee('Abonelik bitişi');
         foreach (Apartment::factory()->count(4)->forUser($user)->create(['is_active' => true]) as $additional) {
             $additional->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);

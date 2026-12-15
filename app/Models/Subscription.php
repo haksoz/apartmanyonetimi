@@ -82,9 +82,7 @@ class Subscription extends Model
 
     public function productLabel(): string
     {
-        return $this->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT
-            ? UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_MULTI_APARTMENT]
-            : 'Apartman Aboneliği';
+        return UserSubscription::PRODUCT_LABELS[$this->product_code] ?? UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_APARTMENT];
     }
 
     public function retainedUser(): BelongsTo

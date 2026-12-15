@@ -2,7 +2,7 @@
 @if ($capacity->restricted(auth()->user()))
     <section class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-5">
         <h2 class="font-bold text-amber-900">Ücretsiz yönetim apartmanınız</h2>
-        <p class="mt-2 text-sm text-amber-900">Çoklu Apartman Yönetimi döneminiz sona erdi. Yönetim kapasiteniz 1 apartmandır. Apartmanlarınız ve mali kayıtlarınız korunur. Tüm yönetim erişimini açmak için aboneliğinizi yenileyebilirsiniz.</p>
+        <p class="mt-2 text-sm text-amber-900">AidatCep Çoklu Yönetim döneminiz sona erdi. Yönetim kapasiteniz 1 apartmandır. Apartmanlarınız ve mali kayıtlarınız korunur. Tüm yönetim erişimini açmak için aboneliğinizi yenileyebilirsiniz.</p>
         @if ($selectedFree = $capacity->selected(auth()->user()))
             <p class="mt-3 text-sm font-semibold">Seçiminiz: {{ $capacity->owned(auth()->user())->find($selectedFree)?->name }}. Yöneticilik hakkınız sürdükçe bu seçim değiştirilemez.</p>
         @else

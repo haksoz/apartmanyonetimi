@@ -27,7 +27,7 @@
         <p class="text-slate-600 text-lg mb-8">Bir apartmanla ücretsiz başlayın. Gelişmiş özelliklere ihtiyaç duyduğunuzda apartmanınıza uygun aylık veya yıllık aboneliği seçin.</p>
 
         <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8 mb-8">
-            <h2 class="text-xl font-bold text-slate-950">AidatCep'i Ücretsiz Kullanın</h2>
+            <h2 class="text-xl font-bold text-slate-950">{{ \App\Models\UserSubscription::BASIC_LABEL }}</h2>
             <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-700">
                 <li>Ücretsiz üyelikle 1 apartman yönetimi</li>
                 <li>Daire sayısı sınırı olmadan kullanım</li>
@@ -39,7 +39,7 @@
             @endif
         </div>
 
-        <h2 id="ucretli-apartman-aboneligi" class="scroll-mt-24 text-2xl font-extrabold text-slate-950 mb-3">Ücretli Apartman Aboneliği</h2>
+        <h2 id="ucretli-apartman-aboneligi" class="scroll-mt-24 text-2xl font-extrabold text-slate-950 mb-3">AidatCep Apartman Plus</h2>
         <p class="mb-3 text-slate-600">Otomatik aidat planı, gider dağıtımı ve gelişmiş raporları ihtiyacınız olan apartmanda kullanın. Ücretli apartman aboneliği bedeli, apartmanınızdaki daire sayısına ve seçilen abonelik dönemine göre belirlenir.</p>
         <p class="mb-4 text-sm font-medium text-slate-600">Fiyatlara KDV dahil değildir.</p>
         <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
@@ -73,7 +73,7 @@
             <li>101 ve üzeri daireli apartmanlarda birim fiyat toplam daire sayısına uygulanır. Özel teklif alınması gerekmez.</li>
             <li>Her apartmanın ücretli abonelik ve sipariş işlemleri ayrı yürütülür.</li>
             <li>Yenileme, yeni bir sipariş oluşturularak yapılır.</li>
-            <li>Birden fazla apartmanı tek hesapla yönetmek için <a href="#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">Çoklu Apartman Yönetimi</a> aboneliği hazırlanıyor.</li>
+            <li>Birden fazla apartmanı tek hesapla yönetmek için <a href="#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">AidatCep Çoklu Yönetim</a> hazırlanıyor.</li>
         </ul>
 
         <section id="kartla-odeme" aria-labelledby="kartla-odeme-baslik" class="mt-8 scroll-mt-24 rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8">
@@ -83,7 +83,7 @@
         </section>
 
         <section id="coklu-apartman-yonetimi" aria-labelledby="coklu-apartman-baslik" class="mt-14 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-            <h2 id="coklu-apartman-baslik" class="text-2xl font-extrabold text-slate-950 mb-4">Çoklu Apartman Yönetimi</h2>
+            <h2 id="coklu-apartman-baslik" class="text-2xl font-extrabold text-slate-950 mb-4">AidatCep Çoklu Yönetim</h2>
             <p class="text-slate-600 leading-relaxed">Birden fazla bağımsız apartmanı tek bir AidatCep hesabı üzerinden yönetmek isteyen müşterilerimize sunulan aboneliktir.</p>
             <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600">
                 <li>Tek bir üyelik üzerinden toplam 5 apartmana kadar yönetim imkânı sunar.</li>

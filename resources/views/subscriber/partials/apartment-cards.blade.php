@@ -33,7 +33,21 @@
                     <p class="rounded-md bg-slate-100 px-2.5 py-1 text-xs text-slate-600">Apartman kodu <strong class="ml-1 font-mono text-slate-900">{{ $apartment->code }}</strong></p>
                 @endif
             </header>
-            <p class="mt-3 text-xs font-semibold {{ $active ? 'text-emerald-800' : 'text-slate-600' }}">{{ $active ? 'Ücretli Apartman Aboneliği · Aktif' : 'Ücretsiz temel kullanım' }}</p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+                @if ($active)
+                    <p class="text-sm font-bold text-slate-950">{{ \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] }}</p>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true"></span>
+                        Aktif
+                    </span>
+                @else
+                    <p class="text-sm font-bold text-slate-950">{{ \App\Models\UserSubscription::BASIC_LABEL }}</p>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        <span class="h-1.5 w-1.5 rounded-full bg-slate-500" aria-hidden="true"></span>
+                        Ücretsiz kullanım · Süre sınırı yok
+                    </span>
+                @endif
+            </div>
             @if ($nextStep)
                 @include('subscriber.partials.apartment-setup-status')
             @elseif ($active)
@@ -47,7 +61,7 @@
                 @if ($renewSoon && ! $pending)
                     <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
                         <p class="font-semibold">{{ $daysLeft < 1 ? 'Aboneliğinizin süresi bugün doluyor.' : 'Aboneliğinizin bitmesine '.$daysLeft.' gün kaldı.' }}</p>
-                        <p class="mt-1">Ücretli özellikleri kesintisiz kullanmaya devam etmek için aboneliğinizi yenileyebilirsiniz.</p>
+                        <p class="mt-1">Ücretli özellikleri kesintisiz kullanmaya devam etmek için abonelik sürenizi uzatabilirsiniz.</p>
                     </div>
                 @endif
                 @if ($canRenew && $paidUntil)
@@ -83,12 +97,12 @@
                 @endif
                 @endif
                 @if (! $nextStep && $active && $canRenew)
-                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="rounded-lg {{ $renewSoon ? 'bg-amber-600 text-white hover:bg-amber-700' : 'border border-emerald-200 text-emerald-800 hover:bg-emerald-50' }} px-3 py-2 text-sm font-semibold">Aboneliği Yenile</a>
+                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Aboneliği Uzat</a>
                 @endif
             </div>
             @if (! $nextStep && ! $active && ! $pending && $apartment->can_purchase)
                 <section class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                    <h4 class="text-sm font-semibold text-emerald-950">Ücretli Apartman Aboneliği</h4>
+                    <h4 class="text-sm font-semibold text-emerald-950">{{ \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] }}</h4>
                     @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 grid list-disc gap-x-4 gap-y-1 pl-4 text-xs leading-relaxed text-emerald-900 sm:grid-cols-2'])
                     @if ($needsQuote)
                         <a href="mailto:info@aidatcep.com" class="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">Fiyat bilgisi için iletişime geçin</a>

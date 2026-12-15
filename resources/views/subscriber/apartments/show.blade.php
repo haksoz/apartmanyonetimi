@@ -99,7 +99,7 @@
                     'rounded-full px-2.5 py-1 text-xs font-semibold',
                     'bg-emerald-50 text-emerald-800' => $active,
                     'bg-slate-100 text-slate-700' => ! $active,
-                ])>{{ $active ? 'Ücretli kullanım' : 'Ücretsiz temel kullanım' }}</span>
+                ])>{{ $active ? \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] : \App\Models\UserSubscription::BASIC_LABEL }}</span>
             </div>
 
             @if ($pendingOrder || (! $active && $expired))
@@ -140,7 +140,7 @@
                 <p class="mt-4 text-sm text-slate-700">{{ $monthly['message'] }}</p>
             @elseif ($active || $canPurchase)
                 <details class="mt-4 rounded-lg border border-slate-200 px-3 py-2.5">
-                    <summary class="cursor-pointer text-sm font-semibold text-slate-800">Ücretli kullanım özellikleri</summary>
+                    <summary class="cursor-pointer text-sm font-semibold text-slate-800">AidatCep Apartman Plus özellikleri</summary>
                     @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700'])
                 </details>
                 @if ($canPurchase && ! $active && isset($monthly['amount'], $yearly['amount']))

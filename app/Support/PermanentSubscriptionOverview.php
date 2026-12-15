@@ -8,7 +8,7 @@ use App\Models\UserSubscription;
 
 class PermanentSubscriptionOverview
 {
-    public const STATES = ['active' => 'Aktif', 'scheduled' => 'Başlangıç bekleniyor', 'pending' => 'Ödeme bekleniyor', 'expired' => 'Sona erdi', 'free' => 'Ücretsiz temel kullanım'];
+    public const STATES = ['active' => 'Aktif', 'scheduled' => 'Başlangıç bekleniyor', 'pending' => 'Ödeme bekleniyor', 'expired' => 'Sona erdi', 'free' => UserSubscription::BASIC_LABEL];
 
     public function describe(Subscription $record): array
     {

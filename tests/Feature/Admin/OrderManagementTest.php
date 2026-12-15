@@ -48,7 +48,7 @@ class OrderManagementTest extends TestCase
             ->assertSee('Üye, hizmet kapsamı, ödeme ve fatura takibini tek yerden yönetin.')
             ->assertSee(route('admin.orders.index'), false)
             ->assertSee('Abonelikler')
-            ->assertSeeInOrder(['SIP-26-309232', 'Ücretli Apartman Aboneliği · Aylık · ABN-26-000111'])
+            ->assertSeeInOrder(['SIP-26-309232', 'AidatCep Apartman Yazılım Aboneliği · Aylık · ABN-26-000111'])
             ->assertSee('Bagli Odeyen')
             ->assertDontSee('>Ödeyen</th>', false)
             ->assertDontSee('>Apartman</th>', false)
@@ -595,7 +595,7 @@ class OrderManagementTest extends TestCase
         ]);
         foreach (['admin.orders.index', 'admin.orders.show'] as $route) {
             $response = $this->actingAs($admin)->get(route($route, $route === 'admin.orders.show' ? $order : []));
-            $response->assertOk()->assertSee('Hesap Urunu Alicisi')->assertSee('Çoklu Apartman Yönetimi')
+            $response->assertOk()->assertSee('Hesap Urunu Alicisi')->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği')
                 ->assertDontSee('Apartman bilgisi bulunamadı');
             if ($route === 'admin.orders.show') {
                 $response->assertSee('Dekont kontrolü gerekli')->assertSee('Fatura Alicisi Test')->assertSee('5 apartmana kadar yönetim');

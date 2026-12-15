@@ -25,7 +25,7 @@
                 : ($errors->hasAny(['billing_mode', 'billing_profile_id', 'billing_label', 'billing_party_type', 'billing_legal_name', 'billing_address', 'billing_identity_number', 'billing_tax_office']) ? 'billing'
                 : ($errors->any() ? 'payment' : 'plan'));
         @endphp
-        @section('title', ($multiApartment ?? false) ? 'Çoklu Apartman Yönetimi' : 'Ücretli Apartman Aboneliği')
+        @section('title', ($multiApartment ?? false) ? 'AidatCep Çoklu Yönetim' : 'AidatCep Apartman Plus')
         @include('subscriber.partials.checkout-page')
         <script>
             const checkout = document.querySelector('[data-pay-modal]');

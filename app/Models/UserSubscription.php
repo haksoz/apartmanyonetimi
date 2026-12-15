@@ -17,9 +17,11 @@ class UserSubscription extends Model
     public const PRODUCT_APARTMENT = 'apartment_subscription';
     public const PRODUCT_MULTI_APARTMENT = 'multi_apartment_management';
 
+    public const BASIC_LABEL = 'AidatCep Temel';
+
     public const PRODUCT_LABELS = [
-        self::PRODUCT_APARTMENT => 'Ücretli Apartman Aboneliği',
-        self::PRODUCT_MULTI_APARTMENT => 'Çoklu Apartman Yönetimi',
+        self::PRODUCT_APARTMENT => 'AidatCep Apartman Plus',
+        self::PRODUCT_MULTI_APARTMENT => 'AidatCep Çoklu Yönetim',
     ];
 
     protected $attributes = [

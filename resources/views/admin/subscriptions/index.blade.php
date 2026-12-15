@@ -8,7 +8,7 @@
         <select name="product" aria-label="Ürün" class="rounded-lg border-slate-300">
             <option value="">Tüm ürünler</option>
             @foreach (\App\Models\UserSubscription::PRODUCT_LABELS as $code => $label)
-                <option value="{{ $code }}" @selected($product === $code)>{{ $code === \App\Models\UserSubscription::PRODUCT_APARTMENT ? 'Apartman Aboneliği' : $label }}</option>
+                <option value="{{ $code }}" @selected($product === $code)>{{ $label }}</option>
             @endforeach
         </select>
         <select name="state" aria-label="Abonelik durumu" class="rounded-lg border-slate-300">

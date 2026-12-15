@@ -65,7 +65,7 @@ class SubscriberDashboardPresentationTest extends TestCase
     {
         $user = $this->member();
         $page = $this->actingAs($user)->get(route('subscriber.dashboard'))->assertOk()
-            ->assertSeeInOrder(['Apartman Yönetim Hakkınız', '0 / 1', 'Çoklu Apartman Yönetimi', 'Yönettiğim Apartmanlar'])
+            ->assertSeeInOrder(['Apartman Yönetim Hakkınız', '0 / 1', 'AidatCep Çoklu Apartman Yönetimi Aboneliği', 'Yönettiğim Apartmanlar'])
             ->assertSee('Henüz bir apartmanınız bulunmuyor.')
             ->assertSee('500 TL')->assertSee('5.000 TL')->assertSee('Fiyatlara KDV dahildir.')
             ->assertSee('Abonelik seçeneklerini incele')->assertSee('Aylık seç')->assertSee('Yıllık seç')
@@ -130,7 +130,7 @@ class SubscriberDashboardPresentationTest extends TestCase
         $this->paid($user, $near, now()->addDays(3));
         $this->paid($user, $expired, now()->subDay());
         $response = $this->actingAs($user)->get(route('subscriber.dashboard'))->assertOk();
-        $this->assertStringContainsString('Ücretli Apartman Aboneliği', $this->card($response, $free));
+        $this->assertStringContainsString('AidatCep Apartman Yazılım Aboneliği', $this->card($response, $free));
         $this->assertStringContainsString('Aylık satın al', $this->card($response, $free));
         $this->assertStringContainsString('Kartal / İstanbul', $this->card($response, $free));
         $activeCard = $this->card($response, $active);

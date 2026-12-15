@@ -12,7 +12,7 @@
     <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="customer-multi-apartment-title">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h2 id="customer-multi-apartment-title" class="text-lg font-semibold text-slate-950">Çoklu Apartman Yönetimi</h2>
+                <h2 id="customer-multi-apartment-title" class="text-lg font-semibold text-slate-950">AidatCep Çoklu Yönetim</h2>
                 <p class="mt-1 text-sm font-medium {{ $multiApartmentCurrent ? 'text-emerald-800' : 'text-slate-600' }}">{{ $status }}</p>
             </div>
             <a href="{{ route('admin.orders.show', $displayOrder) }}" class="text-sm font-semibold text-emerald-700 underline">

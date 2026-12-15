@@ -65,6 +65,11 @@ class AdminCustomerController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $quota = app(UserApartmentQuota::class);
+        foreach ($customers as $customer) {
+            $customer->setAttribute('effective_management_limit', $quota->definedLimit($customer));
+        }
+
         return view('admin.customers.index', compact('customers', 'search', 'filter'));
     }
 

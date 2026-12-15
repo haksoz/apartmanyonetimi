@@ -32,7 +32,7 @@ class SubscriptionCheckout
                     ->whereIn('status', ['pending', 'unknown'])->orWhere('review_required', true)))
             ->exists();
         if ($blocked) {
-            throw ValidationException::withMessages(['payment_method' => 'Önceki Çoklu Apartman Yönetimi siparişinizin ödeme sonucu bekleniyor.']);
+            throw ValidationException::withMessages(['payment_method' => 'Önceki AidatCep Çoklu Yönetim siparişinizin ödeme sonucu bekleniyor.']);
         }
 
         $quote = MultiApartmentManagement::quote($period);

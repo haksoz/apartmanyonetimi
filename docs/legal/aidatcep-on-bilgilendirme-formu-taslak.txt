@@ -46,11 +46,11 @@ Sipariş numarası ve kesin hizmet tarihleri henüz oluşmamışsa, sipariş ve 
 
 AidatCep, internet üzerinden kullanılan apartman yönetimi yazılımıdır; fiziksel ürün gönderimi yapılmaz. Aşağıdaki açıklamalardan yalnızca siparişinizdeki ürüne ilişkin olanı geçerlidir.
 
-Ücretli Apartman Aboneliği:
+AidatCep Apartman Plus:
 Hizmet ayrıntılarındaki apartmanın seçilen dönem boyunca ücretli özelliklerden yararlanmasını sağlar. Satın alma ekranında açıklanan kapsam çerçevesinde otomatik aidat oluşturma, metrekare ve pay katsayısına göre dağıtım, giderlerin dairelere dağıtılması, gider belgesi yükleme ve rapor dışa aktarma gibi işlevler sunulur. Başka apartmanlara ücretli özellik sağlamaz ve hesabın apartman yönetim kapasitesini artırmaz. Fiyatlandırmada ilgili apartmanın daire sayısı ve seçilen dönem esas alınır.
 
-Çoklu Apartman Yönetimi:
-Siparişin bağlı olduğu AidatCep hesabına, seçilen dönem boyunca hizmet ayrıntılarında belirtilen toplam apartman yönetim kapasitesini sağlar. Bu kapasite ücretsiz hakka aynı sayıda ek apartman eklenmesi anlamına gelmez. Hesaba ayrıca tanımlanmış daha yüksek haklar varsa mevcut hesap kuralları uygulanır. Apartmanların ücretli özelliklerini içermez; bunlar için ilgili apartmana ayrıca Ücretli Apartman Aboneliği alınması gerekir. Apartman oluşturmadan da satın alınabilir; ilk apartmanın daha sonra oluşturulması kullanım süresini yeniden başlatmaz.
+AidatCep Çoklu Yönetim:
+Siparişin bağlı olduğu AidatCep hesabına, seçilen dönem boyunca hizmet ayrıntılarında belirtilen toplam apartman yönetim kapasitesini sağlar. Bu kapasite ücretsiz hakka aynı sayıda ek apartman eklenmesi anlamına gelmez. Hesaba ayrıca tanımlanmış daha yüksek haklar varsa mevcut hesap kuralları uygulanır. Apartmanların ücretli özelliklerini içermez; bunlar için ilgili apartmana ayrıca AidatCep Apartman Plus alınması gerekir. Apartman oluşturmadan da satın alınabilir; ilk apartmanın daha sonra oluşturulması kullanım süresini yeniden başlatmaz.
 
 5. Toplam bedel ve ödeme
 
@@ -71,7 +71,7 @@ Siparişin onaylanması, gösterilen toplam bedeli ödeme yükümlülüğü doğ
 
 Bu sipariş otomatik yenileme veya düzenli otomatik tahsilat talimatı oluşturmaz. Sonraki dönem için ayrıca sipariş vermeniz gerekir.
 
-Ücretli Apartman Aboneliği bittiğinde ilgili apartmanın ücretli özelliklere erişimi sona erer. Çoklu Apartman Yönetimi bittiğinde hesap kapasitesi, geçerli diğer yönetim hakları esas alınarak yeniden belirlenir; yeni apartman oluşturma ve yönetim devralma işlemleri kapasite kontrolüne tabi olur. Dönemin bitmesi tek başına hesap veya apartman kayıtlarının silinmesi anlamına gelmez.
+AidatCep Apartman Plus bittiğinde ilgili apartmanın ücretli özelliklere erişimi sona erer. AidatCep Çoklu Yönetim bittiğinde hesap kapasitesi, geçerli diğer yönetim hakları esas alınarak yeniden belirlenir; yeni apartman oluşturma ve yönetim devralma işlemleri kapasite kontrolüne tabi olur. Dönemin bitmesi tek başına hesap veya apartman kayıtlarının silinmesi anlamına gelmez.
 
 Kanuni fesih ve iade hakları saklıdır. Ödeme bekleyen siparişin teknik iptali, ödeme ve işlem durumuna bağlıdır; bu durum kanuni başvuru hakkını sınırlandırmaz. Fesih talepleri info@aidatcep.com adresine iletilebilir.
 

@@ -24,7 +24,7 @@
             </div>
             <p class="mt-5 text-sm text-slate-600 leading-relaxed">
                 Bir apartmanınızla ücretsiz başlayın. Temel kullanımı daire sayısı sınırı olmadan süresiz sürdürün.
-                Birden fazla apartmanı tek hesapla yönetmek için <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">Çoklu Apartman Yönetimi</a> aboneliği hazırlanıyor.
+                Birden fazla apartmanı tek hesapla yönetmek için <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">AidatCep Çoklu Yönetim</a> hazırlanıyor.
             </p>
         </div>
 
@@ -62,7 +62,7 @@
 
 <section class="py-16 px-4 sm:px-6 bg-white">
     <div class="max-w-6xl mx-auto">
-        <h2 class="text-3xl font-extrabold text-slate-950">Ücretsiz temel kullanım</h2>
+        <h2 class="text-3xl font-extrabold text-slate-950">AidatCep Temel</h2>
         <p class="mt-3 max-w-2xl text-slate-600">Ücretsiz hesabınızla bir apartman ekleyin. Aidat, tahsilat ve gider takibi gibi temel özellikleri daire sayısı sınırı olmadan süresiz kullanın.</p>
         <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach ([
@@ -84,7 +84,7 @@
 
 <section class="py-16 px-4 sm:px-6 bg-slate-50">
     <div class="max-w-6xl mx-auto">
-        <h2 class="text-3xl font-extrabold text-slate-950">Ücretli Apartman Aboneliği</h2>
+        <h2 class="text-3xl font-extrabold text-slate-950">AidatCep Apartman Plus</h2>
         <p class="mt-3 max-w-2xl text-slate-600">Aidat planlamasını otomatikleştirin, giderleri dairelere dağıtın ve gelişmiş raporlara erişin. İhtiyaç duyduğunuz apartman için aylık veya yıllık abonelik seçin.</p>
         <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach ([

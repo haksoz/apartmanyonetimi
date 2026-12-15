@@ -1,6 +1,6 @@
 <aside aria-label="Apartman aboneliği" class="mt-3 space-y-3 text-sm">
     @if ($summary['state'] === 'free')
-        <p class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">AidatCep'i Ücretsiz Kullanıyorsunuz.</p>
+        <p class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">AidatCep Temel kullanıyorsunuz.</p>
     @else
     <div @class([
         'rounded-xl border border-l-4 p-4 shadow-sm',
@@ -11,7 +11,7 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-semibold">{{ $summary['state'] === 'paid' ? 'AidatCep Ücretli Kullanım' : 'AidatCep Ücretsiz Kullanım' }}</span>
+                    <span class="font-semibold">{{ $summary['state'] === 'paid' ? 'AidatCep Apartman Plus' : 'AidatCep Temel' }}</span>
                     <span class="inline-flex rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Aktif</span>
                 </div>
                 @if ($summary['state'] === 'paid')

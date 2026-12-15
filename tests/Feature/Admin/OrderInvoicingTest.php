@@ -36,7 +36,7 @@ class OrderInvoicingTest extends TestCase
         $this->assertEquals(100, $invoice->snapshot['net_amount']);
         $this->assertEquals(20, $invoice->snapshot['tax_amount']);
         $this->assertStringContainsString("\t1\t100.00\t20\t0", $invoice->atmacaText());
-        $this->assertStringContainsString('Ücretli Apartman Aboneliği · Aylık · '.$order->subscription->subscription_no, $invoice->atmacaText());
+        $this->assertStringContainsString('AidatCep Apartman Yazılım Aboneliği · Aylık · '.$order->subscription->subscription_no, $invoice->atmacaText());
         $original = $invoice->atmacaText();
         $order->update(['billing_legal_name' => 'Sonradan Degisti', 'price' => 999]);
         $order->items()->update(['amount' => 999, 'apartment_name' => 'Yeni Ad']);

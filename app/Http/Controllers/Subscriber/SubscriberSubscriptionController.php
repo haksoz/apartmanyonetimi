@@ -60,7 +60,7 @@ class SubscriberSubscriptionController extends Controller
         if ($multiApartment) {
             $user = $request->user();
             if (! MultiApartmentManagement::availableTo($user)) {
-                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'Çoklu Apartman Yönetimi için kullanılabilir bir ödeme yöntemi bulunmuyor.']);
+                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'AidatCep Çoklu Yönetim için kullanılabilir bir ödeme yöntemi bulunmuyor.']);
             }
             $pending = MultiApartmentManagement::orders($user)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
             if ($pending) {

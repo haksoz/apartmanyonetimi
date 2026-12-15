@@ -45,7 +45,7 @@ class ProductLegalPlaceholderTest extends TestCase
         $profile = $user->billingProfiles()->findOrFail($billing['billing_profile_id']);
         $page = $this->actingAs($user)->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]));
         $page->assertOk()->assertSee('data-legal-token="product_name"', false)
-            ->assertSee('Ücretli Apartman Aboneliği')->assertSee('İlgili apartman: İlk Apartman')->assertSee('Daire sayısı: 10');
+            ->assertSee('AidatCep Apartman Yazılım Aboneliği')->assertSee('İlgili apartman: İlk Apartman')->assertSee('Daire sayısı: 10');
         $order = $checkout->openPending($user, collect([$apartment]), 'monthly', 'havale', $profile);
         $apartment->update(['name' => 'Sonradan Değişen Apartman', 'unit_count' => 80]);
         $values = LegalPlaceholders::fromOrder($order);
@@ -57,7 +57,7 @@ class ProductLegalPlaceholderTest extends TestCase
         $this->assertSame('İlgili apartman: İlk Apartman'."\nDaire sayısı: 10", $values['service_details']);
         app(LegalConsent::class)->recordSale($user, $order, Request::create('/'));
         $acceptance = LegalAcceptance::where('user_subscription_id', $order->id)->where('document_key', 'distance_sales')->sole();
-        $this->assertStringContainsString('Ürün: Ücretli Apartman Aboneliği', $acceptance->accepted_content);
+        $this->assertStringContainsString('Ürün: AidatCep Apartman Yazılım Aboneliği', $acceptance->accepted_content);
         $this->assertStringNotContainsString('Sonradan Değişen Apartman', $acceptance->accepted_content);
         $this->assertStringNotContainsString('Toplam 5 apartman', $acceptance->accepted_content);
     }
@@ -70,7 +70,7 @@ class ProductLegalPlaceholderTest extends TestCase
         $page = $this->actingAs($user)->get(route('subscriber.subscriptions.create', ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT]));
         $page->assertOk()->assertSee('data-legal-token="service_details"', false)
             ->assertSee('Yönetim kapasitesi: Toplam 5 apartmana kadar.')
-            ->assertDontSee('Daire sayısı: 0')->assertDontSee('İlgili apartman: Çoklu Apartman Yönetimi');
+            ->assertDontSee('Daire sayısı: 0')->assertDontSee('İlgili apartman: AidatCep Çoklu Apartman Yönetimi Aboneliği');
         $this->post(route('subscriber.subscriptions.store'), $billing + [
             'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => 'monthly',
             'payment_method' => 'havale', 'accept_sales' => 1,
@@ -85,7 +85,7 @@ class ProductLegalPlaceholderTest extends TestCase
         $accepted = LegalAcceptance::where('user_subscription_id', $order->id)->get();
         $this->assertCount(2, $accepted);
         foreach ($accepted as $acceptance) {
-            $this->assertStringContainsString('Ürün: Çoklu Apartman Yönetimi', $acceptance->accepted_content);
+            $this->assertStringContainsString('Ürün: AidatCep Çoklu Apartman Yönetimi Aboneliği', $acceptance->accepted_content);
             $this->assertStringContainsString('Apartmanlara ait ücretli özellikleri kapsamaz.', $acceptance->accepted_content);
             $this->assertStringContainsString('Yönetim kapasitesi: Toplam 5 apartmana kadar.', $acceptance->accepted_content);
             $this->assertStringNotContainsString('Daire sayısı:', $acceptance->accepted_content);

@@ -59,7 +59,7 @@ class LandingPageTest extends TestCase
         $home->assertDontSee('12.345,00');
         $home->assertDontSee($band->label);
         $home->assertSee('Bir apartmanınızla ücretsiz başlayın.');
-        $home->assertSee('Ücretli Apartman Aboneliği');
+        $home->assertSee('AidatCep Apartman Yazılım Aboneliği');
         $home->assertSee(route('pricing').'#coklu-apartman-yonetimi', false);
         $home->assertDontSee('101–150');
         $home->assertDontSee('151 ve üzeri');
@@ -115,7 +115,7 @@ class LandingPageTest extends TestCase
             ->assertOk()
             ->assertSee('Daire Sakini sisteme nasıl eklenir?')
             ->assertSee('Üyelik ücretsizdir.')
-            ->assertSee('Çoklu Apartman Yönetimi Aboneliği ile Ücretli Apartman Aboneliği birbirinden bağımsızdır.')
+            ->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği ile AidatCep Apartman Yazılım Aboneliği birbirinden bağımsızdır.')
             ->assertSee('Kredi kartıyla nasıl ödeme yaparım?')
             ->assertSee(route('pricing').'#kartla-odeme', false)
             ->assertDontSee('havale/EFT')
