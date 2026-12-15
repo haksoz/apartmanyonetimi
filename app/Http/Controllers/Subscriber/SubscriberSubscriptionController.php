@@ -81,11 +81,9 @@ class SubscriberSubscriptionController extends Controller
         $orders = $ownedOrders->with(['items.apartmentSubscription', 'subscription', 'payments'])
             ->latest('id')->paginate(15);
         // Only public service periods are shared with a current manager; buyer records stay private.
-        $periods = $permanent->items()->where('plan', SubscriptionItem::PLAN_PAID)
-            ->where('status', SubscriptionItem::STATUS_ACTIVE)->whereNull('ended_at')
-            ->whereHas('subscription', fn ($query) => $query->where('is_active', true)->where('status', UserSubscription::STATUS_ACTIVE))
+        $periods = $permanent->items()->where(fn ($q) => $q->plusPeriod()->orWhere(fn ($grant) => $grant->whereIn('plan', [SubscriptionItem::PLAN_TRIAL, SubscriptionItem::PLAN_TRANSITION])->whereNull('subscription_id')))
             ->when(! $managesApartment, fn ($query) => $query->whereHas('subscription', fn ($order) => $order->where('user_id', $request->user()->id)))
-            ->orderBy('started_at')->get(['id', 'started_at', 'expires_at']);
+            ->orderBy('started_at')->get(['id', 'plan', 'started_at', 'expires_at']);
 
         return view('subscriber.subscriptions.detail', compact('permanent', 'orders', 'periods'));
     }

@@ -8,16 +8,10 @@
         $expired = $apartment->commercial_expired;
         $pendingOrder = ($apartment->commercial_pending ?? $apartment->commercial_card_pending)?->subscription;
         $ownPending = $pendingOrder && (int) $pendingOrder->user_id === (int) auth()->id();
-        $monthly = $apartment->monthly_quote;
-        $yearly = $apartment->yearly_quote;
-        $needsQuote = ($monthly['requires_quote'] ?? false) && ! $active;
-        $canPurchase = $apartment->can_purchase && ! $pendingOrder && ! $needsQuote;
-        $canManage = $apartment->can_purchase || auth()->user()->isAdmin();
+        $managementAllowed = app(\App\Support\ManagementCapacity::class)->allows(auth()->user(), $apartment);
+        $canManage = ($apartment->can_purchase || auth()->user()->isAdmin()) && $managementAllowed;
         $nextStep = $canManage ? $apartment->nextSetupStep() : null;
         $paidUntil = $apartment->commercial_coverage_end ?? $active?->expires_at;
-        $periodLabel = $active?->subscription?->notes === 'Tanımlı süre'
-            ? 'Tanımlı süre'
-            : ($active?->subscription?->period === 'yearly' ? 'Yıllık' : 'Aylık');
         $place = collect([$apartment->district, $apartment->province])->filter()->implode(' / ');
         $rows = [
             'Yönetici' => $apartment->user?->name,
@@ -28,12 +22,12 @@
         ];
         $usageRows = [
             'Abonelik numarası' => $apartment->subscription_no,
-            'Paket' => $active ? $periodLabel : null,
+            'Kullanım hakkı' => $active?->usageLabel() ?? ($managementAllowed ? 'Süresiz ücretsiz kullanım' : 'Plus kullanım süresi sona erdi'),
             'Dönem başlangıcı' => $active?->started_at?->format('d.m.Y'),
             'Mevcut dönem bitişi' => $active ? ($active->expires_at?->format('d.m.Y') ?? 'Süresiz') : null,
             'Sonraki ödenmiş dönem başlangıcı' => $apartment->commercial_next?->started_at?->format('d.m.Y'),
-            'Toplam ücretli kullanım bitişi' => $active && $paidUntil?->gt($active->expires_at) ? $paidUntil->format('d.m.Y') : null,
-            'Son ücretli bitiş' => $active ? null : $expired?->expires_at?->format('d.m.Y'),
+            'Toplam kullanım bitişi' => $active && $paidUntil?->gt($active->expires_at) ? $paidUntil->format('d.m.Y') : null,
+            'Son kullanım bitişi' => $active ? null : $expired?->expires_at?->format('d.m.Y'),
         ];
     @endphp
 
@@ -99,9 +93,9 @@
                 <h2 id="apartment-usage-title" class="text-lg font-semibold text-slate-950">Abonelik ve kullanım</h2>
                 <span @class([
                     'rounded-full px-2.5 py-1 text-xs font-semibold',
-                    'bg-emerald-50 text-emerald-800' => $active,
+                    'bg-emerald-50 text-emerald-800' => (bool) $active,
                     'bg-slate-100 text-slate-700' => ! $active,
-                ])>{{ $active ? \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] : \App\Models\UserSubscription::BASIC_LABEL }}</span>
+                ])>{{ $active || ! $managementAllowed ? \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] : \App\Models\UserSubscription::BASIC_LABEL }}</span>
             </div>
 
             @if ($pendingOrder || (! $active && $expired))
@@ -120,7 +114,7 @@
                             <a href="{{ route('subscriber.subscriptions.receipt', $pendingOrder) }}" class="mt-1 inline-block font-semibold underline">Sipariş Detayları</a>
                         @endif
                     @else
-                        <p>Ücretli kullanım süreniz sona erdi.</p>
+                        <p>Plus kullanım süresi sona erdi.</p>
                     @endif
                 </div>
             @endif
@@ -138,30 +132,12 @@
                 </dl>
             @endif
 
-            @if ($needsQuote)
-                <p class="mt-4 text-sm text-slate-700">{{ $monthly['message'] }}</p>
-            @elseif ($active || $canPurchase)
-                <details class="mt-4 rounded-lg border border-slate-200 px-3 py-2.5">
-                    <summary class="cursor-pointer text-sm font-semibold text-slate-800">AidatCep Apartman Plus özellikleri</summary>
-                    @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700'])
-                </details>
-                @if ($canPurchase && ! $active && isset($monthly['amount'], $yearly['amount']))
-                    <dl class="mt-4 grid grid-cols-2 gap-2 text-sm">
-                        @foreach (['Aylık' => $monthly, 'Yıllık' => $yearly] as $period => $quote)
-                            <div class="min-w-0 rounded-lg bg-slate-50 px-3 py-2">
-                                <dt class="text-xs text-slate-600">{{ $period }}</dt>
-                                <dd class="mt-0.5 font-semibold text-slate-950">{{ number_format($quote['amount'], 2, ',', '.') }} ₺</dd>
-                                <dd class="mt-0.5 text-xs text-slate-600">{{ number_format($quote['net_amount'], 2, ',', '.') }} ₺ + {{ number_format($quote['tax_amount'], 2, ',', '.') }} ₺ KDV</dd>
-                            </div>
-                        @endforeach
-                    </dl>
-                @endif
+            @if (! $managementAllowed)
+                <p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">Bu apartmanın yönetim erişimi kısıtlıdır. Apartman ve mali kayıtlarınız ile malik ve kiracı erişimleri korunur.</p>
             @endif
 
-            @if ($canPurchase)
-                <div class="mt-4 flex flex-wrap items-center gap-2">
-                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="inline-flex rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">{{ $active ? 'Aboneliği Uzat' : ($expired ? 'Aboneliği Yeniden Başlat' : 'AidatCep Apartman Plus Satın Al') }}</a>
-                </div>
+            @if ($apartment->commercial_permanent)
+                <a href="{{ route('subscriber.subscriptions.detail', $apartment->commercial_permanent) }}" class="mt-5 inline-flex text-sm font-semibold text-emerald-700 underline underline-offset-2">Abonelik ayrıntıları ve dönem geçmişi</a>
             @endif
         </section>
     </div>

@@ -69,7 +69,7 @@
                 <p class="mt-1 text-sm text-slate-600">
                     @if ($showsCommerce)
                         Apartman <span class="font-medium text-slate-900">{{ $customer->managed_apartment_count }}</span>
-                        / {{ $customer->effective_management_limit ?? 'Tanımlı değil' }}
+
                         <span class="text-slate-300"> · </span>
                         Bekleyen sipariş <span class="font-medium text-slate-900">{{ $customer->pending_order_count }}</span>
                     @else
@@ -99,7 +99,7 @@
                     <th class="px-4 py-3 text-left font-semibold text-slate-700">Müşteri</th>
                     <th class="px-4 py-3 text-left font-semibold text-slate-700">Telefon</th>
                     @if ($showsCommerce)
-                        <th class="px-4 py-3 text-left font-semibold text-slate-700">Yönetilen / limit</th>
+                        <th class="px-4 py-3 text-left font-semibold text-slate-700">Yönetilen apartman</th>
                         <th class="px-4 py-3 text-left font-semibold text-slate-700">Bekleyen sipariş</th>
                     @else
                         <th class="px-4 py-3 text-left font-semibold text-slate-700">Rol</th>
@@ -121,7 +121,7 @@
                         </td>
                         <td class="px-4 py-3 text-slate-700">{{ $customer->phone ?: '-' }}</td>
                         @if ($showsCommerce)
-                            <td class="px-4 py-3 text-slate-700">{{ $customer->managed_apartment_count }} / {{ $customer->effective_management_limit ?? 'Tanımlı değil' }}</td>
+                            <td class="px-4 py-3 text-slate-700">{{ $customer->managed_apartment_count }}</td>
                             <td class="px-4 py-3 text-slate-700">{{ $customer->pending_order_count }}</td>
                         @else
                             @php

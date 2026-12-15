@@ -75,16 +75,11 @@ class SubscriberApartmentOverview
         $cursor = $active->expires_at->copy();
         $following = $items
             ->filter(function (SubscriptionItem $item) use ($active) {
-                $order = $item->subscription;
-
                 return $item->id !== $active->id
-                    && $item->plan === SubscriptionItem::PLAN_PAID
+                    && $item->isPlusPeriod()
                     && $item->status === SubscriptionItem::STATUS_ACTIVE
                     && $item->started_at !== null
-                    && $item->expires_at !== null
-                    && $order !== null
-                    && $order->is_active
-                    && $order->status === UserSubscription::STATUS_ACTIVE;
+                    && $item->expires_at !== null;
             })
             ->sortBy(fn (SubscriptionItem $item) => $item->started_at->getTimestamp())
             ->values();
@@ -120,7 +115,7 @@ class SubscriberApartmentOverview
     private function expiredItem(Collection $items): ?SubscriptionItem
     {
         return $items->first(function (SubscriptionItem $item) {
-            return $item->plan === SubscriptionItem::PLAN_PAID
+            return in_array($item->plan, [SubscriptionItem::PLAN_PAID, SubscriptionItem::PLAN_TRIAL, SubscriptionItem::PLAN_TRANSITION], true)
                 && $item->expires_at !== null
                 && $item->expires_at->lt(now())
                 && $item->status !== SubscriptionItem::STATUS_PENDING;

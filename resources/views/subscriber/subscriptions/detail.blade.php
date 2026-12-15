@@ -9,15 +9,15 @@
         <p class="mt-1 text-sm text-slate-600">{{ $permanent->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? 'Üye hesabınıza bağlı · '.\App\Support\MultiApartmentManagement::LIMIT.' apartmana kadar yönetim' : $permanent->displayApartmentName() }}</p>
     </header>
     <section class="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 class="font-bold text-slate-950">Ücretli kullanım dönemleri</h2>
+        <h2 class="font-bold text-slate-950">Plus kullanım dönemleri</h2>
         <ul class="mt-3 divide-y divide-slate-100 text-sm">
             @forelse ($periods as $period)
                 <li class="flex flex-wrap justify-between gap-2 py-3">
-                    <span>{{ $period->started_at?->format('d.m.Y') }} – {{ $period->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</span>
+                    <span>{{ $period->usageLabel() }} · {{ $period->started_at?->format('d.m.Y') }} – {{ $period->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</span>
                     <span class="font-semibold {{ $period->expires_at?->lt(now()) ? 'text-slate-500' : 'text-emerald-700' }}">{{ $period->started_at?->isFuture() ? 'Sonraki ödenmiş dönem' : ($period->expires_at?->lt(now()) ? 'Sona erdi' : 'Mevcut dönem') }}</span>
                 </li>
             @empty
-                <li class="py-3 text-slate-600">Onaylanmış ücretli kullanım dönemi bulunmuyor.</li>
+                <li class="py-3 text-slate-600">Geçerli Plus kullanım dönemi bulunmuyor.</li>
             @endforelse
         </ul>
     </section>

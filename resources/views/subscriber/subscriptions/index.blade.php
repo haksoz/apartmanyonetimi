@@ -4,18 +4,12 @@
 @section('content')
     <header class="mb-5">
         <h1 class="text-2xl font-bold text-slate-900">Siparişlerim</h1>
-        <p class="mt-1 text-sm text-slate-500">Satın alma ve abonelik uzatma siparişleriniz.</p>
+        <p class="mt-1 text-sm text-slate-500">Siparişlerinizi ve ödeme durumlarını buradan takip edebilirsiniz.</p>
     </header>
     @if (session('status'))
         <p class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{{ session('status') }}</p>
     @endif
     <form method="GET" action="{{ route('subscriber.subscriptions.index') }}" class="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <select name="product" aria-label="Ürün" class="w-full rounded-lg border-slate-300 text-sm sm:w-auto">
-            <option value="">Tüm ürünler</option>
-            @foreach (\App\Models\UserSubscription::PRODUCT_LABELS as $code => $label)
-                <option value="{{ $code }}" @selected($productFilter === $code)>{{ $label }}</option>
-            @endforeach
-        </select>
         <select name="status" aria-label="Sipariş durumu" class="w-full rounded-lg border-slate-300 text-sm sm:w-auto">
             <option value="">Tüm sipariş durumları</option>
             <option value="pending" @selected($statusFilter === 'pending')>Ödeme / onay bekleyen</option>
@@ -33,7 +27,7 @@
             <thead class="bg-slate-50 text-slate-700"><tr>
                 <th class="px-4 py-3 font-semibold">Tarih</th>
                 <th class="px-4 py-3 font-semibold">Sipariş</th>
-                <th class="px-4 py-3 font-semibold">Hizmet kapsamı</th>
+                <th class="px-4 py-3 font-semibold">Apartman</th>
                 <th class="px-4 py-3 font-semibold">Tutar</th>
                 <th class="px-4 py-3 font-semibold">Durum</th>
                 <th class="px-4 py-3 text-right font-semibold">İşlem</th>

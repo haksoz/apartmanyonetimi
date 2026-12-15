@@ -26,12 +26,19 @@ class PermanentSubscriptionController extends Controller
                 ->orWhereHas('items', fn ($q) => $q->where('status', '!=', 'cancelled')->whereHas('subscription.user', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
                 ->orWhereHas('apartment.members', fn ($q) => $q->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true)
                     ->where(fn ($q) => $q->where('users.name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))));
-        $paid = fn ($q) => $q->where('plan', 'paid')->where('status', 'active')->whereNull('ended_at')
-            ->whereHas('subscription', fn ($q) => $q->where('status', 'active')->where('is_active', true));
+        $paid = fn ($q) => $q->plusPeriod();
         $active = fn ($q) => $paid($q)->where('started_at', '<=', now())->where('expires_at', '>', now());
         $future = fn ($q) => $paid($q)->where('started_at', '>', now());
         $pending = fn ($q) => $q->where('status', 'pending')->whereHas('subscription', fn ($q) => $q->where('status', 'pending')->whereNull('checkout_abandoned_at'));
-        if (isset(PermanentSubscriptionOverview::STATES[$state])) {
+        $multipleOwners = fn ($q) => $q->whereHas('apartment.members', fn ($members) => $members
+            ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true)
+            ->whereNotIn('users.role', \App\Models\User::adminRoles())
+            ->whereHas('apartments', fn ($owned) => $owned->where('apartments.is_active', true)
+                ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true), '>', 1));
+        if ($state === 'restricted') {
+            $query->whereDoesntHave('items', $active)->where($multipleOwners);
+        }
+        if ($state !== 'restricted' && isset(PermanentSubscriptionOverview::STATES[$state])) {
             if ($state === 'active') {
                 $query->whereHas('items', $active);
             } else {
@@ -45,7 +52,7 @@ class PermanentSubscriptionController extends Controller
                     } else {
                         $query->whereDoesntHave('items', $pending);
                         $state === 'free'
-                            ? $query->where('product_code', UserSubscription::PRODUCT_APARTMENT)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', Subscription::STATUS_ENDED))
+                            ? $query->whereNot($multipleOwners)->where('product_code', UserSubscription::PRODUCT_APARTMENT)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', Subscription::STATUS_ENDED))
                             : $query->where(fn ($q) => $q->where('product_code', UserSubscription::PRODUCT_MULTI_APARTMENT)->orWhere('status', Subscription::STATUS_ENDED));
                     }
                 }

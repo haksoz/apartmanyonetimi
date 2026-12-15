@@ -454,6 +454,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 Route::prefix('subscriber')->name('subscriber.')->middleware(['auth'])->group(function () {
     Route::post('free-management-apartment', [\App\Http\Controllers\Subscriber\FreeManagementApartmentController::class, 'store'])->name('free-management-apartment.store');
     Route::get('/', SubscriberDashboardController::class)->name('dashboard');
+    Route::post('apartments/{apartment}/plus-trial', [\App\Http\Controllers\Subscriber\ApartmentTrialController::class, 'store'])->middleware('throttle:10,1')->name('apartments.plus-trial');
     Route::post('apartment-quota-requests', [\App\Http\Controllers\Subscriber\SubscriberApartmentQuotaRequestController::class, 'store'])
         ->middleware('throttle:5,1')->name('apartment-quota-requests.store');
 

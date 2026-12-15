@@ -34,7 +34,7 @@ class RequireApartment
 
         $apartment = $currentApartment->getFor($user);
         if ($apartment && ! $request->routeIs('residence.*', 'current-apartment.*') && ! app(\App\Support\ManagementCapacity::class)->allows($user, $apartment)) {
-            return redirect()->route('subscriber.dashboard')->with('error', 'Ücretsiz yöneteceğiniz apartmanı seçin veya AidatCep Çoklu Yönetim aboneliğinizi yenileyin.');
+            return redirect()->route('subscriber.dashboard')->with('error', 'Bu apartmanın Plus kullanım süresi sona erdi. Abone Panelinden aboneliğini yenileyin.');
         }
 
         if (! $apartment && ! $request->routeIs('current-apartment.*')) {

@@ -12,10 +12,10 @@ class EnsureManagementCapacity
     public function handle(Request $request, Closure $next)
     {
         $apartment = $request->route('apartment');
-        if ($request->user() && $apartment && ! $request->routeIs('admin.*')) {
+        if ($request->user() && $apartment && ! $request->routeIs('admin.*', 'subscriber.apartments.show', 'subscriber.apartments.plus-trial')) {
             $apartment = $apartment instanceof Apartment ? $apartment : Apartment::find($apartment);
             if ($apartment && ! app(ManagementCapacity::class)->allows($request->user(), $apartment)) {
-                abort(403, 'Yönetim kapasiteniz doldu. Abone Panelinden ücretsiz yöneteceğiniz apartmanı seçin veya aboneliğinizi yenileyin.');
+                abort(403, 'Bu apartmanın Plus kullanım süresi sona erdi. Abone Panelinden aboneliğini yenileyin.');
             }
         }
         return $next($request);

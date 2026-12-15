@@ -162,6 +162,7 @@ class ApartmentReset
         $apartment = DB::transaction(function () use ($actor, $source, $unitCount, $profile) {
             $apartment = Apartment::create([
                 'user_id' => $actor->id,
+                'plus_first_used_at' => $source->plus_first_used_at ?? (app(\App\Support\ApartmentPlus::class)->hasUsed($source) ? now() : null),
                 'name' => $profile['name'] ?? $source->name,
                 'address' => $profile['address'] ?? $source->address,
                 'province' => $profile['province'] ?? $source->province,

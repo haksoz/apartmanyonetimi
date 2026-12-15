@@ -30,13 +30,13 @@
             </div>
             <div class="p-5 sm:p-7">
                 <h2 class="font-semibold text-slate-900">Kabul ettiğinizde ne olur?</h2>
-                <p class="mt-2 text-sm leading-relaxed text-slate-600">Bu apartmanın tek yöneticisi olursunuz. Mevcut yöneticilerin bu apartmana erişimi kapanır. Apartman, abonelik numarası ve mevcut ücretli hizmet süresi korunur. Tanımlı yönetim limitiniz varsa bu apartman da limite dahil edilir.</p>
+                <p class="mt-2 text-sm leading-relaxed text-slate-600">Bu apartmanın tek yöneticisi olursunuz. Mevcut yöneticilerin bu apartmana erişimi kapanır. Apartman, abonelik numarası ve mevcut ücretli hizmet süresi korunur. Hesabınızda başka apartman varsa, kabulden önce her apartmanın Plus kullanım koşulları ve fiyatları birlikte gösterilir. Hiç apartmanınız yoksa AidatCep Temel ile ücretsiz devam edebilirsiniz.</p>
                 <form method="POST" action="{{ route('management-offers.accept', $offer) }}" class="mt-5 space-y-5">
                     @csrf
                     @error('accept')
                         <p class="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{{ $message }}</p>
                     @enderror
-                    <button type="submit" class="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Yöneticiliği kabul et</button>
+                    <button type="submit" class="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Koşulları incele ve devam et</button>
                 </form>
                 <div class="mt-5 border-t border-slate-100 pt-4">
                     <p class="text-center text-xs leading-relaxed text-slate-500">Yönetici olmak istemiyorsanız daveti reddedebilirsiniz. Mevcut daire üyeliğiniz devam eder.</p>

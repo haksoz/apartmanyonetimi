@@ -19,7 +19,7 @@ class MultiApartmentManagement
 
     public static function salesEnabled(): bool
     {
-        return (bool) (SystemSetting::query()->value('multi_management_sales_enabled') ?? true);
+        return false;
     }
 
     public static function paymentMethods(User $user): array

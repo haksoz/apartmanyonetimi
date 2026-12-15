@@ -52,6 +52,17 @@ class HeaderNotifications
             }
         }
 
+        if (! $user->isAdminPanelUser()) {
+            foreach (app(ManagementCapacity::class)->owned($user)->get() as $managed) {
+                $current = app(ApartmentPlus::class)->current($managed);
+                if (! app(ManagementCapacity::class)->allows($user, $managed)) {
+                    $notifications[] = ['title' => 'Plus süresi sona erdi', 'message' => $managed->name.' · Yönetim ve devir için aboneliği yenileyin.', 'url' => route('subscriber.subscriptions.create', ['apartment_id' => $managed->id]), 'action' => 'Aboneliği yenile'];
+                } elseif ($current && in_array($current->plan, ['trial', 'transition'], true) && $current->expires_at?->lte(now()->addDays(7))) {
+                    $notifications[] = ['title' => $current->usageLabel().' bitiyor', 'message' => $managed->name.' · '.$current->expires_at->format('d.m.Y H:i'), 'url' => route('subscriber.subscriptions.create', ['apartment_id' => $managed->id]), 'action' => 'Plus seçenekleri'];
+                }
+            }
+        }
+
         if (! $apartment || ! $canManage || $apartment->nextSetupStep()) {
             return $notifications;
         }

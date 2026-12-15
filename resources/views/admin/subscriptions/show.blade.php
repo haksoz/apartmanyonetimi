@@ -10,11 +10,17 @@
         <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt class="text-slate-500">Hizmet kapsamı</dt><dd class="mt-1 font-semibold">{{ $subscription->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? '5 apartmana kadar yönetim' : $subscription->displayApartmentName() }}</dd></div>
             <div><dt class="text-slate-500">Bağlı üye / güncel yönetici</dt><dd class="mt-1 font-semibold">{{ $summary['customer']?->name ?: '—' }}</dd><dd class="text-slate-500">{{ $summary['customer']?->email }}</dd></div>
-            <div><dt class="text-slate-500">Geçerli ücretli dönem</dt><dd class="mt-1">{{ $summary['current']?->started_at?->format('d.m.Y') ?? '—' }} – {{ $summary['current']?->expires_at?->format('d.m.Y') ?? '—' }}</dd></div>
+            <div><dt class="text-slate-500">Geçerli Plus kullanım dönemi</dt><dd class="mt-1">{{ $summary['current']?->started_at?->format('d.m.Y') ?? '—' }} – {{ $summary['current']?->expires_at?->format('d.m.Y') ?? '—' }}</dd></div>
             <div><dt class="text-slate-500">Kalıcı kayıt başlangıcı</dt><dd class="mt-1">{{ $subscription->started_at?->format('d.m.Y') ?? '—' }}</dd></div>
         </dl>
         @if ($subscription->apartment)<a class="mt-4 inline-block text-sm font-semibold text-emerald-700" href="{{ route('admin.apartments.show', $subscription->apartment) }}">Apartman detayına git</a>@endif
         <p class="mt-4 text-xs text-slate-500">Abonelik numarası süre sonunda korunur. Her satın alma yeni sipariş oluşturur; otomatik yenileme yapılmaz.</p>
+    </section>
+    <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 class="font-semibold">Deneme ve geçiş geçmişi</h2>
+        @forelse ($subscription->items->whereIn('plan', ['trial', 'transition']) as $grant)
+            <p class="mt-2 text-sm">{{ $grant->usageLabel() }} · {{ $grant->started_at?->format('d.m.Y H:i') }} – {{ $grant->expires_at?->format('d.m.Y H:i') }} · {{ $grant->isCovering() ? 'Geçerli' : 'Sona erdi' }} · Satış siparişi yok</p>
+        @empty<p class="mt-2 text-sm text-slate-500">Deneme veya geçiş kaydı bulunmuyor.</p>@endforelse
     </section>
     <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5">
         <h2 class="font-semibold text-slate-900">Gelecek kullanım dönemleri ve yenileme</h2>

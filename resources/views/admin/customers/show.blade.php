@@ -135,40 +135,11 @@
     </section>
 
     <div class="mt-6 grid gap-6 {{ $isManagementCustomer ? 'lg:grid-cols-2' : '' }}">
-        <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-6">
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold text-slate-900">{{ $isManagementCustomer ? 'Aktif apartman limiti' : 'Apartman oluşturma hakkı' }}</h2>
-                <button type="button" data-edit-target="customer-quota-form" aria-controls="customer-quota-form-fields" aria-expanded="{{ $quotaEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-quota-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $quotaEditing])>{{ $isManagementCustomer ? 'Düzelt' : 'Limit tanımla' }}</button>
-            </div>
-            @if ($isManagementCustomer)
-            <p class="mt-1 text-sm text-slate-500">Yalnızca kabul edilmiş aktif yönetici üyelikleri sayılır. El ile tanımlanan limit ile abonelik hakkından yüksek olan uygulanır. Mevcut apartman erişimleri korunur.</p>
-            @else
-                <p class="mt-1 text-sm text-slate-600">Bu kullanıcı portalda bağlı daire hesaplarını takip edebilir. Apartman oluşturma limiti tanımladığınızda yönetim müşterisine dönüşür.</p>
-            @endif
-            <form id="customer-quota-form" data-customer-editor method="POST" action="{{ route('admin.customers.quota.update', $customer) }}" class="mt-4">
-                <fieldset id="customer-quota-form-fields" data-edit-fields @disabled(! $quotaEditing) class="min-w-0 flex flex-wrap items-end gap-3">
-                    @csrf
-                    @method('PATCH')
-                    @if ($isManagementCustomer)
-                    <div class="text-sm">
-                        <div class="text-slate-500">Aktif apartman</div>
-                        <div class="mt-1 text-2xl font-bold text-slate-900">{{ $activeApartmentCount }}</div>
-                    </div>
-                    @endif
-                    <label class="block text-sm text-slate-700">
-                        El ile tanımlanan limit
-                        <input type="number" name="max_apartments" data-saved-value="{{ $customer->quotaOverride?->max_apartments ?? '' }}" min="1" max="1000" value="{{ old('max_apartments', $customer->quotaOverride?->max_apartments) }}" class="mt-1 w-32 rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
-                        @error('max_apartments')<span class="mt-1 block text-sm text-red-600">{{ $message }}</span>@enderror
-                    </label>
-                    <div data-edit-actions @class(['flex flex-wrap gap-2', 'hidden' => ! $quotaEditing])>
-                        <button type="button" onclick="setCustomerEditing('customer-quota-form', false, true)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Vazgeç</button>
-                        <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Limiti kaydet</button>
-                    </div>
-                </fieldset>
-            </form>
-            @if ($apartmentLimit !== $customer->quotaOverride?->max_apartments)
-                <p class="mt-2 text-sm text-slate-600">Abonelik dahil geçerli limit <strong>{{ $apartmentLimit }}</strong></p>
-            @endif
+        <section class="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 class="text-lg font-semibold text-slate-900">Apartman portföyü</h2>
+            <p class="mt-3 text-2xl font-bold">{{ $activeApartmentCount }} apartman</p>
+            <p class="mt-2 text-sm text-slate-600">Sayısal kapasite limiti yoktur. Tek apartman ücretsiz Temel kullanabilir. Birden fazla apartmanda her apartmanın geçerli Plus hakkı gerekir; süresi sona erenler de portföyde sayılır.</p>
+            <p class="mt-2 text-sm font-semibold {{ app(\App\Support\ManagementCapacity::class)->restricted($customer) ? 'text-amber-800' : 'text-emerald-800' }}">{{ app(\App\Support\UserApartmentQuota::class)->canCreate($customer) ? 'Yeni apartman edinimine uygun' : 'Yeni edinim için süresi biten tüm apartmanlar yenilenmeli' }}</p>
         </section>
 
         @if ($isManagementCustomer)
@@ -205,7 +176,7 @@
     </div>
 
     @if ($isManagementCustomer)
-    @include('admin.customers.partials.multi-apartment-management')
+
 
     <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-xl border border-slate-200 bg-white p-5">

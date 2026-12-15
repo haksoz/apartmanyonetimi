@@ -59,6 +59,9 @@ class OnboardingController extends Controller
 
         $apartment = DB::transaction(function () use ($validated, $user, $currentApartment, $decision) {
             app(UserApartmentQuota::class)->assertCanCreate($user);
+            if (app(UserApartmentQuota::class)->currentCount($user) > 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['name' => 'İlk apartmanınız zaten oluşturuldu. Diğer apartmanları Abone Panelinden ekleyin.']);
+            }
 
             $apartment = Apartment::create([
                 'user_id' => $user->id,

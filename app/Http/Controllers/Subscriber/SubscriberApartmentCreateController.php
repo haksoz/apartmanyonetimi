@@ -37,6 +37,9 @@ class SubscriberApartmentCreateController extends Controller
         ]);
 
         $user = auth()->user();
+        if (! app(UserApartmentQuota::class)->canCreate($user)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['name' => UserApartmentQuota::LIMIT_MESSAGE]);
+        }
         $decision = app(ApartmentCommercial::class)->assess((int) $validated['unit_count']);
 
         if ($decision['quote']) {
@@ -45,8 +48,14 @@ class SubscriberApartmentCreateController extends Controller
             return redirect()->route('subscriber.dashboard')->with('status', ApartmentCommercial::QUOTE_MESSAGE);
         }
 
-        $apartment = DB::transaction(function () use ($validated, $user, $decision) {
+        $acquisition = app(\App\Support\PortfolioAcquisition::class);
+        $preview = $acquisition->preview($user, $validated);
+        if ($response = $acquisition->response($request, $preview, $validated)) return $response;
+
+        $apartment = DB::transaction(function () use ($validated, $user, $decision, $request, $acquisition) {
             app(UserApartmentQuota::class)->assertCanCreate($user);
+            $preview = $acquisition->preview($user, $validated);
+            $acquisition->assertConfirmed($request, $preview);
 
             $apartment = Apartment::create([
                 'user_id' => $user->id,
@@ -62,6 +71,7 @@ class SubscriberApartmentCreateController extends Controller
             $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
             app(ApartmentManagementHistory::class)->startInitial($apartment, $user);
             app(SubscriptionCheckout::class)->openFree($user, $apartment);
+            $acquisition->apply($user, $apartment, $preview);
             Category::createDefaultsFor($apartment->id);
 
             for ($i = 1; $i <= $validated['unit_count']; $i++) {

@@ -1,57 +1,16 @@
 @extends('layouts.app')
 @section('title', 'Kurallar')
 @section('content')
-    <h1 class="text-2xl font-bold text-slate-900">Kurallar</h1>
-    <p class="mt-1 text-sm text-slate-500">AidatCep ticari ve işlevsel kararları. Bu sayfa bilgilendirme amaçlıdır; uygulama ayarlarını değiştirmez.</p>
-    @foreach ([
-        'Üyelik ve Yönetim Hakları' => [
-            'AidatCep Temel kapsamında her üyenin bir apartman ücretsiz yönetim hakkı bulunur.',
-            'AidatCep Çoklu Yönetim toplam 5 apartman yönetim hakkı sağlar.',
-            'Apartmanların daire sayısı yönetim kapasitesini etkilemez.',
-            'Malik ve kiracı ilişkileri yönetim kapasitesine dahil edilmez.',
-            'Mevcut owner rolündeki aktif yöneticilik ilişkileri kotaya dahildir. Ayrı yardımcı yönetici rolü ve kota istisnası sonraki çalışmada ele alınacaktır.',
-        ],
-        'Abonelik ve Siparişler' => [
-            'AidatCep Apartman Plus apartmana bağlıdır.',
-            'AidatCep Çoklu Yönetim üye hesabına bağlıdır.',
-            'Abonelik numarası kalıcıdır.',
-            'Her satın alma ve yenileme için yeni sipariş oluşturulur.',
-            'İki abonelik ürünü birbirinden bağımsızdır.',
-            'AidatCep Çoklu Yönetim ve ilave apartman hakları yalnızca yönetim kapasitesi içindir; Apartman Plus özelliklerini açmaz.',
-            'Her apartman için ücretli abonelik ayrı satın alınır.',
-        ],
-        'Aboneliklerin Sona Ermesi' => [
-            'AidatCep Apartman Plus sona erdiğinde apartman AidatCep Temel kullanımına döner.',
-            'AidatCep Çoklu Yönetim sona erdiğinde yönetim kapasitesi 1 apartmana düşer; elle tanımlanan limit bu kapasiteyi artırmaz.',
-            'Üye ücretsiz yönetmeye devam edeceği apartmanı seçer. Yöneticilik hakkı sürdükçe seçim değiştirilemez.',
-            'Kapasite nedeniyle apartmanlar ve mali kayıtlar silinmez; apartmanlar pasife alınmaz.',
-            'Kat maliki ve kiracı erişimleri korunur.',
-            'Apartmanın kendi ücretli aboneliği ve otomatik aidat gibi zamanlanmış hizmetleri etkilenmez.',
-        ],
-        'Yönetim Devri' => [
-            'AidatCep Çoklu Yönetim sona erdiğinde kapasite nedeniyle yönetim erişimi kısıtlanan apartmanlarda yönetim devri yapılamaz. Üye bu işlemler için aboneliğini yeniden başlatmalıdır.',
-            'Apartman aboneliği apartmana bağlı kalır.',
-            'AidatCep Çoklu Yönetim üye hesabında kalır.',
-            'Geçmiş sipariş, ödeme, fatura ve sözleşmeler satın alan müşteriye bağlı kalır.',
-        ],
-        'Özellik Erişimi' => [
-            'Apartmana ait özelliklerin AidatCep Temel veya yalnızca AidatCep Apartman Plus kapsamında olması Fiyat ve özellikler ekranından belirlenir.',
-            'Özellik kapsamı değişiklikleri mevcut apartmanlara da uygulanır.',
-            'Plus erişimi bittiğinde geçmiş mali kayıtlar ve planlar silinmez. Mevcut planlar incelenebilir; yeni planlama ve üretim işlemleri ilgili özellik hakkını gerektirir.',
-            'Raporları ekranda görüntüleme ile PDF ve Excel dışa aktarma hakları ayrı yönetilir.',
-        ],
-        'Sözleşme ve Belgeler' => [
-            'Tek üyelik sözleşmesi bütün üyelik ve kullanım şekillerini kapsar.',
-            'Üyelik belgeleri kullanıcıya bağlıdır.',
-            'Apartman oluşturulması yeni bir üyelik sözleşmesi gerektirmez.',
-            'Satış sözleşmesi ve ön bilgilendirme formu siparişe bağlıdır.',
-        ],
-    ] as $title => $rules)
-        <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5">
-            <h2 class="text-lg font-semibold text-slate-900">{{ $title }}</h2>
-            <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
-                @foreach ($rules as $rule)<li>{{ $rule }}</li>@endforeach
-            </ul>
-        </section>
-    @endforeach
+<h1 class="text-2xl font-bold text-slate-900">Kurallar</h1>
+<p class="mt-2 text-sm text-slate-500">Kesinleşen ticari model. Bu sayfa bilgilendirme amaçlıdır.</p>
+@foreach ([
+    'Ürünler ve portföy' => ['AidatCep Temel: yalnızca tek apartman yöneten müşteri için süresiz ücretsiz kullanım.', 'AidatCep Apartman Plus: apartman bazlı, daire sayısına göre fiyatlanan yazılım aboneliği.', 'Birden fazla apartman bulunan hesapta her apartmanın geçerli Plus hakkı bulunmalıdır. Süresi biten apartmanlar portföyde sayılmaya devam eder.', 'Ayrı Çoklu Yönetim ürünü, kapasite ücreti veya 5 apartman sınırı yoktur.'],
+    'Deneme' => ['İlk apartman Temel ile başlar; müşteri istediğinde bir aylık Plus denemesini başlatabilir veya doğrudan ücretli abonelik alabilir.', 'Deneme apartmana bağlıdır. Deneme veya ücretli Plus kullanımından sonra tekrar deneme verilmez; devir ve kurulum yenileme hakkı sıfırlamaz.', 'Bir ay, mevcut aylık abonelik tarih hesabıyla takvim ayı olarak hesaplanır.', 'Deneme ve geçiş süreleri satış siparişi, tahsilat, fatura veya satış belgesi kabulü oluşturmaz.'],
+    'Apartman edinme ve onay' => ['İkinci apartman edinilirken mevcut tek apartmanda hiç Plus kullanılmamışsa bir ay deneme, önceki Plus süresi bitmişse üç gün geçiş verilir. Geçerli deneme veya ücretli dönem değiştirilmez.', 'Yeni/devralınan apartmanın kullanılmamış deneme hakkı varsa çoklu portföye katılırken bir ay deneme açılır. Mevcut dönemleri ve kullanılmış hak geçmişi korunur.', 'Üç gün geçiş, gerçekten tek apartmandan iki apartmana geçiş içindir; ömür boyu tek kullanımlık değildir. Normal bitiş, kurulum yenileme veya üçüncü ve sonraki edinimlerde verilmez.', 'Oluşturma veya devir kabulünden önce apartmanların süreleri, ödeme tarihleri ve aylık/yıllık ücretleri birlikte gösterilir. Müşteri onaylamazsa kullanım hakları değişmez.'],
+    'Süre sonu ve erişim' => ['Tek apartmanı bulunan müşteri süre sonunda Temel kullanımına dönebilir.', 'Birden fazla apartmanda süresi biten apartmanın yönetimi kısıtlanır; diğerlerinin geçerli hakları korunur. Yeni apartman edinimi, süresi biten tüm apartmanlar yenilenene kadar kapanır.', 'Tüm süreler bitse bile bir apartman ücretsiz seçilemez. Yalnızca hesapta tek apartman varsa Temel uygulanır.', 'Apartmanlar pasife alınmaz. Mali kayıtlar, malik ve kiracı erişimleri korunur.'],
+    'Yönetim devri' => ['Devir edinimi, yeni apartman oluşturmayla aynı ticari değerlendirmeye tabidir. Hiç apartmanı olmayan devralan Temel kullanabilir.', 'Kısıtlı apartman devredilmeden önce Plus aboneliği yenilenmelidir.', 'Parola, teklif, kabul ve yönetim geçmişi mekanizmaları korunur. ABN ve mevcut kullanım süreleri apartmana bağlı kalır. Geçmiş sipariş, ödeme, fatura ve sözleşmeler eski müşteride kalır.'],
+    'Sipariş ve ödemeler' => ['Her apartmanın ABN numarası kalıcıdır. Her satın alma/uzatma bağımsız sipariştir; faturalar ve satış belgeleri siparişe bağlıdır.', 'Deneme sırasında ödeme onaylanırsa ücretli dönem mevcut geçerli kullanım süresinin sonuna eklenir.', 'Toplu ödeme bu çalışmanın kapsamında değildir.'],
+] as $title => $rules)
+<section class="mt-5 rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-lg font-semibold">{{ $title }}</h2><ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">@foreach ($rules as $rule)<li>{{ $rule }}</li>@endforeach</ul></section>
+@endforeach
 @endsection

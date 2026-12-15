@@ -29,11 +29,19 @@ class ManagementOfferController extends Controller
         $user = $request->user();
         $apartment = $offer->apartment;
 
+        $acquisition = app(\App\Support\PortfolioAcquisition::class);
+        $draft = [];
+        $preview = $acquisition->preview($user, $draft, $apartment);
+        if ($quota->hasRoomForManagement($user) && ($response = $acquisition->response($request, $preview, $draft, $offer))) return $response;
+
         $blocked = false;
 
-        DB::transaction(function () use ($offer, $user, $apartment, $quota, &$blocked) {
+        DB::transaction(function () use ($offer, $user, $apartment, $quota, $request, $acquisition, &$blocked) {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            $apartment = Apartment::whereKey($offer->apartment_id)->lockForUpdate()->firstOrFail();
+            $ids = app(\App\Support\ManagementCapacity::class)->owned($user)->pluck('apartments.id')->push($offer->apartment_id)->unique()->sort();
+            $lockedApartments = Apartment::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $apartment = $lockedApartments->firstWhere('id', $offer->apartment_id);
+            abort_unless($apartment, 404);
             abort_unless($apartment->is_active, 403);
             $locked = ManagementOffer::query()->whereKey($offer->id)->lockForUpdate()->first();
 
@@ -46,7 +54,7 @@ class ManagementOfferController extends Controller
             abort_unless($membership && $membership->pivot->is_active, 403);
             abort_unless($sender && ($sender->isAdmin() || $apartment->managers()->whereKey($sender->id)->exists()), 403);
             abort_unless(app(\App\Support\ManagementCapacity::class)->allows($sender, $apartment), 403,
-                'Bu apartmanın yönetim devri için mevcut yöneticinin AidatCep Çoklu Yönetim aboneliğini yeniden başlatması gerekir.');
+                'Bu apartmanın yönetim devri için önce Plus aboneliği yenilenmelidir.');
 
             if (! $quota->hasRoomForManagement($user)) {
                 $locked->update([
@@ -58,7 +66,10 @@ class ManagementOfferController extends Controller
                 return;
             }
 
+            $preview = $acquisition->preview($user, [], $apartment);
+            $acquisition->assertConfirmed($request, $preview);
             app(ManagementTransfer::class)->complete($apartment, $user, $locked);
+            $acquisition->apply($user, $apartment, $preview);
         });
 
         if ($blocked) {

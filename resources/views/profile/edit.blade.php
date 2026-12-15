@@ -75,13 +75,7 @@
                 @endif
             </section>
 
-            @if ($remainingApartments === 0)
-                <section id="apartment-management" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:p-6" aria-labelledby="apartment-management-title">
-                    <h2 id="apartment-management-title" class="text-lg font-semibold text-emerald-950">AidatCep’te apartman yönetimi</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-emerald-900">Apartman oluşturma hakkı talep etmek için AidatCep’e e-posta gönderin. Hakkınız tanımlandığında apartman kurulumuna başlayabilirsiniz.</p>
-                    <a href="mailto:info@aidatcep.com" class="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">info@aidatcep.com</a>
-                </section>
-            @endif
+
         </div>
     </div>
     @php

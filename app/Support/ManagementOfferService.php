@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class ManagementOfferService
 {
-    public const OFFER_BLOCKED_MESSAGE = 'Bu kişinin yönetim hakkı dolu. Yönetici olabilmesi için kendisinin AidatCep ile iletişime geçmesi gerekir.';
+    public const OFFER_BLOCKED_MESSAGE = 'Bu kişinin portföyünde süresi bitmiş apartmanlar bulunuyor. Devralabilmesi için önce tümünün Plus aboneliğini yenilemesi gerekir.';
 
     public function __construct(private UserApartmentQuota $quota) {}
 
@@ -28,6 +28,7 @@ class ManagementOfferService
         return DB::transaction(function () use ($apartment, $user, $offeredBy) {
             $apartment = Apartment::whereKey($apartment->id)->lockForUpdate()->firstOrFail();
             abort_unless($apartment->is_active, 403);
+            abort_unless(app(ManagementCapacity::class)->allows($offeredBy, $apartment), 403, 'Kısıtlı apartmanın devri için önce Plus aboneliğini yenileyin.');
             abort_unless($offeredBy->isAdmin() || $apartment->managers()->whereKey($offeredBy->id)->exists(), 403);
             $membership = $apartment->members()->whereKey($user->id)->first();
             if (! $membership || ! $membership->pivot->is_active) {

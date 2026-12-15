@@ -276,10 +276,11 @@ class SubscriptionCheckout
         $apartmentIds = $subscription->items()->pluck('apartment_id');
         $anchor = SubscriptionItem::query()
             ->whereIn('apartment_id', $apartmentIds)
-            ->where('plan', SubscriptionItem::PLAN_PAID)
-            ->where('status', SubscriptionItem::STATUS_ACTIVE)
+            ->plusPeriod()
             ->where('expires_at', '>', now())
             ->max('expires_at');
+
+        Apartment::query()->whereIn('id', $apartmentIds)->whereNull('plus_first_used_at')->update(['plus_first_used_at' => now()]);
 
         $startedAt = $anchor ? Carbon::parse($anchor) : now();
         $expiresAt = $subscription->period === 'yearly'

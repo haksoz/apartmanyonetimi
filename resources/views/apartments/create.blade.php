@@ -27,7 +27,7 @@
                     <input type="number" id="unit-count" name="unit_count" value="{{ old('unit_count') }}" min="1" aria-describedby="unit-count-help" class="mt-1 block w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm" required>
                     @error('unit_count') <div class="mt-1 text-sm text-red-600">{{ $message }}</div> @enderror
                 </div>
-                <p id="unit-count-help" class="col-span-full text-xs leading-relaxed text-slate-600">Daireler ve hesapları otomatik oluşturulur. Temel kullanım ücretsizdir. 101 ve üzeri daireli apartmanlarda ücretli abonelik daire başına hesaplanır.</p>
+                <p id="unit-count-help" class="col-span-full text-xs leading-relaxed text-slate-600">Daireler ve hesapları otomatik oluşturulur. Tek apartmanda Temel kullanım ücretsizdir. Başka apartmanınız varsa oluşturma öncesinde tüm apartmanların Plus süreleri ve ücretleri gösterilir. 101 ve üzeri daireli apartmanlarda ücretli abonelik daire başına hesaplanır.</p>
                 @php
                     $provinces = explode(',', 'Adana,Adıyaman,Afyonkarahisar,Ağrı,Amasya,Ankara,Antalya,Artvin,Aydın,Balıkesir,'
                         . 'Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,'

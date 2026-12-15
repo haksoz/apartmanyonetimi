@@ -31,11 +31,6 @@
             <textarea id="customer-address" name="address" required maxlength="400" rows="3" autocomplete="street-address" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm">{{ old('address') }}</textarea>
             @error('address')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
         </div>
-        <div>
-            <label for="customer-quota" class="block text-sm font-medium text-slate-700">Apartman oluşturma limiti *</label>
-            <input id="customer-quota" name="max_apartments" type="number" value="{{ old('max_apartments', 1) }}" min="1" max="1000" required class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm">
-            @error('max_apartments')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
-        </div>
         <div class="grid gap-4 sm:grid-cols-2">
             <div>
                 <label for="customer-password" class="block text-sm font-medium text-slate-700">Parola *</label>
