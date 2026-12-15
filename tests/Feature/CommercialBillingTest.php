@@ -54,23 +54,20 @@ class CommercialBillingTest extends TestCase
         $this->actingAs($user)
             ->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->get(route('reports.due-collection'))
-            ->assertForbidden()
-            ->assertViewIs('reports.unavailable')
-            ->assertSee('Bu rapor şu an kullanılamıyor')
-            ->assertViewMissing('matrix');
+            ->assertOk();
 
         $this->assertFalse(FeatureGate::allows($apartment, 'report_pdf', $user));
         $this->assertFalse(FeatureGate::allows($apartment, 'auto_dues', $user));
     }
 
-    public function test_free_apartment_cannot_access_advanced_reports_or_their_exports(): void
+    public function test_free_apartment_can_view_reports_but_cannot_export_them(): void
     {
         $user = User::factory()->withBankTransfer()->create();
         $apartment = $this->own($user, ['name' => 'Ücretsiz Rapor Kontrolü', 'unit_count' => 8, 'billing_plan' => 'free']);
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
 
         foreach (['due-collection', 'overdue', 'annual-activity', 'budget', 'monthly-board'] as $report) {
-            $this->get(route('reports.'.$report))->assertForbidden()->assertViewIs('reports.unavailable');
+            $this->get(route('reports.'.$report))->assertOk();
             foreach (['pdf', 'excel'] as $type) {
                 $this->get(route('reports.'.$report.'.export', ['type' => $type]))
                     ->assertForbidden()->assertViewIs('reports.unavailable')->assertHeaderMissing('Content-Disposition');

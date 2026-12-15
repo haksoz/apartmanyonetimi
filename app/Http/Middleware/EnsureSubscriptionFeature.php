@@ -25,6 +25,12 @@ class EnsureSubscriptionFeature
             return $next($request);
         }
 
+        // Existing plans remain readable; creation, changes and generation still require the feature.
+        if ($request->isMethod('GET') && ! $request->boolean('edit') && ! $request->boolean('new') && $request->routeIs('due-plans.index', 'due-plans.show',
+            'due-plans.period-detail', 'expense-plans.show', 'assessment-plans.show', 'assessment-plans.installment-detail')) {
+            return $next($request);
+        }
+
         if (! \App\Support\FeatureGate::allows($apartment, $feature, $user)) {
             if (str_starts_with($feature, 'report_')) {
                 return response()->view('reports.unavailable', [], 403);

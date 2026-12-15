@@ -40,8 +40,9 @@
         </div>
 
         <h2 id="ucretli-apartman-aboneligi" class="scroll-mt-24 text-2xl font-extrabold text-slate-950 mb-3">AidatCep Apartman Plus</h2>
-        <p class="mb-3 text-slate-600">Otomatik aidat planı, gider dağıtımı ve gelişmiş raporları ihtiyacınız olan apartmanda kullanın. Ücretli apartman aboneliği bedeli, apartmanınızdaki daire sayısına ve seçilen abonelik dönemine göre belirlenir.</p>
+        <p class="mb-3 text-slate-600">Gelişmiş özellikleri ihtiyacınız olan apartmanda kullanın. Ücretli apartman aboneliği bedeli, apartmanınızdaki daire sayısına ve seçilen abonelik dönemine göre belirlenir.</p>
         <p class="mb-4 text-sm font-medium text-slate-600">Fiyatlara KDV dahil değildir.</p>
+        @include('partials.paid-usage-benefits', ['benefitsClass' => 'mb-5 list-disc space-y-1 pl-5 text-sm text-slate-700'])
         <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
             <div class="overflow-x-auto">
                 <table aria-labelledby="ucretli-apartman-aboneligi" class="w-full text-sm">
@@ -73,7 +74,7 @@
             <li>101 ve üzeri daireli apartmanlarda birim fiyat toplam daire sayısına uygulanır. Özel teklif alınması gerekmez.</li>
             <li>Her apartmanın ücretli abonelik ve sipariş işlemleri ayrı yürütülür.</li>
             <li>Yenileme, yeni bir sipariş oluşturularak yapılır.</li>
-            <li>Birden fazla apartmanı tek hesapla yönetmek için <a href="#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">AidatCep Çoklu Yönetim</a> hazırlanıyor.</li>
+            <li>Birden fazla apartmanı tek hesapla yönetmek için <a href="#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">AidatCep Çoklu Yönetim</a> aboneliğini inceleyin.</li>
         </ul>
 
         <section id="kartla-odeme" aria-labelledby="kartla-odeme-baslik" class="mt-8 scroll-mt-24 rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8">
@@ -95,14 +96,19 @@
             <dl class="mt-6 grid gap-3 sm:grid-cols-2">
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                     <dt class="text-sm font-semibold text-slate-900">Aylık</dt>
-                    <dd class="mt-1 text-sm text-slate-600">Fiyat henüz belirlenmedi</dd>
+                    <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $formatTariff($multiQuotes['monthly']['net_amount']) }} + KDV</dd>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                     <dt class="text-sm font-semibold text-slate-900">Yıllık</dt>
-                    <dd class="mt-1 text-sm text-slate-600">Fiyat henüz belirlenmedi</dd>
+                    <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $formatTariff($multiQuotes['yearly']['net_amount']) }} + KDV</dd>
                 </div>
             </dl>
-            <p class="mt-4 text-sm font-medium text-slate-600">Bu aboneliği hazırlıyoruz. Henüz satışa açılmadı.</p>
+            <p class="mt-3 text-sm text-slate-500">Fiyatlara KDV dahil değildir. Toplam 5 apartman yönetim hakkı sağlar; Apartman Plus özellikleri ayrıca satın alınır.</p>
+            @if ($multiSalesOpen)
+                <a href="{{ route('subscriber.subscriptions.create', ['product' => \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT]) }}" class="mt-4 inline-flex rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Abonelik seçeneklerini incele</a>
+            @else
+                <p class="mt-4 text-sm font-medium text-slate-600">AidatCep Çoklu Yönetim şu anda satışa kapalı.</p>
+            @endif
         </section>
     </div>
 </main>

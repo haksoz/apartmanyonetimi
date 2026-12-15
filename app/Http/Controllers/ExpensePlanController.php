@@ -326,6 +326,10 @@ class ExpensePlanController extends Controller
 
     private function authorizeFeature($apartment): void
     {
+        if (request()->isMethod('GET') && request()->routeIs('expense-plans.show')) {
+            return;
+        }
+
         if (! FeatureGate::allows($apartment, 'expense_plans') && ! auth()->user()?->isAdmin()) {
             abort(403, 'Gider planlama özelliği bu apartman için aktif değil.');
         }

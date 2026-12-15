@@ -17,6 +17,7 @@
             'Abonelik numarası kalıcıdır.',
             'Her satın alma ve yenileme için yeni sipariş oluşturulur.',
             'İki abonelik ürünü birbirinden bağımsızdır.',
+            'AidatCep Çoklu Yönetim ve ilave apartman hakları yalnızca yönetim kapasitesi içindir; Apartman Plus özelliklerini açmaz.',
             'Her apartman için ücretli abonelik ayrı satın alınır.',
         ],
         'Aboneliklerin Sona Ermesi' => [
@@ -32,6 +33,12 @@
             'Apartman aboneliği apartmana bağlı kalır.',
             'AidatCep Çoklu Yönetim üye hesabında kalır.',
             'Geçmiş sipariş, ödeme, fatura ve sözleşmeler satın alan müşteriye bağlı kalır.',
+        ],
+        'Özellik Erişimi' => [
+            'Apartmana ait özelliklerin AidatCep Temel veya yalnızca AidatCep Apartman Plus kapsamında olması Fiyat ve özellikler ekranından belirlenir.',
+            'Özellik kapsamı değişiklikleri mevcut apartmanlara da uygulanır.',
+            'Plus erişimi bittiğinde geçmiş mali kayıtlar ve planlar silinmez. Mevcut planlar incelenebilir; yeni planlama ve üretim işlemleri ilgili özellik hakkını gerektirir.',
+            'Raporları ekranda görüntüleme ile PDF ve Excel dışa aktarma hakları ayrı yönetilir.',
         ],
         'Sözleşme ve Belgeler' => [
             'Tek üyelik sözleşmesi bütün üyelik ve kullanım şekillerini kapsar.',

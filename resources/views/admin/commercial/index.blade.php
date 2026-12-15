@@ -188,26 +188,42 @@
 
         <section class="rounded-xl border border-slate-200 bg-white p-6">
             <h2 class="text-lg font-semibold text-slate-900">Özellik erişimi</h2>
-            <div class="mt-4 divide-y divide-slate-100">
-                @foreach ($features as $feature)
-                    <form id="commercial-feature-{{ $feature->id }}" data-commercial-save method="POST" action="{{ route('admin.commercial.features.update', $feature) }}" class="flex items-center justify-between gap-4 py-3">
-                        @csrf
-                        @method('PATCH')
-                        <div>
-                            <div class="text-sm font-medium text-slate-900">{{ $feature->name }}</div>
-                            <div class="text-xs text-slate-500">{{ $feature->key }}</div>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <select name="access" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                                <option value="free" {{ $feature->access === 'free' ? 'selected' : '' }}>Ücretsiz</option>
-                                <option value="paid" {{ $feature->access === 'paid' ? 'selected' : '' }}>Ücretli</option>
-                            </select>
-                            <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Kaydet</button>
-                            @include('admin.commercial.partials.save-feedback', ['formId' => 'commercial-feature-'.$feature->id])
-                        </div>
-                    </form>
-                @endforeach
-            </div>
+            <p class="mt-2 text-sm text-slate-600">Bu ayarlar apartmana bağlıdır. AidatCep Apartman Plus bütün bu özelliklere erişir; aşağıdan AidatCep Temel kapsamını belirleyebilirsiniz.</p>
+            <p class="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Değişiklik mevcut apartmanlara da hemen uygulanır. Yalnız Apartman Plus seçimi Temel apartmanlarda ilgili işlemi kapatır. Geçmiş borç, tahsilat ve gider kayıtları silinmez.</p>
+            <div class="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">AidatCep Çoklu Yönetim yalnızca toplam 5 apartman yönetim kapasitesi sağlar. Apartman Plus özelliklerini açmaz. +1 apartman hakkı da yalnızca kapasite içindir; henüz satışta değildir.</div>
+            @foreach ($featureGroups as $group => $rows)
+                <h3 class="mt-6 border-b border-slate-200 pb-2 font-semibold text-slate-900">{{ $group }}</h3>
+                <div class="divide-y divide-slate-100">
+                    @foreach ($rows as $row)
+                        @php($feature = $row['feature'])
+                        <form id="commercial-feature-{{ $feature->id }}" data-commercial-save data-feature-access="{{ $feature->access }}" method="POST" action="{{ route('admin.commercial.features.update', $feature) }}" class="flex flex-wrap items-center justify-between gap-3 py-4">
+                            @csrf
+                            @method('PATCH')
+                            <div class="min-w-0 flex-1 basis-64">
+                                <div class="text-sm font-semibold text-slate-900">{{ $row['title'] }}</div>
+                                <p class="mt-1 text-xs text-slate-500">{{ $row['description'] }}</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <select name="access" aria-label="{{ $row['title'] }} erişimi" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                    <option value="free" @selected($feature->access === 'free')>Temel ve Apartman Plus</option>
+                                    <option value="paid" @selected($feature->access === 'paid')>Yalnız Apartman Plus</option>
+                                </select>
+                                <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Kaydet</button>
+                                @include('admin.commercial.partials.save-feedback', ['formId' => 'commercial-feature-'.$feature->id])
+                            </div>
+                        </form>
+                    @endforeach
+                </div>
+            @endforeach
+            @if ($unmanagedFeatures->isNotEmpty())
+                <details class="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <summary class="cursor-pointer font-semibold text-slate-700">Ayrıca değerlendirilecek özellikler ({{ $unmanagedFeatures->count() }})</summary>
+                    <p class="mt-2 text-sm text-slate-500">Bu kayıtlar henüz bu sayfadaki ürün erişim ayarlarına bağlı değildir. Buradan ücretsiz veya Plus kapsamına alınamaz; mevcut işleyişleri korunur.</p>
+                    <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                        @foreach ($unmanagedFeatures as $feature)<li>{{ $feature->name }}</li>@endforeach
+                    </ul>
+                </details>
+            @endif
         </section>
     </div>
     <script>
@@ -230,6 +246,12 @@
             form.addEventListener('submit', async function (event) {
                 event.preventDefault();
                 if (saving) return;
+                if (form.dataset.featureAccess !== undefined && form.elements.access.value !== form.dataset.featureAccess) {
+                    const warning = form.elements.access.value === 'paid'
+                        ? 'Bu özellik mevcut AidatCep Temel apartmanlarda da hemen kapanacak. Geçmiş mali kayıtlar silinmez. Değişiklik kaydedilsin mi?'
+                        : 'Bu özellik mevcut AidatCep Temel apartmanlara da hemen açılacak. Değişiklik kaydedilsin mi?';
+                    if (!window.confirm(warning)) return;
+                }
                 const data = new FormData(form);
                 // form.elements also includes price inputs located in other table cells.
                 const controls = Array.from(form.elements).map(input => [input, input.disabled]);
@@ -254,6 +276,7 @@
                         document.querySelector('[data-commercial-campaigns]').prepend(item);
                         form.reset();
                     }
+                    if (form.dataset.featureAccess !== undefined) form.dataset.featureAccess = data.get('access');
                     show('✓ Kaydedildi');
                 } catch (error) {
                     show('Kayıt sonucu doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.', true);
