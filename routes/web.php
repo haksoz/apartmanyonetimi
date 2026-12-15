@@ -485,6 +485,8 @@ Route::prefix('subscriber')->name('subscriber.')->middleware(['auth'])->group(fu
             Route::get('/', [SubscriberSubscriptionController::class, 'index'])->name('index');
             Route::get('create', [SubscriberSubscriptionController::class, 'create'])->name('create');
             Route::post('/', [SubscriberSubscriptionController::class, 'store'])->name('store');
+            Route::get('permanent/{permanent}', [SubscriberSubscriptionController::class, 'detail'])->name('detail');
+            Route::get('{subscription}/invoice.xml', [SubscriberSubscriptionController::class, 'invoiceXml'])->name('invoice-xml');
             Route::get('{subscription}/receipt', [SubscriberSubscriptionController::class, 'receipt'])->name('receipt');
             Route::post('{subscription}/card', [SubscriberCardPaymentController::class, 'start'])->middleware('throttle:10,1')->name('card.start');
             Route::get('{subscription}/card', [SubscriberCardPaymentController::class, 'show'])->name('card');

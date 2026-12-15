@@ -21,6 +21,37 @@ class HeaderNotifications
             ];
         }
 
+        if (! $user->isAdminPanelUser() && app(SubscriberMenu::class)->showsCommerce($user)) {
+            $pending = $user->subscriptions()->commercial()->numberedOrder()
+                ->where('status', \App\Models\UserSubscription::STATUS_PENDING)
+                ->whereNull('checkout_abandoned_at')->latest('id')->limit(5)->get();
+            foreach ($pending as $order) {
+                $state = $order->payment_method === 'kredi_kartı'
+                    ? app(\App\Support\Paytr\PaymentState::class)->forOrder($order) : null;
+                $notifications[] = [
+                    'title' => $state['title'] ?? ($order->hasPaymentProof() ? 'Ödeme onayı bekleniyor' : 'Ödeme bekleniyor'),
+                    'message' => $order->order_number.' · '.$order->productLabel(),
+                    'url' => $state ? route('subscriber.subscriptions.card-result', $order) : route('subscriber.subscriptions.receipt', $order),
+                    'action' => 'Siparişi incele',
+                ];
+            }
+            $paid = $user->subscriptions()->commercial()->numberedOrder()
+                ->where('status', \App\Models\UserSubscription::STATUS_ACTIVE)->where('is_active', true)
+                ->where('expires_at', '>', now())->with('items.apartmentSubscription')->get();
+            foreach ($paid->groupBy(fn ($order) => $order->subscription_id ?: ($order->items->first()?->apartment_subscription_id ?: 'order-'.$order->id)) as $group) {
+                $last = $group->sortByDesc('expires_at')->first();
+                if ($last->expires_at->gt(now()->addDays(7))) {
+                    continue;
+                }
+                $notifications[] = [
+                    'title' => 'Aboneliğinizin süresi yakında doluyor',
+                    'message' => $last->productLabel().' · '.$last->expires_at->format('d.m.Y'),
+                    'url' => $last->subscription_id ? route('subscriber.subscriptions.detail', $last->subscription_id) : route('subscriber.subscriptions.receipt', $last),
+                    'action' => 'Aboneliği incele',
+                ];
+            }
+        }
+
         if (! $apartment || ! $canManage || $apartment->nextSetupStep()) {
             return $notifications;
         }

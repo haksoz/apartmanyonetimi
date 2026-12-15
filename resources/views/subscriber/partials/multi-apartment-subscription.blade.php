@@ -17,13 +17,16 @@
         @endif
     </div>
     <p class="mt-2 text-sm text-slate-600">Tek hesabınızla toplam {{ \App\Support\MultiApartmentManagement::LIMIT }} apartmana kadar yönetim.</p>
+    @if (($displayMultiOrder ?? $multiApartmentPending)?->subscription)
+        <p class="mt-2 font-mono text-xs text-slate-500">{{ ($displayMultiOrder ?? $multiApartmentPending)->subscription->subscription_no }}</p>
+    @endif
     @if ($displayMultiOrder)
         <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div><dt class="text-xs text-slate-500">Abonelik dönemi</dt><dd class="font-semibold text-slate-900">{{ $displayMultiOrder->period === 'yearly' ? 'Yıllık' : 'Aylık' }}</dd></div>
-            <div><dt class="text-xs text-slate-500">{{ $multiApartmentNext && ! $multiApartmentCoverage ? 'Başlangıç tarihi' : 'Abonelik bitişi' }}</dt><dd class="font-semibold text-slate-900">{{ ($multiApartmentNext && ! $multiApartmentCoverage ? $multiApartmentNext->started_at : ($multiRenewalEnd ?? $displayMultiOrder->expires_at))?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
+            <div><dt class="text-xs text-slate-500">{{ $multiApartmentNext && ! $multiApartmentCoverage ? 'Başlangıç tarihi' : 'Mevcut dönem bitişi' }}</dt><dd class="font-semibold text-slate-900">{{ ($multiApartmentNext && ! $multiApartmentCoverage ? $multiApartmentNext->started_at : $displayMultiOrder->expires_at)?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
         </dl>
         @if ($multiApartmentNext && $multiApartmentCoverage)
-            <p class="mt-2 text-xs text-slate-600">Sonraki dönem {{ $multiApartmentNext->started_at->format('d.m.Y') }} tarihinde başlayacak.</p>
+            <p class="mt-2 text-xs text-slate-600">Sonraki ödenmiş dönem: {{ $multiApartmentNext->started_at->format('d.m.Y') }} – {{ $multiApartmentNext->expires_at?->format('d.m.Y') }}. Toplam ücretli kullanım bitişi: {{ $multiRenewalEnd?->format('d.m.Y') }}.</p>
         @endif
         @if ($multiRenewSoon)
             <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
@@ -37,7 +40,7 @@
             <p class="mt-2 text-xs text-slate-500">Yeni dönem mevcut abonelik bitişiniz olan {{ $multiRenewalEnd->format('d.m.Y') }} tarihinden itibaren, ödeme onayıyla başlar.</p>
         @endif
         <div class="mt-3 flex flex-wrap gap-2">
-            <a href="{{ route('subscriber.subscriptions.receipt', $displayMultiOrder) }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Abonelik ayrıntıları</a>
+            <a href="{{ ($displayMultiOrder->subscription ? route('subscriber.subscriptions.detail', $displayMultiOrder->subscription) : route('subscriber.subscriptions.receipt', $displayMultiOrder)) }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Abonelik ayrıntıları</a>
             @if ($canStartMultiApartmentCheckout && ! $multiApartmentPending)
                 <a href="{{ route('subscriber.subscriptions.create', ['product' => $multiProduct, 'period' => $displayMultiOrder->period]) }}" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">{{ $multiApartmentCoverage || $multiApartmentNext ? 'Aboneliği Uzat' : 'Aboneliği Yeniden Başlat' }}</a>
             @endif
@@ -66,7 +69,7 @@
     @endif
     @if ($multiApartmentPending)
         <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
-            <p class="font-semibold">Ödeme bekleniyor</p>
+            <p class="font-semibold">{{ $multiApartmentPending->hasPaymentProof() ? 'Onay bekleniyor' : 'Ödeme bekleniyor' }}</p>
             <a href="{{ route('subscriber.subscriptions.receipt', $multiApartmentPending) }}" class="mt-1 inline-block font-semibold underline">Sipariş Detayları</a>
         </div>
     @endif

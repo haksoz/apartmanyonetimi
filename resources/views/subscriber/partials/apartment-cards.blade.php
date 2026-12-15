@@ -8,6 +8,9 @@
             }
             $active = $apartment->commercial_active;
             $pending = $apartment->commercial_pending;
+            $cardPending = $apartment->commercial_card_pending;
+            $nextPeriod = $apartment->commercial_next;
+            $permanent = ($active ?? $nextPeriod ?? $expired ?? $pending ?? $cardPending)?->apartmentSubscription ?? $apartment->commercial_permanent;
             $expired = $apartment->commercial_expired;
             $paidUntil = $apartment->commercial_coverage_end ?? $active?->expires_at;
             $ownActive = $active && (int) $active->subscription->user_id === (int) auth()->id();
@@ -17,7 +20,7 @@
             $monthly = $apartment->monthly_quote;
             $yearly = $apartment->yearly_quote;
             $needsQuote = ($monthly['requires_quote'] ?? false) && ! $active;
-            $canRenew = $apartment->can_purchase && ! $pending;
+            $canRenew = $apartment->can_purchase && ! $pending && ! $cardPending;
         @endphp
         <article data-apartment-card="{{ $apartment->id }}" @class([
             'min-w-0 rounded-2xl border bg-white p-4 shadow-sm sm:p-5',
@@ -48,13 +51,21 @@
                     </span>
                 @endif
             </div>
+            @if ($permanent)
+                <a href="{{ route('subscriber.subscriptions.detail', $permanent) }}" class="mt-2 inline-block font-mono text-xs font-semibold text-emerald-700 underline">{{ $permanent->subscription_no }} · Abonelik ayrıntıları</a>
+            @elseif ($apartment->subscription_no)
+                <p class="mt-2 font-mono text-xs text-slate-500">{{ $apartment->subscription_no }}</p>
+            @endif
             @if ($nextStep)
                 @include('subscriber.partials.apartment-setup-status')
             @elseif ($active)
                 <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-sm">
                     <div><dt class="text-xs text-slate-500">Abonelik dönemi</dt><dd class="font-semibold text-slate-900">{{ $active->subscription->period === 'yearly' ? 'Yıllık' : 'Aylık' }}</dd></div>
-                    <div><dt class="text-xs text-slate-500">Abonelik bitişi</dt><dd class="font-semibold text-slate-900">{{ $paidUntil?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">Mevcut dönem bitişi</dt><dd class="font-semibold text-slate-900">{{ $active->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
                 </dl>
+                @if ($nextPeriod)
+                    <p class="mt-2 text-xs text-slate-600">Sonraki ödenmiş dönem: {{ $nextPeriod->started_at?->format('d.m.Y') }} – {{ $nextPeriod->expires_at?->format('d.m.Y') }}. Toplam ücretli kullanım bitişi: {{ $paidUntil?->format('d.m.Y') }}.</p>
+                @endif
                 @if (! $ownActive)
                     <p class="mt-2 text-xs text-slate-500">Bu hizmet {{ $apartment->name }} için {{ $active->subscription->user?->name }} tarafından satın alınmıştır.</p>
                 @endif
@@ -71,6 +82,12 @@
                 <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
                     <p class="font-semibold">Ücretli aboneliğiniz sona erdi.</p>
                     <p class="mt-1">AidatCep'i ücretsiz kullanmaya devam edebilirsiniz. Ücretli özelliklerden yeniden yararlanmak için aboneliğinizi başlatabilirsiniz.</p>
+                </div>
+            @endif
+            @if ($cardPending)
+                <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+                    <p class="font-semibold">Kartla ödeme işleminiz var</p>
+                    <a href="{{ route('subscriber.subscriptions.card-result', $cardPending->subscription) }}" class="mt-1 inline-block font-semibold underline">Ödeme durumunu görüntüle</a>
                 </div>
             @endif
             @if ($pending)
@@ -100,7 +117,7 @@
                     <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Aboneliği Uzat</a>
                 @endif
             </div>
-            @if (! $nextStep && ! $active && ! $pending && $apartment->can_purchase)
+            @if (! $nextStep && ! $active && ! $pending && ! $cardPending && $apartment->can_purchase)
                 <section class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                     <h4 class="text-sm font-semibold text-emerald-950">{{ \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] }}</h4>
                     @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 grid list-disc gap-x-4 gap-y-1 pl-4 text-xs leading-relaxed text-emerald-900 sm:grid-cols-2'])

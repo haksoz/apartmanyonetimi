@@ -35,18 +35,75 @@ use Illuminate\Validation\ValidationException;
 
 class SubscriberSubscriptionController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $filters = $request->validate([
+            'product' => ['nullable', Rule::in(array_keys(UserSubscription::PRODUCT_LABELS))],
+            'status' => ['nullable', Rule::in([UserSubscription::STATUS_PENDING, UserSubscription::STATUS_ACTIVE, UserSubscription::STATUS_CANCELLED])],
+        ]);
+        $productFilter = $filters['product'] ?? '';
+        $statusFilter = $filters['status'] ?? '';
         $subscriptions = auth()->user()
             ->subscriptions()
             ->commercial()
             ->numberedOrder()
             ->whereNull('checkout_abandoned_at')
-            ->with(['items', 'package'])
+            ->with(['items.apartmentSubscription', 'subscription', 'package', 'payments'])
+            ->when($productFilter !== '', fn ($query) => $query->where('product_code', $productFilter))
+            ->when($statusFilter !== '', fn ($query) => $query->where('status', $statusFilter))
             ->orderByDesc('created_at')
-            ->paginate(15);
+            ->orderByDesc('id')
+            ->paginate(15)->withQueryString();
 
-        return view('subscriber.subscriptions.index', compact('subscriptions'));
+        foreach ($subscriptions as $subscription) {
+            $subscription->setRelation('user', $request->user());
+            $subscription->list_payment_state = $subscription->payment_method === 'kredi_kartı'
+                ? app(PaymentState::class)->forOrder($subscription) : null;
+        }
+
+        return view('subscriber.subscriptions.index', compact('subscriptions', 'productFilter', 'statusFilter'));
+    }
+
+    public function detail(Request $request, Subscription $permanent)
+    {
+        $ownedOrders = $request->user()->subscriptions()->commercial()->numberedOrder()
+            ->whereNull('checkout_abandoned_at')
+            ->where(function ($query) use ($permanent) {
+                $query->where('subscription_id', $permanent->id)
+                    ->orWhereHas('items', fn ($items) => $items->where('apartment_subscription_id', $permanent->id));
+            });
+        $hasOwnOrder = (clone $ownedOrders)->exists();
+        $managesApartment = $permanent->apartment_id && $request->user()->apartments()
+            ->where('apartments.id', $permanent->apartment_id)
+            ->wherePivot('is_active', true)->wherePivot('role', 'owner')->exists();
+        abort_unless($hasOwnOrder || $managesApartment || (int) $permanent->user_id === (int) $request->user()->id, 404);
+
+        $orders = $ownedOrders->with(['items.apartmentSubscription', 'subscription', 'payments'])
+            ->latest('id')->paginate(15);
+        // Only public service periods are shared with a current manager; buyer records stay private.
+        $periods = $permanent->items()->where('plan', SubscriptionItem::PLAN_PAID)
+            ->where('status', SubscriptionItem::STATUS_ACTIVE)->whereNull('ended_at')
+            ->whereHas('subscription', fn ($query) => $query->where('is_active', true)->where('status', UserSubscription::STATUS_ACTIVE))
+            ->when(! $managesApartment, fn ($query) => $query->whereHas('subscription', fn ($order) => $order->where('user_id', $request->user()->id)))
+            ->orderBy('started_at')->get(['id', 'started_at', 'expires_at']);
+
+        return view('subscriber.subscriptions.detail', compact('permanent', 'orders', 'periods'));
+    }
+
+    public function invoiceXml(UserSubscription $subscription)
+    {
+        $this->authorizeSubscription($subscription);
+        $invoice = $subscription->invoice;
+        abort_unless($invoice && $invoice->xml_imported_at && filled($invoice->invoice_number) && $invoice->xml_content, 404);
+        $xml = base64_decode($invoice->xml_content, true);
+        abort_unless($xml !== false, 404);
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml',
+            'Content-Disposition' => 'attachment; filename="'.$invoice->trackingNumber().'.xml"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function create(Request $request, PriceQuote $prices)
@@ -348,7 +405,7 @@ class SubscriberSubscriptionController extends Controller
                 'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber']);
         }
 
-        $subscription->load(['items.apartment', 'items.apartmentSubscription', 'package', 'legalAcceptances.legalDocumentVersion']);
+        $subscription->load(['items.apartment', 'items.apartmentSubscription', 'package', 'invoice', 'legalAcceptances.legalDocumentVersion']);
         $cardPaymentState = $subscription->payment_method === 'kredi_kartı'
             ? app(PaymentState::class)->forOrder($subscription) : null;
         $accounts = BankAccount::active()->ordered()->get();

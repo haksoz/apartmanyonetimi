@@ -12,7 +12,7 @@ class SubscriberApartmentOverview
 {
     public function coverageFor(Apartment $apartment): array
     {
-        $items = $apartment->subscriptionItems()->with('subscription.user')->orderByDesc('id')->get();
+        $items = $apartment->subscriptionItems()->with(['subscription.user', 'apartmentSubscription'])->orderByDesc('id')->get();
         $active = $this->activeItem($items);
 
         return [
@@ -27,7 +27,7 @@ class SubscriberApartmentOverview
     {
         $coverage = SubscriptionItem::query()
             ->whereIn('apartment_id', $apartments->pluck('id'))
-            ->with('subscription.user')
+            ->with(['subscription.user', 'apartmentSubscription'])
             ->orderByDesc('id')
             ->get()
             ->groupBy('apartment_id');
@@ -41,10 +41,20 @@ class SubscriberApartmentOverview
             })
             ->pluck('id');
 
-        $apartments->each(function (Apartment $apartment) use ($coverage, $prices, $ownerIds) {
+        $apartments->each(function (Apartment $apartment) use ($coverage, $prices, $ownerIds, $user) {
             $items = $coverage->get($apartment->id, collect());
             $active = $this->activeItem($items);
             $apartment->setAttribute('commercial_active', $active);
+            $apartment->setAttribute('commercial_permanent', $items->first(fn ($item) => $item->apartmentSubscription !== null)?->apartmentSubscription);
+            $apartment->setAttribute('commercial_next', $items->filter(fn ($item) =>
+                $item->plan === SubscriptionItem::PLAN_PAID && $item->status === SubscriptionItem::STATUS_ACTIVE
+                && $item->started_at?->isFuture() && $item->subscription?->is_active
+                && $item->subscription->status === UserSubscription::STATUS_ACTIVE)->sortBy('started_at')->first());
+            $apartment->setAttribute('commercial_card_pending', $items->first(fn ($item) =>
+                $item->subscription?->isPending() && $item->subscription->payment_method === 'kredi_kartı'
+                && ! $item->subscription->checkout_abandoned_at
+                && (int) $item->subscription->user_id === (int) $user->id));
+
             $apartment->setAttribute('commercial_pending', $this->pendingItem($items));
             $apartment->setAttribute('commercial_expired', $this->expiredItem($items));
             $apartment->setAttribute('commercial_coverage_end', $this->paidCoverageEnd($items, $active));

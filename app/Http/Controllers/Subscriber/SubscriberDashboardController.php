@@ -50,7 +50,7 @@ class SubscriberDashboardController extends Controller
         $latestQuotaRequest = $managedApartments->isNotEmpty()
             ? ApartmentQuotaRequest::query()->where('user_id', $user->id)->latest('id')->first()
             : null;
-        $multiApartmentOrders = MultiApartmentManagement::orders($user)->latest('id')->get();
+        $multiApartmentOrders = MultiApartmentManagement::orders($user)->with('subscription')->latest('id')->get();
         $multiApartmentPending = $multiApartmentOrders->first(fn ($order) => $order->isPending() && ! $order->checkout_abandoned_at);
         $paidMultiApartmentOrders = $multiApartmentOrders->filter(fn ($order) => $order->is_active && $order->status === UserSubscription::STATUS_ACTIVE);
         $multiApartmentCoverage = $paidMultiApartmentOrders->filter(fn ($order) => $order->isCovering())->sortByDesc('expires_at')->first();

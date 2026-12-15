@@ -6,7 +6,7 @@
     @php
         $active = $apartment->commercial_active;
         $expired = $apartment->commercial_expired;
-        $pendingOrder = $apartment->commercial_pending?->subscription;
+        $pendingOrder = ($apartment->commercial_pending ?? $apartment->commercial_card_pending)?->subscription;
         $ownPending = $pendingOrder && (int) $pendingOrder->user_id === (int) auth()->id();
         $monthly = $apartment->monthly_quote;
         $yearly = $apartment->yearly_quote;
@@ -30,7 +30,9 @@
             'Abonelik numarası' => $apartment->subscription_no,
             'Paket' => $active ? $periodLabel : null,
             'Dönem başlangıcı' => $active?->started_at?->format('d.m.Y'),
-            'Dönem bitişi' => $active ? ($paidUntil?->format('d.m.Y') ?? 'Süresiz') : null,
+            'Mevcut dönem bitişi' => $active ? ($active->expires_at?->format('d.m.Y') ?? 'Süresiz') : null,
+            'Sonraki ödenmiş dönem başlangıcı' => $apartment->commercial_next?->started_at?->format('d.m.Y'),
+            'Toplam ücretli kullanım bitişi' => $active && $paidUntil?->gt($active->expires_at) ? $paidUntil->format('d.m.Y') : null,
             'Son ücretli bitiş' => $active ? null : $expired?->expires_at?->format('d.m.Y'),
         ];
     @endphp
@@ -158,7 +160,7 @@
 
             @if ($canPurchase)
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="inline-flex rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">{{ ($active || $expired) ? 'Yenile' : 'Ücretliye Geç' }}</a>
+                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="inline-flex rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">{{ $active ? 'Aboneliği Uzat' : ($expired ? 'Aboneliği Yeniden Başlat' : 'AidatCep Apartman Plus Satın Al') }}</a>
                 </div>
             @endif
         </section>

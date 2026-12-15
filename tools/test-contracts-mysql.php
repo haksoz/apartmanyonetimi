@@ -81,6 +81,7 @@ try {
         'tests/Feature/DashboardSubscriptionTest.php',
         'tests/Feature/PlanReminderTest.php',
         'tests/Feature/Subscriber/SubscriptionOrderTest.php',
+        'tests/Feature/Subscriber/CustomerSubscriptionExperienceTest.php',
         'tests/Feature/SubscriberDashboardPresentationTest.php',
         'tests/Feature/ApartmentQuotaRequestTest.php',
         'tests/Feature/Auth/RegistrationPackageTest.php',

@@ -29,7 +29,7 @@
         @endif
     </p>
     @if ($apartmentLimit !== null && $apartmentCount > $apartmentLimit)
-        <p class="mt-2 text-xs text-amber-800">Mevcut apartmanlarınız listelenmeye devam eder. Yeni apartman eklemek için yönetim hakkınızı artırabilirsiniz.</p>
+        <p class="mt-2 text-xs text-amber-800">Mevcut apartmanlarınız listelenmeye devam eder. Kapasite nedeniyle erişimi kısıtlanan apartmanlarda yönetim ve yönetim devri yapılamaz. Bu işlemler için AidatCep Çoklu Yönetim aboneliğinizi yeniden başlatın.</p>
     @endif
     @include('subscriber.partials.quota-request')
 </section>

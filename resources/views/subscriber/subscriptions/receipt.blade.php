@@ -161,6 +161,31 @@
             @endif
         </dl>
 
+        @unless ($summaryMode)
+            <section class="border-t border-slate-200 px-4 py-4 text-sm sm:px-6">
+                <h2 class="font-semibold text-slate-900">Fatura</h2>
+                @if ($subscription->invoice?->xml_imported_at && filled($subscription->invoice->invoice_number) && $subscription->invoice->xml_content)
+                    <p class="mt-1 text-slate-600">{{ $subscription->invoice->invoice_number }} · {{ $subscription->invoice->invoice_date?->format('d.m.Y') }}</p>
+                    @if ($subscription->invoice->xml_details)
+                        <details class="mt-2 rounded-lg bg-slate-50 p-3">
+                            <summary class="cursor-pointer font-semibold text-slate-700">Fatura bilgilerini görüntüle</summary>
+                            <dl class="mt-3 flex flex-wrap gap-4">
+                                @foreach (['net_amount' => 'KDV hariç', 'tax_amount' => 'KDV', 'amount' => 'KDV dahil toplam'] as $key => $label)
+                                    @if (isset($subscription->invoice->xml_details[$key]))
+                                        <div><dt class="text-slate-500">{{ $label }}</dt><dd class="font-semibold">{{ number_format($subscription->invoice->xml_details[$key], 2, ',', '.') }} ₺</dd></div>
+                                    @endif
+                                @endforeach
+                            </dl>
+                            <p class="mt-2 text-xs text-slate-500">Düzenlenmiş faturanın özgün belgesine XML dosyasından ulaşabilirsiniz.</p>
+                        </details>
+                    @endif
+                    <a href="{{ route('subscriber.subscriptions.invoice-xml', $subscription) }}" class="mt-2 inline-block font-semibold text-emerald-700 underline">Faturayı indir (XML)</a>
+                @else
+                    <p class="mt-1 text-slate-600">{{ $subscription->status === 'active' ? 'Faturanız henüz yayımlanmadı.' : 'Yayımlanmış fatura bulunmuyor.' }}</p>
+                @endif
+            </section>
+        @endunless
+
         @if ($isCard && $isPending && ! $hasProof)
             <div class="border-t border-slate-200 px-4 py-4 text-sm text-slate-600 sm:px-6">
                 <p>{{ config('payments.card_enabled') ? $cardPaymentState['message'] : 'Kartla ödeme şu anda kapalı. Mevcut ödeme işleminizin sonucunu buradan takip edebilirsiniz.' }}</p>

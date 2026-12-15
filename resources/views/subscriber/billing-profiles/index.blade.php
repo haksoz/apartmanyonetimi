@@ -33,6 +33,7 @@
                                     </span>
                                 </div>
                                 <p class="mt-1 text-sm text-slate-500">{{ \App\Models\BillingProfile::partyLabel($profile->party_type) }}</p>
+                                <p class="mt-2 text-sm font-semibold text-slate-900">{{ $profile->legal_name }}</p>
                                 @if ($profile->address)
                                     <p class="mt-1 text-sm text-slate-600">{{ $profile->address }}</p>
                                 @endif
