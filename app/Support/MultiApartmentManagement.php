@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\UserSubscription;
 use App\Support\Paytr\Access;
@@ -13,7 +14,12 @@ class MultiApartmentManagement
 
     public static function availableTo(User $user): bool
     {
-        return self::paymentMethods($user) !== [];
+        return self::salesEnabled() && self::paymentMethods($user) !== [];
+    }
+
+    public static function salesEnabled(): bool
+    {
+        return (bool) (SystemSetting::query()->value('multi_management_sales_enabled') ?? true);
     }
 
     public static function paymentMethods(User $user): array
@@ -38,16 +44,12 @@ class MultiApartmentManagement
 
     public static function quote(string $period): array
     {
-        $gross = $period === UserSubscription::PERIOD_YEARLY ? 5000 : 500;
-        $rate = app(SubscriptionTax::class)->rate();
-        $net = round($gross / (1 + $rate / 100), 2);
+        $column = $period === UserSubscription::PERIOD_YEARLY
+            ? 'multi_management_yearly_price' : 'multi_management_monthly_price';
+        $net = round((float) (SystemSetting::query()->value($column)
+            ?? ($period === UserSubscription::PERIOD_YEARLY ? 4166.67 : 416.67)), 2);
+        $quote = app(SubscriptionTax::class)->calculate($net);
 
-        return [
-            'amount' => $gross,
-            'net_amount' => $net,
-            'tax_amount' => round($gross - $net, 2),
-            'tax_rate' => $rate,
-            'list_amount' => $gross,
-        ];
+        return [...$quote, 'list_amount' => $quote['amount']];
     }
 }

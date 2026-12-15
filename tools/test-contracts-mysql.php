@@ -62,6 +62,8 @@ try {
         '--stop-on-error', '--log-junit', $directory.'/junit.xml',
         ...isset($argv[1]) ? ['--filter', $argv[1]] : [],
         'tests/Feature/Admin/ContractManagementTest.php',
+        'tests/Feature/Admin/ManagementProductPricingTest.php',
+        'tests/Feature/Admin/ManagementNetPricingMigrationTest.php',
         'tests/Feature/CustomerBankTransferPermissionTest.php',
         'tests/Feature/UnifiedCheckoutTest.php',
         'tests/Feature/PaytrIframeTest.php',

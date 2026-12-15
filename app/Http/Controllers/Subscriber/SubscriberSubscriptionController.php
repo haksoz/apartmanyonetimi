@@ -117,7 +117,7 @@ class SubscriberSubscriptionController extends Controller
         if ($multiApartment) {
             $user = $request->user();
             if (! MultiApartmentManagement::availableTo($user)) {
-                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => 'AidatCep Çoklu Yönetim için kullanılabilir bir ödeme yöntemi bulunmuyor.']);
+                return view('subscriber.subscriptions.create', ['checkoutUnavailable' => MultiApartmentManagement::salesEnabled() ? 'AidatCep Çoklu Yönetim için kullanılabilir bir ödeme yöntemi bulunmuyor.' : 'AidatCep Çoklu Yönetim şu anda satışa kapalı.']);
             }
             $pending = MultiApartmentManagement::orders($user)->pending()->whereNull('checkout_abandoned_at')->latest('id')->first();
             if ($pending) {
@@ -205,6 +205,9 @@ class SubscriberSubscriptionController extends Controller
     public function store(Request $request, SubscriptionCheckout $checkout)
     {
         $multiApartment = $request->input('product_code') === UserSubscription::PRODUCT_MULTI_APARTMENT;
+        if ($multiApartment && ! MultiApartmentManagement::salesEnabled()) {
+            throw ValidationException::withMessages(['product_code' => 'AidatCep Çoklu Yönetim şu anda satışa kapalı.']);
+        }
         $paymentMethods = $multiApartment
             ? MultiApartmentManagement::paymentMethods($request->user())
             : app(CheckoutPaymentMethods::class)->forUser($request->user());

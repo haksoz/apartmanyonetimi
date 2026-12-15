@@ -20,7 +20,7 @@ class AdminCommercialController extends Controller
         $settings = SystemSetting::query()->firstOrCreate([], [
             'trial_duration_months' => 2,
             'subscription_tax_rate' => 20,
-        ]);
+        ])->refresh();
 
         return view('admin.commercial.index', compact('bands', 'campaigns', 'features', 'settings'));
     }
@@ -34,6 +34,28 @@ class AdminCommercialController extends Controller
         SystemSetting::query()->firstOrCreate([], ['trial_duration_months' => 2])->update($validated);
 
         return $this->saved($request, 'commercial-tax');
+    }
+
+    public function updateManagementSales(Request $request)
+    {
+        $validated = $request->validate(['multi_management_sales_enabled' => ['required', 'boolean']]);
+        SystemSetting::query()->firstOrCreate([], ['trial_duration_months' => 2])->update($validated);
+
+        return $this->saved($request, 'commercial-management-sales');
+    }
+
+    public function updateManagementPrices(Request $request)
+    {
+        $validated = $request->validate([
+            'multi_management_monthly_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'multi_management_yearly_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'additional_apartment_monthly_price' => ['present', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'additional_apartment_yearly_price' => ['present', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+        ]);
+
+        SystemSetting::query()->firstOrCreate([], ['trial_duration_months' => 2])->update($validated);
+
+        return $this->saved($request, 'commercial-management-prices');
     }
 
     public function updateBand(Request $request, PriceBand $band)

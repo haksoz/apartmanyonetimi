@@ -5,7 +5,7 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-bold text-slate-900">Fiyat ve özellikler</h1>
-        <p class="mt-1 text-sm text-slate-500">Daire bandı, kampanya ve özellik erişimi. 1–100 daire için apartman başına, 101+ için daire başına aylık ve yıllık net fiyat girilir.</p>
+        <p class="mt-1 text-sm text-slate-500">Apartman ve çoklu yönetim fiyatları, kampanya ve özellik erişimi. 1–100 daire için apartman başına, 101+ için daire başına aylık ve yıllık net fiyat girilir.</p>
     </div>
 
     <div class="space-y-6">
@@ -21,6 +21,52 @@
                 </label>
                 <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Kaydet</button>
                 @include('admin.commercial.partials.save-feedback', ['formId' => 'commercial-tax'])
+            </form>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-6" aria-labelledby="management-prices-title">
+            <h2 id="management-prices-title" class="text-lg font-semibold text-slate-900">Yönetim ürünleri</h2>
+            <p class="mt-1 text-sm text-slate-500">Bu bölümdeki fiyatlar KDV hariç net tutardır. Müşteriye gösterilen toplam tutara tanımlı abonelik KDV oranı eklenir. Fiyat değişiklikleri yeni siparişlere uygulanır; mevcut sipariş ve dönem tutarları korunur.</p>
+            <form id="commercial-management-sales" data-commercial-save method="POST" action="{{ route('admin.commercial.management-sales.update') }}" class="mt-4 rounded-lg border border-slate-200 p-4">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="multi_management_sales_enabled" value="0">
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <input type="checkbox" name="multi_management_sales_enabled" value="1" @checked(old('multi_management_sales_enabled', $settings->multi_management_sales_enabled)) class="rounded border-slate-300 text-emerald-600">
+                        AidatCep Çoklu Yönetim satışı aktif
+                    </label>
+                    <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Kaydet</button>
+                    @include('admin.commercial.partials.save-feedback', ['formId' => 'commercial-management-sales'])
+                </div>
+                <p class="mt-2 text-xs text-slate-500">Pasifken yeni satın alma, süre uzatma ve yeniden başlatma kapatılır. Mevcut abonelik hakları ve önceden oluşturulmuş siparişlerin ödeme ve onay işlemleri devam eder.</p>
+            </form>
+            <form id="commercial-management-prices" data-commercial-save method="POST" action="{{ route('admin.commercial.management-prices.update') }}" class="mt-5 space-y-5">
+                @csrf
+                @method('PATCH')
+                @foreach ([
+                    'multi_management' => ['AidatCep Çoklu Yönetim', 'Üye hesabı başına toplam 5 apartman yönetim hakkı.'],
+                    'additional_apartment' => ['+1 apartman yönetim hakkı', 'Bir ilave apartman hakkının birim fiyatı. Şimdilik yalnızca fiyat tanımıdır; müşteriye satış veya ilave kapasite açılmaz.'],
+                ] as $prefix => [$title, $description])
+                    <fieldset class="rounded-lg border border-slate-200 p-4">
+                        <legend class="px-1 text-sm font-semibold text-slate-900">{{ $title }}</legend>
+                        <p class="text-sm text-slate-500">{{ $description }}</p>
+                        <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                            @foreach (['monthly' => 'Aylık', 'yearly' => 'Yıllık'] as $period => $label)
+                                @php($field = $prefix.'_'.$period.'_price')
+                                <label for="{{ $field }}" class="text-sm font-medium text-slate-700">
+                                    {{ $label }} net fiyat (TL, KDV hariç)
+                                    <input id="{{ $field }}" name="{{ $field }}" type="number" step="0.01" min="0" max="99999999.99" value="{{ old($field, $settings->{$field}) }}" @required($prefix === 'multi_management') placeholder="{{ $prefix === 'additional_apartment' ? 'Henüz belirlenmedi' : '' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                    @error($field)<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endforeach
+                <div class="flex flex-wrap items-center gap-3">
+                    <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Fiyatları kaydet</button>
+                    @include('admin.commercial.partials.save-feedback', ['formId' => 'commercial-management-prices'])
+                </div>
             </form>
         </section>
 

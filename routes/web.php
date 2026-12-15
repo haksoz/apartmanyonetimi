@@ -423,6 +423,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::patch('apartment-quota-requests/{quotaRequest}', [\App\Http\Controllers\Admin\AdminApartmentQuotaRequestController::class, 'resolve'])->name('apartment-quota-requests.resolve');
 
     Route::get('commercial', [AdminCommercialController::class, 'index'])->name('commercial.index');
+    Route::patch('commercial/management-sales', [AdminCommercialController::class, 'updateManagementSales'])->name('commercial.management-sales.update');
+    Route::patch('commercial/management-prices', [AdminCommercialController::class, 'updateManagementPrices'])->name('commercial.management-prices.update');
     Route::patch('commercial/tax', [AdminCommercialController::class, 'updateTax'])->name('commercial.tax.update');
     Route::patch('commercial/bands/{band}', [AdminCommercialController::class, 'updateBand'])->name('commercial.bands.update');
     Route::post('commercial/campaigns', [AdminCommercialController::class, 'storeCampaign'])->name('commercial.campaigns.store');

@@ -22,6 +22,10 @@ class SubscriptionCheckout
     // The caller holds the purchaser's row lock until the order and payment attempt are saved.
     public function openMultiApartmentPending(User $user, string $period, string $paymentMethod, BillingProfile $billingProfile, ?string $receiptPath = null, ?string $reference = null): UserSubscription
     {
+        if (! MultiApartmentManagement::salesEnabled()) {
+            throw ValidationException::withMessages(['product_code' => 'AidatCep Çoklu Yönetim şu anda satışa kapalı.']);
+        }
+
         if (! in_array($paymentMethod, MultiApartmentManagement::paymentMethods($user), true)) {
             throw ValidationException::withMessages(['payment_method' => 'Seçilen ödeme yöntemi hesabınız için kullanılamıyor.']);
         }
