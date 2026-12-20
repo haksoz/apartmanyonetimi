@@ -35,7 +35,14 @@
             <div class="min-w-0">
                 <p class="text-xs text-slate-500">Mevcut abonelik</p>
                 <p class="mt-1 text-sm font-bold text-slate-950">{{ $active || ! $allowed ? 'AidatCep Apartman Plus' : 'AidatCep Temel' }}</p>
+                @if ($active?->plan === \App\Models\SubscriptionItem::PLAN_TRIAL)
+                    <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900 ring-1 ring-inset ring-emerald-200">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></svg>
+                        {{ $active->usageLabel() }}
+                    </p>
+                @else
                 <p class="mt-1 text-xs {{ $active ? 'font-semibold text-emerald-800' : 'text-slate-500' }}">{{ $active?->usageLabel() ?? ($allowed ? 'Süresiz ücretsiz kullanım' : 'Yönetim erişimi kısıtlı') }}</p>
+                @endif
             </div>
             @if ($record)
                 <div class="text-xs sm:text-right"><p class="font-mono text-slate-500">{{ $record->subscription_no }}</p><a href="{{ route('subscriber.subscriptions.detail', $record) }}" class="mt-1 inline-block font-semibold text-emerald-700 underline underline-offset-2">Abonelik ayrıntıları</a></div>
@@ -46,6 +53,12 @@
                 <div><dt>Mevcut dönem</dt><dd class="mt-1 font-medium text-slate-800">{{ $active->started_at?->format('d.m.Y') }} – {{ $active->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
                 <div><dt>Ödeme gereken tarih</dt><dd class="mt-1 font-semibold text-slate-800">{{ $end?->format('d.m.Y H:i') ?? '—' }}</dd></div>
             </dl>
+            @if ($active->plan === \App\Models\SubscriptionItem::PLAN_TRIAL)
+                <p class="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-950">
+                    Deneme sonunda Plus özelliklerini kullanmaya devam etmek için abonelik gerekir. Yalnızca tek apartman yönetiyorsanız ücretsiz Temel kullanıma dönebilirsiniz.
+                    Otomatik ücretlendirme yapılmaz.
+                </p>
+            @endif
             @if ($next)<p class="mb-4 text-xs text-slate-500">Sonraki ödenmiş dönem: {{ $next->started_at?->format('d.m.Y') }} – {{ $next->expires_at?->format('d.m.Y') }}. Satın alma mevcut kullanımın sonuna eklenir.</p>@endif
         @elseif (! $allowed)
             <p class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Plus süresi sona erdi. Yönetim ve yönetim devri için aboneliği yenileyin. Apartman ve mali kayıtlarınız korunur.</p>

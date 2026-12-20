@@ -20,16 +20,12 @@
             <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Hizmet</h3>
             <p class="font-semibold text-slate-900">{{ $order->productLabel() }}</p>
             <p class="mt-1 text-sm text-slate-600">
-                @if ($order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT)
-                    5 apartmana kadar yönetim
-                @else
                     @php($cardApartment = $linkedSubscription?->apartment ?? ($order->items->count() === 1 ? $order->items->first()?->apartment : null))
                     @if ($cardApartment)
                         <a href="{{ route('admin.apartments.show', $cardApartment) }}" class="font-medium text-emerald-700">{{ $cardApartment->name }}</a>
                     @else
                         {{ $summaryApartment }}
                     @endif
-                @endif
             </p>
             <dl class="mt-4 space-y-3 text-sm">
                 <div><dt class="text-xs text-slate-500">Abonelik no</dt><dd class="mt-1 font-mono font-semibold text-emerald-700">
@@ -51,9 +47,6 @@
             @endif
             @if ($payer?->email)<p class="mt-2 break-all text-sm text-slate-600">{{ $payer->email }}</p>@endif
             @if ($payer?->phone)<p class="mt-1 text-sm text-slate-600">{{ $payer->phone }}</p>@endif
-            @if ($order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT)
-                <p class="mt-4 text-xs text-slate-500">Yönetim hakkı bu üyenin hesabına bağlıdır.</p>
-            @endif
         </section>
         <section class="min-w-0 p-5">
             <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Ödeme</h3>

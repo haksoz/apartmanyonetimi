@@ -43,7 +43,7 @@
             ->unique()
             ->values();
         $periods = $order->items->map(fn ($item) => $periodText($item))->unique()->values();
-        $summaryPeriod = $order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT ? ($order->started_at ? $order->started_at->format('d.m.Y').' – '.($order->expires_at?->format('d.m.Y') ?? '—') : 'Ödeme onayından sonra başlar') : ($order->items->isEmpty() ? '—' : ($periods->count() === 1 ? $periods->first() : 'Birden fazla dönem'));
+        $summaryPeriod = $order->items->isEmpty() ? '—' : ($periods->count() === 1 ? $periods->first() : 'Birden fazla dönem');
         $summaryApartment = $apartmentNames->isNotEmpty()
             ? $apartmentNames->join(', ')
             : ($linkedSubscription?->displayApartmentName() ?: '—');

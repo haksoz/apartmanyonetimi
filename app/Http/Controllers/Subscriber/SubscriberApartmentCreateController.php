@@ -50,12 +50,12 @@ class SubscriberApartmentCreateController extends Controller
 
         $acquisition = app(\App\Support\PortfolioAcquisition::class);
         $preview = $acquisition->preview($user, $validated);
-        if ($response = $acquisition->response($request, $preview, $validated)) return $response;
+        if (! $acquisition->creationAlreadyCovered($preview) && ($response = $acquisition->response($request, $preview, $validated))) return $response;
 
         $apartment = DB::transaction(function () use ($validated, $user, $decision, $request, $acquisition) {
             app(UserApartmentQuota::class)->assertCanCreate($user);
             $preview = $acquisition->preview($user, $validated);
-            $acquisition->assertConfirmed($request, $preview);
+            if (! $acquisition->creationAlreadyCovered($preview)) $acquisition->assertConfirmed($request, $preview);
 
             $apartment = Apartment::create([
                 'user_id' => $user->id,

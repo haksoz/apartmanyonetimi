@@ -48,6 +48,16 @@ class PortfolioAcquisition
             'yearly' => $prices->forUnits((int) $apartment->unit_count, 'yearly', $apartment->exists ? $apartment : null)];
     }
 
+    public function creationAlreadyCovered(array $preview): bool
+    {
+        // Only the second newly created apartment can skip the separate disclosure.
+        // Re-evaluate the server-generated preview after acquiring the portfolio locks.
+        return $preview['incoming_id'] === null
+            && count($preview['existing_ids']) === 1
+            && ! empty($preview['rows'][0]['current_id'])
+            && $preview['rows'][0]['grant'] === null;
+    }
+
     public function token(array $preview): string
     {
         return Crypt::encryptString(json_encode(['hash' => $this->hash($preview), 'expires' => now()->addMinutes(15)->timestamp], JSON_THROW_ON_ERROR));

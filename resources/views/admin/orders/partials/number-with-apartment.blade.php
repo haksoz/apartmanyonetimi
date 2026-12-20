@@ -1,7 +1,5 @@
 @php
-    $orderApartmentNames = $order->product_code === \App\Models\UserSubscription::PRODUCT_MULTI_APARTMENT
-        ? ''
-        : $order->items
+    $orderApartmentNames = $order->items
         ->map(fn ($item) => $item->apartment?->name ?: $item->apartment_name)
         ->filter()->unique()->join(', ');
 @endphp

@@ -15,6 +15,10 @@
         <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
 
         <div class="rounded-2xl bg-white p-6 shadow-sm">
+            <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+                <p class="text-sm font-bold">{{ \App\Enums\ExpenseRelation::from($selectedRelation)->label() }}</p>
+                <p class="mt-1 text-xs">{{ \App\Enums\ExpenseRelation::from($selectedRelation)->description() }}</p>
+            </div>
             @error('expense_relation')<div class="mt-2 text-sm text-red-600">{{ $message }}</div>@enderror
             <div class="grid gap-5 md:grid-cols-2">
                 <div>

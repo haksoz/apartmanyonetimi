@@ -6,9 +6,12 @@
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
         <h1 class="text-2xl font-bold text-slate-900">Siparişler</h1>
-        <p class="text-sm text-slate-500">Üye, hizmet kapsamı, ödeme ve fatura takibini tek yerden yönetin.</p>
+        <p class="text-sm text-slate-500">Apartman Plus siparişlerini, ödemeleri ve faturaları takip edin.</p>
         </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('admin.managers.index') }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Abonelikler ve denemeler</a>
         <a href="{{ route('admin.order-invoices.xml.create') }}" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Satış XML gir</a>
+        </div>
     </div>
 
     @if (session('status'))
@@ -35,12 +38,6 @@
                 <option value="collected" @selected($payment === 'collected')>Tahsil edildi</option>
                 <option value="pending" @selected($payment === 'pending')>Bekliyor</option>
                 <option value="unpaid" @selected($payment === 'unpaid')>Ödenmedi</option>
-            </select>
-            <select name="product" aria-label="Sipariş ürünü" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm">
-                <option value="">Ürün: Tümü</option>
-                @foreach (\App\Models\UserSubscription::PRODUCT_LABELS as $code => $label)
-                    <option value="{{ $code }}" @selected($product === $code)>{{ $label }}</option>
-                @endforeach
             </select>
             <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
             @if ($search !== '' || $status !== '' || $payment !== '' || $product !== '')

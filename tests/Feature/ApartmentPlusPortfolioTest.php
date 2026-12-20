@@ -46,6 +46,7 @@ class ApartmentPlusPortfolioTest extends TestCase
     {
         $draft = $this->draft($name);
         $preview = $this->actingAs($user)->post(route('subscriber.apartments.store'), $draft);
+        if ($preview->isRedirect()) return $preview;
         $preview->assertOk()->assertViewIs('subscriber.acquisition-confirmation');
         return $this->post(route('subscriber.apartments.store'), $draft + ['commercial_confirmed' => '1',
             'commercial_terms_token' => $preview->viewData('termsToken')]);
@@ -115,6 +116,38 @@ class ApartmentPlusPortfolioTest extends TestCase
             'commercial_terms_token' => $preview->viewData('termsToken')])->assertOk()->assertSee('yeniden hesaplandı');
         $this->assertDatabaseCount('apartments', 1);
         $this->assertFalse(app(ApartmentPlus::class)->hasUsed($first));
+    }
+
+    public function test_second_creation_with_active_trial_skips_extra_confirmation(): void
+    {
+        $user = $this->member();
+        $first = $this->building($user);
+        $trial = app(ApartmentPlus::class)->startTrial($user, $first);
+        $end = $trial->expires_at->copy();
+        $response = $this->actingAs($user)->post(route('subscriber.apartments.store'), $this->draft());
+        $second = Apartment::whereKeyNot($first->id)->sole();
+        $response->assertRedirect(route('apartments.wizard.manager', $second));
+        $this->assertTrue($trial->fresh()->expires_at->equalTo($end));
+        $this->assertSame('trial', app(ApartmentPlus::class)->current($second)->plan);
+        $this->assertDatabaseCount('user_subscriptions', 0);
+        $incoming = Apartment::factory()->create();
+        $this->assertFalse(app(PortfolioAcquisition::class)->creationAlreadyCovered(
+            app(PortfolioAcquisition::class)->preview($user, [], $incoming)));
+    }
+
+    public function test_second_creation_with_paid_plus_skips_extra_confirmation(): void
+    {
+        $user = $this->member();
+        $first = $this->building($user);
+        $this->buy($user, $first);
+        $period = app(ApartmentPlus::class)->current($first);
+        $end = $period->expires_at->copy();
+        $response = $this->actingAs($user)->post(route('subscriber.apartments.store'), $this->draft());
+        $second = Apartment::whereKeyNot($first->id)->sole();
+        $response->assertRedirect(route('apartments.wizard.manager', $second));
+        $this->assertTrue($period->fresh()->expires_at->equalTo($end));
+        $this->assertSame('trial', app(ApartmentPlus::class)->current($second)->plan);
+        $this->assertDatabaseCount('user_subscriptions', 1);
     }
 
     public function test_existing_trial_and_paid_periods_are_not_extended_by_acquisition(): void

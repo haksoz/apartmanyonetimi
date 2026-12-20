@@ -5,11 +5,11 @@
         <div class="min-w-0">
             <h1 class="mt-1 text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
             <p class="mt-1 text-sm text-slate-500">
-                Hoş geldiniz, {{ auth()->user()->name }}.
+                Hoş geldin {{ auth()->user()->name }}.
                 @if ($managesOtherApartments)
-                    Yönettiğiniz diğer apartmanlar için
+                    Yönettiğin diğer apartmanlar için
                     <a href="{{ route('subscriber.dashboard', ['reset' => 1]) }}" class="font-semibold text-slate-800 underline">Abone Paneli</a>
-                    üzerinden işlem yapabilirsiniz.
+                    üzerinden işlem yapabilirsin.
                 @endif
             </p>
             @include('partials.dashboard-subscription', ['summary' => $dashboardSubscription])
