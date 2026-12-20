@@ -17,7 +17,6 @@
         <input type="checkbox" name="{{ $field }}" value="1" class="mt-0.5" aria-controls="{{ $dialogId }}" aria-haspopup="dialog" required>
         <span>{{ $label }}</span>
     </label>
-    <button type="button" data-consent-review aria-controls="{{ $dialogId }}" aria-haspopup="dialog" aria-label="{{ $title }}: Metni incele" class="ml-6 mt-1 text-xs font-semibold text-emerald-700 underline underline-offset-2">Metni incele</button>
     </div>
     @error($field)<div class="text-sm text-red-600">{{ $message }}</div>@enderror
     @error('membership_documents.'.$document)<div class="text-sm text-red-600">{{ $message }}</div>@enderror
@@ -41,7 +40,6 @@
     root.querySelectorAll('[data-consent-document]').forEach(row => {
         const dialog = root.querySelector('#' + row.dataset.consentDocument);
         const checkbox = row.querySelector('input');
-        const review = row.querySelector('[data-consent-review]');
         const close = dialog.querySelector('[data-consent-close]');
         let returnFocus = checkbox;
         const open = trigger => {
@@ -56,9 +54,13 @@
                 open(checkbox);
             }
         });
-        review.addEventListener('click', () => open(review));
         close.addEventListener('click', () => dialog.close());
-        dialog.querySelector('[data-consent-accept]').addEventListener('click', () => { checkbox.checked = true; dialog.close(); });
+        dialog.querySelector('[data-consent-accept]').addEventListener('click', () => {
+            checkbox.checked = true;
+            checkbox.dispatchEvent(new Event('consents-updated', { bubbles: true }));
+            dialog.close();
+        });
+        checkbox.addEventListener('change', () => checkbox.dispatchEvent(new Event('consents-updated', { bubbles: true })));
         dialog.addEventListener('close', () => returnFocus.focus());
         dialog.addEventListener('click', event => {
             if (event.target !== dialog) return;

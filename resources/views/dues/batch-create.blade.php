@@ -260,7 +260,7 @@
                 <h3 class="mb-2 text-sm font-semibold text-slate-600">
                     Borçlanacak Kişiler <span class="font-normal text-slate-500">(Borç türüne göre otomatik belirlenir.)</span>
                 </h3>
-                <p id="target-audience-summary" aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                <p id="target-audience-summary" aria-live="polite" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
                     @include('dues._type-recipient', ['dueType' => \App\Enums\DueType::from($selectedDueType)])
                 </p>
             </div>
