@@ -203,7 +203,8 @@
                 <div class="flex-1 overflow-y-auto sidebar-scroll -mx-4 px-4 min-h-0">
                     <nav class="space-y-1">
                     @php
-                        $subscriberNav = request()->routeIs('subscriber.*', 'profile.*');
+                        $portalNavigation = request()->routeIs('residence.*');
+                        $subscriberNav = request()->routeIs('subscriber.*', 'profile.*') || $portalNavigation;
                         $showBuildingMenu = ($navIsOwner ?? false) && ($currentApartment ?? null) && ! request()->routeIs('residence.home');
                     @endphp
                     @if(!request()->routeIs('admin.*') && (! $subscriberNav || request()->routeIs('profile.*')))
@@ -312,7 +313,7 @@
 
                     @if($subscriberNav)
                         <div class="sidebar-text pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Abone</div>
-                        <a href="{{ route('subscriber.dashboard') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('subscriber.dashboard') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                        <a href="{{ route('subscriber.dashboard') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('subscriber.dashboard') || $portalNavigation ? 'bg-emerald-50 text-emerald-700' : '' }}">
                             <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z"/>

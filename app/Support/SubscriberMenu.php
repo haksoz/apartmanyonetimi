@@ -8,7 +8,13 @@ class SubscriberMenu
 {
     public function showsCommerce(User $user): bool
     {
-        // Orders and billing profiles belong to the member, independently of buildings.
-        return true;
+        $managesApartments = $user->apartments()
+            ->wherePivot('role', 'owner')->wherePivot('is_active', true)->exists();
+
+        $hasResidence = $user->accounts()->whereIn('type', [
+            \App\Models\Account::TYPE_OWNER, \App\Models\Account::TYPE_TENANT,
+        ])->exists();
+
+        return $managesApartments || ! $hasResidence;
     }
 }

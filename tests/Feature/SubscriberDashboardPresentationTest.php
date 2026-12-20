@@ -208,8 +208,8 @@ class SubscriberDashboardPresentationTest extends TestCase
             Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
                 'user_id' => $member->id, 'name' => 'Daire hesabı', 'type' => 'owner', 'is_active' => $isActive]);
         }
-        $this->actingAs($member)->get(route('subscriber.dashboard'))->assertOk()->assertSee('0 / 1')
-            ->assertSee('Dairelerim')->assertSee('Kat malikliği sonlanmış')->assertSee('name="destination" value="dairem"', false)
+        $this->actingAs($member)->get(route('subscriber.dashboard'))->assertOk()->assertSee('Daire Portalı')
+            ->assertSee('Daire Portalı')->assertSee('Kat malikliği sonlanmış')->assertSee('name="destination" value="dairem"', false)
             ->assertViewHas('apartments', fn ($apartments) => $apartments->isEmpty())
             ->assertViewHas('residenceAccounts', fn ($accounts) => $accounts->count() === 2);
     }

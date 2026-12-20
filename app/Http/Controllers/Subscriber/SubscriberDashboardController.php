@@ -38,6 +38,18 @@ class SubscriberDashboardController extends Controller
             ->orderBy('id')
             ->get();
 
+        foreach ($residenceAccounts as $account) {
+            if ($account->portalIsSuspended()) {
+                continue;
+            }
+
+            $totals = \App\Support\ResidentAccountVisibility::transactions($account->transactions(), $account)
+                ->selectRaw('type, SUM(amount) as total')->groupBy('type')->pluck('total', 'type');
+            $account->setAttribute('status_debit', (float) ($totals['debit'] ?? 0));
+            $account->setAttribute('status_credit', (float) ($totals['credit'] ?? 0));
+            $account->setAttribute('status_balance', (float) ($totals['credit'] ?? 0) - (float) ($totals['debit'] ?? 0));
+        }
+
         $quota = app(UserApartmentQuota::class);
         $apartmentLimit = $quota->definedLimit($user);
         $apartmentCount = $quota->currentCount($user);

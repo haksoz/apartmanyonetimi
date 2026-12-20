@@ -4,20 +4,24 @@
 @section('content_width', 'max-w-[100rem]')
 
 @section('content')
-    @php($apartmentCreateUrl = route(auth()->user()->isSubscriber() ? 'subscriber.apartments.create' : 'apartments.create'))
+    @php
+        $apartmentCreateUrl = route(auth()->user()->isSubscriber() ? 'subscriber.apartments.create' : 'apartments.create');
+        $portalWelcome = $apartments->isEmpty() && $residenceAccounts->isNotEmpty();
+    @endphp
     <header class="mb-5">
         <h1 class="text-2xl font-bold text-slate-950">Abone Paneli</h1>
-        <p class="mt-1 text-sm text-slate-600">Apartmanlarınızı ve aboneliklerinizi yönetin.</p>
+        <p class="mt-1 text-sm text-slate-600">Hoş geldin {{ auth()->user()->name }}</p>
     </header>
     @include('subscriber.partials.panel-notices')
 
 
-    @if ($apartments->isEmpty())
+    @if ($portalWelcome)
+    @elseif ($apartments->isEmpty())
         @include('subscriber.partials.first-apartment-welcome')
     @else
         <section class="mb-6" aria-labelledby="managed-apartments-title">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 id="managed-apartments-title" class="text-lg font-bold text-slate-950">Yönettiğim Apartmanlar</h2>
+                <h2 id="managed-apartments-title" class="text-lg font-bold text-slate-950">Yönettiğin Apartmanlar</h2>
                 @if ($canCreateApartment && ! $hasPendingLegalConsent)
                     @if ($apartmentCount === 1 && ! auth()->user()->isAdminPanelUser() && ! $apartments->first()->commercial_active)
                         <button type="button" id="open-multi-apartment-intro" aria-haspopup="dialog" aria-controls="multi-apartment-intro" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">+ Apartman Ekle</button>
