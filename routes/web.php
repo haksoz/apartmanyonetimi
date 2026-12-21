@@ -61,10 +61,6 @@ Route::get('/', LandingController::class)->name('landing');
 Route::get('fiyatlandirma', [LandingController::class, 'pricing'])->name('pricing');
 Route::view('sss', 'microsite.faq')->name('faq');
 
-Route::view('yasal/daire-sakini-verisi', 'legal.placeholder', [
-    'title' => 'Kat Maliki ve Kiracı Verileri Bildirimi',
-    'body' => 'legal.content.resident-data',
-])->name('legal.resident-data');
 Route::view('yasal/uyelik-sozlesmesi', 'legal.placeholder', [
     'title' => 'Üyelik Sözleşmesi',
     'body' => 'legal.content.membership',

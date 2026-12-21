@@ -1,0 +1,162 @@
+﻿AİDATCEP ÜYELİK SÖZLEŞMESİ
+
+1. Taraflar
+
+Bu Üyelik Sözleşmesi, AidatCep platformunu işleten Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti. ile platformda kendi adına üyelik oluşturan kişi arasında elektronik ortamda kurulmaktadır.
+
+Bu sözleşmede platformu işleten kişi veya kuruluş “Hizmet Sağlayıcı”, üyelik oluşturan kişi “Üye”, aidatcep.com alan adı ve bu hizmet kapsamında sunulan uygulamalar birlikte “Platform” olarak anılacaktır.
+
+Hizmet Sağlayıcı bilgileri:
+- Ticaret unvanı: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
+- Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
+- Vergi dairesi ve vergi numarası: YAKACIK VERGİ DAİRESİ MÜDÜRLÜĞÜ / 4980863169
+- MERSİS numarası: 0498086316900015
+- İletişim e-posta adresi: info@aidatcep.com
+- Telefon: +90 (216) 377 4000
+Üye, üyelik sırasında bildirdiği bilgilerle tanımlanır.
+
+2. Sözleşmenin konusu ve kapsamı
+
+Bu sözleşme; Üye’nin Platform hesabını oluşturması, hesabını kullanması ve Platform üzerinden sunulan hizmetlere erişmesiyle ilgili temel hak ve yükümlülükleri düzenler.
+
+AidatCep; apartman ve benzeri ortak yaşam alanlarının yönetimine ilişkin aidat, gelir, gider, ödeme, kayıt, raporlama ve kullanıcı iletişimi gibi işlemlerin, sunulan özellikler ve verilen yetkiler kapsamında yürütülmesini sağlayan bir yazılım hizmetidir.
+
+Bu sözleşme kullanıcı hesabına bağlıdır. Üye’nin birden fazla apartmanla ilişkilendirilmesi, davet kabul etmesi veya apartman içindeki yetkisinin değişmesi tek başına yeni bir üyelik sözleşmesi kurulmasını gerektirmez.
+
+Ücretli ürün ve hizmetlerin bedeli, süresi, kapsamı, ödeme, yenileme, iptal ve varsa cayma koşulları ilgili sipariş sırasında ayrıca sunulan belgelerde düzenlenir.
+
+3. Üyeliğin kurulması
+
+Üye, sözleşmeyi okuyup elektronik ortamda kabul ederek ve üyelik işlemlerini tamamlayarak Platform’a katılır. Davet yoluyla ilk kez hesap oluşturan kişiler için de aynı üyelik esasları uygulanır.
+
+Üye, sözleşme yapmaya yeterli hukuki ehliyete sahip olduğunu ve bildirdiği bilgilerin doğru ve güncel olduğunu beyan eder. Bilgilerinde değişiklik olması hâlinde bunları güncellemekle yükümlüdür.
+
+Üyelik oluşturulması, Üye’ye herhangi bir apartmanda kendiliğinden yönetim veya temsil yetkisi vermez.
+
+Bir davetin kabul edilmesi de Üye’nin mülkiyet, kiracılık, yöneticilik veya temsil durumuna ilişkin tek başına kesin bir hukuki tespit oluşturmaz.
+
+4. Kullanıcı hesabı ve güvenliği
+
+Üye, hesabına ait parola ve diğer erişim bilgilerini korumak, başkalarıyla paylaşmamak ve hesabını yetkisiz kişilerin kullanımına sunmamakla yükümlüdür.
+
+Üye, hesabında yetkisiz kullanım veya güvenlik şüphesi fark ettiğinde Hizmet Sağlayıcı’ya gecikmeden bildirimde bulunur.
+
+Hizmet Sağlayıcı, hesap ve işlem güvenliğini sağlamak amacıyla uygun doğrulama yöntemleri uygulayabilir; riskli işlemleri geçici olarak durdurabilir veya ek doğrulama isteyebilir.
+
+Tarafların güvenlik olaylarından doğan sorumluluğu, olayın koşulları, kusurları ve uygulanacak mevzuat çerçevesinde belirlenir. Bir işlemin kullanıcı hesabı üzerinden yapılmış olması, Üye’nin aksi yönde açıklama ve delil sunma hakkını ortadan kaldırmaz.
+
+5. Apartmanlarla ilişkilendirme ve yetkilerin kullanılması
+
+Üye, Platform’da yalnızca kendisine tanınan yetkiler kapsamında işlem yapabilir.
+
+Apartman adına işlem yapan Üye, ilgili işlemi gerçekleştirmeye yetkili olmalıdır. Platform’da verilen teknik erişim yetkisi, mevzuat veya apartman yönetimi bakımından gerekli karar, görevlendirme ya da temsil yetkisinin yerine geçmez.
+
+Üye; yetkisinin sona ermesi, yönetim devri veya hesabının yanlış bir apartmanla ilişkilendirilmesi gibi durumlarda gerekli düzeltmenin yapılması için ilgili yönetimi veya Hizmet Sağlayıcı’yı bilgilendirir.
+
+Yönetim devri, davet, yetkilendirme ve benzeri işlemlerde uygulanan işlem onayları ile güvenlik kontrolleri ayrıca geçerlidir.
+
+6. Kayıtların doğruluğu ve hizmetin niteliği
+
+Üye, Platform’a girdiği veya aktardığı bilgi ve belgelerin doğruluğunu, güncelliğini ve ilgili işlem için uygunluğunu kontrol etmekle yükümlüdür.
+
+Aidat, borç, alacak, gelir, gider ve benzeri kayıtların dayanağını oluşturan karar ve belgelerin hazırlanması ile gerekli hâllerde saklanması, ilgili mevzuat ve görev dağılımına göre sorumlu kişilere aittir.
+
+Platform’da oluşturulan hesaplama, rapor ve kayıtlar, kullanılan veriler ve seçilen ayarlar çerçevesinde hazırlanır. Bunlar tek başına hukuki danışmanlık, mali müşavirlik hizmeti, resmî defter veya yetkili makam kararı niteliğinde değildir.
+
+Hizmet Sağlayıcı, kendi yazılımından kaynaklanan hatalara ilişkin bildirimleri değerlendirir ve gerekli düzeltmeler için makul özeni gösterir. Üye de fark ettiği hataları bildirmek ve hatalı sonuçlara dayanarak işlem yapmamak için makul özeni gösterir.
+
+7. Hukuka uygun kullanım
+
+Üye;
+- Başkalarına ait hesaplara veya yetkisi dışındaki kayıtlara erişmeye çalışamaz.
+- Gerçeğe aykırı, yanıltıcı veya hukuka aykırı kayıt ve belge oluşturamaz.
+- Platform’a zararlı yazılım yükleyemez; hizmeti aksatacak veya güvenliğini tehlikeye düşürecek işlemler yapamaz.
+- Diğer kişilerin haklarını, özel hayatını veya kişisel verilerini ihlal edecek şekilde Platform’u kullanamaz.
+- Platform üzerinden eriştiği bilgileri görevi ve erişim amacı dışında kullanamaz veya yetkisiz kişilerle paylaşamaz.
+Hukuka aykırılık veya güvenlik riski hâlinde alınacak önlemler, ihlalin niteliği ve etkisiyle orantılı olur.
+
+8. Kişisel veriler ve gizlilik
+
+Üyelik ve Platform kullanımı kapsamında gerçekleştirilen kişisel veri işleme faaliyetleri hakkında bilgi, ayrı olarak sunulan Gizlilik ve KVKK Aydınlatma Metni üzerinden verilir.
+
+Bu sözleşmenin kabul edilmesi veya aydınlatma metninin okunduğunun bildirilmesi, kişisel verilerin her türlü amaçla işlenmesine verilmiş genel bir açık rıza anlamına gelmez. Açık rıza gerektiren faaliyetler için ilgili işlem ayrıca yürütülür.
+
+Üye, diğer kişilere ait verileri Platform’a girerken veya bu verilere erişirken hukuka uygun hareket etmek ve yalnızca gerekli verileri kullanmakla yükümlüdür. Platform’un ilgili alanlarında talep edilmeyen hassas bilgileri ve özel nitelikli kişisel verileri serbest metin alanlarına veya belgelere eklememelidir.
+
+Apartman yönetimi adına kat maliki veya kiracı verilerini Platform’a kaydeden Üye, yetkisi kapsamında, ilgili kişilere apartman yönetiminin veri işleme faaliyetleri hakkında gerekli aydınlatmanın yapılmasını sağlar.
+
+Hizmet Sağlayıcı ve apartman yönetimlerinin kişisel verilere ilişkin yükümlülükleri, yürüttükleri somut veri işleme faaliyetlerine ve mevzuata göre belirlenir. Bu sözleşme, tarafların kanuni yükümlülüklerini ortadan kaldırmaz veya bütünüyle diğer tarafa devretmez.
+
+Üye, eriştiği ve kamuya açık olmayan hesap, apartman ve diğer üyelere ilişkin bilgilerin gizliliğini korur. Bu yükümlülük, erişim yetkisi veya üyelik sona erdikten sonra da niteliği gereği devam eder.
+
+9. Ücretsiz kullanım ve ücretli hizmetler
+
+Üyelik ücretsizdir. Bu sözleşmenin kabulü tek başına ücretli abonelik veya ödeme yükümlülüğü doğurmaz. Üye, Platform’da tek apartman yönetirken AidatCep Temel özelliklerini süresiz ve ücretsiz kullanabilir. Gelişmiş özelliklerden yararlanmak isteyen Üye, ilgili apartman için AidatCep Apartman Plus aboneliği satın alabilir.
+
+Üye aynı hesap üzerinden birden fazla apartman yönettiğinde, ilk apartman dâhil her apartmanın yönetimi için o apartmana ait geçerli bir Plus kullanım hakkı gerekir. Bu hak, ilgili apartmanın ücretli Plus aboneliği veya geçerli ücretsiz deneme ya da geçiş süresi kapsamında sağlanabilir.
+
+Ücretsiz deneme veya geçiş süresinin sona ermesi kendiliğinden ücretli abonelik başlatmaz ve ödeme yükümlülüğü doğurmaz. Geçerli Plus hakkı sona erdiğinde, tek apartman yöneten Üye Temel özellikleri ücretsiz kullanmaya devam edebilir. Birden fazla apartman yöneten Üye’nin ise Plus hakkı sona eren apartmandaki yönetim erişimi kısıtlanır. Plus hakkı geçerli olan apartmanların yönetimi devam eder. Bu erişim kısıtlaması apartman kayıtlarının silinmesine yol açmaz.
+
+Ücretli Plus aboneliği her apartman için ayrı siparişle edinilir. Ücretli hizmetlerin bedeli, süresi, kapsamı, ödeme, yenileme, iptal ve varsa cayma koşulları ilgili sipariş belgelerinde açıklanır. Üye’nin mevcut ücretli hizmetlerden doğan kullanım hakları ve kanuni hakları saklıdır.
+
+10. Hizmetin sunulması ve teknik çalışmalar
+
+Hizmet Sağlayıcı, Platform’un güvenli ve işlevlerine uygun şekilde çalışması için makul teknik ve idari özeni gösterir.
+
+Bakım, güncelleme, güvenlik müdahalesi, internet veya altyapı sorunları nedeniyle geçici kesintiler yaşanabilir. Öngörülebilen ve kullanıcıları önemli ölçüde etkileyecek çalışmalar hakkında, koşullar elverdiği ölçüde önceden bilgilendirme yapılır.
+
+Kesinti veya teknik sorun yaşanması, Hizmet Sağlayıcı’nın mevzuattan ve ilgili hizmet sözleşmelerinden doğan yükümlülüklerini kendiliğinden ortadan kaldırmaz.
+
+Veri silme, kurulum yenileme ve benzeri işlemlerde gösterilen işlem uyarıları ayrıca dikkate alınmalıdır. Üye, gerekli kayıt ve belgeleri bu işlemleri gerçekleştirmeden önce mevcut olanaklar çerçevesinde kontrol eder.
+
+11. Fikrî haklar ve kullanım hakkı
+
+Platform’un yazılımı, tasarımı, markası ve Hizmet Sağlayıcı tarafından oluşturulan içerikler üzerindeki haklar, Hizmet Sağlayıcı’ya veya ilgili hak sahiplerine aittir.
+
+Üye’ye, hizmetten yararlanması için gerekli kapsamda, üyeliği ve varsa ilgili hizmet hakkı süresince kullanım izni verilir. Bu izin, yazılım veya marka üzerindeki hakların devri anlamına gelmez.
+
+Üye’nin veya apartman yönetiminin Platform’a yüklediği bilgi ve belgeler üzerindeki mevcut haklar ilgili hak sahiplerinde kalır. Hizmet Sağlayıcı, bu içerikleri hizmetin sunulması ve hukuki yükümlülüklerin yerine getirilmesi için gerekli kapsamda işler. İçeriklerin Platform’a yüklenmesi, bunların bağımsız ticari kullanım hakkının Hizmet Sağlayıcı’ya devri anlamına gelmez.
+
+12. Üyeliğin sınırlandırılması ve sona ermesi
+
+Üye, hesap kapatma talebini Hizmet Sağlayıcı’nın belirtilen iletişim kanallarından iletebilir. Talebin güvenli şekilde yerine getirilmesi için kimlik veya hesap doğrulaması istenebilir.
+
+Hukuka aykırı kullanım, ciddi güvenlik riski veya esaslı sözleşme ihlali durumunda ilgili erişim geçici olarak sınırlandırılabilir. Acil müdahale gerektiren durumlar dışında, mümkün olduğu ölçüde Üye’ye gerekçe bildirilir ve ihlalin giderilmesi için uygun imkân tanınır.
+
+Üyeliğin kapatılması, ayrı bir ücretli siparişin iptal veya iade koşullarını kendiliğinden değiştirmez. Bu konular ilgili sipariş belgelerine ve mevzuata göre değerlendirilir.
+
+Kullanıcı hesabının kapatılması, apartmana ait bütün ortak kayıtların otomatik olarak silinmesi anlamına gelmez. Diğer yetkili kullanıcıların erişimi, yönetim kayıtlarının devamlılığı ve kanuni saklama yükümlülükleri ayrıca değerlendirilir.
+
+Kişisel verilerin silinmesi, yok edilmesi, anonim hâle getirilmesi veya saklanması işlemleri ilgili mevzuat ve aydınlatma metninde açıklanan esaslar çerçevesinde yürütülür.
+
+13. Bildirimler ve ticari iletişim
+
+Üyelik, hesap güvenliği, hizmetin işleyişi ve işlemlerle ilgili bildirimler, bildirimin niteliğine uygun olarak Platform üzerinden veya Üye’nin kayıtlı iletişim bilgileri kullanılarak yapılabilir.
+
+Bu sözleşmenin kabul edilmesi reklam, kampanya veya diğer ticari elektronik iletilere verilmiş bir onay sayılmaz. Bu tür iletiler için mevzuatın gerektirdiği ayrı süreçler uygulanır.
+
+Kanunen özel şekle tabi bildirimlerde ilgili mevzuat hükümleri saklıdır.
+
+14. Sözleşme değişiklikleri
+
+Hizmet Sağlayıcı, mevzuat veya hizmetin işleyişindeki değişiklikler nedeniyle sözleşmenin yeni sürümlerini hazırlayabilir.
+
+Yeni bir sürümün yayımlanması, Üye’nin bu sürümü kendiliğinden kabul ettiği anlamına gelmez. Mevcut üyelik ilişkisine uygulanacak değişikliklerde, değişikliğin niteliğine ve mevzuata uygun bilgilendirme ve gerektiğinde kabul süreci yürütülür.
+
+Üye’nin kanuni hakları ve mevcut ücretli hizmetlerine ilişkin hakları, emredici mevzuata aykırı şekilde sınırlandırılamaz.
+
+15. Sorumluluk ve uyuşmazlıklar
+
+Taraflar, yükümlülüklerine aykırı davranışlarından doğan zararlardan uygulanacak mevzuat ve kusurları çerçevesinde sorumludur.
+
+Bu sözleşme, Hizmet Sağlayıcı’nın kastı veya ağır kusurundan doğan sorumluluğunu ya da mevzuat gereği sınırlandırılamayan diğer sorumluluklarını kaldıracak şekilde yorumlanamaz.
+
+Sözleşmeye Türk hukuku uygulanır. Uyuşmazlıklarda kanunen görevli ve yetkili mercilere başvurulabilir. Üye’nin tüketici sıfatını taşıdığı işlemlerde tüketici hakem heyetlerine ve tüketici mahkemelerine başvuru dâhil kanuni hakları saklıdır. Dava şartı arabuluculuğa ilişkin hükümler uygulanabildiği ölçüde geçerlidir.
+
+16. Elektronik kabul ve sözleşme kaydı
+
+Üye, kendisine inceleme imkânı sunulan bu sözleşmeyi elektronik ortamda kabul ederek üyelik işlemlerini tamamlar.
+
+Kabul edilen sözleşmenin sürümü, metni, işlem tarihi ve kabul işlemiyle ilgili kayıtlar, ilgili saklama esasları çerçevesinde tutulur. Üye, kayıtlı sözleşme metnine hesabındaki ilgili belge alanından erişebilir.
+
+Elektronik kayıtlar uyuşmazlık hâlinde mevzuata uygun biçimde değerlendirilebilir; bu hüküm tarafların başka delillere başvurma veya kayıtlara itiraz etme hakkını ortadan kaldırmaz.

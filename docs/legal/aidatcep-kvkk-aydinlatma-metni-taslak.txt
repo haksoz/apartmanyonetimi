@@ -1,0 +1,123 @@
+AİDATCEP GİZLİLİK VE KİŞİSEL VERİLERİN KORUNMASI AYDINLATMA METNİ
+
+1. Veri sorumlusunun kimliği
+
+AidatCep platformunu işleten Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti, aşağıda açıklanan üyelik, hizmet sunumu, müşteri ilişkileri ve platform güvenliği faaliyetleri bakımından kişisel verilerinizi veri sorumlusu sıfatıyla işlemektedir.
+
+İletişim bilgilerimiz:
+- Ticaret unvanı: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
+- MERSİS numarası: 0498086316900015
+- Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
+- Kişisel veri başvuruları için e-posta: kvkk@aidatcep.com
+- KEP adresi: kapitalonline@hs01.kep.tr
+Bu metin; AidatCep üyelerini, davet yoluyla üyelik oluşturan kişileri ve hizmetlerimiz hakkında bizimle iletişim kuran kişileri, kişisel verilerinin işlenmesi konusunda bilgilendirmek amacıyla hazırlanmıştır.
+
+2. İşlenen kişisel veriler
+
+AidatCep ile ilişkinizin ve kullandığınız hizmetlerin niteliğine göre aşağıdaki kişisel veriler işlenir:
+- Kimlik ve iletişim bilgileri: Ad, soyad, e-posta adresi, telefon numarası ve adres.
+- Üyelik ve erişim bilgileri: Kullanıcı hesabı, hesap durumu, kullanıcı rolü, yetkiler, davet ve hesap etkinleştirme kayıtları, apartmanlarla ilişkilendirme bilgileri, hesap doğrulama kayıtları, apartman bazında Plus kullanım hakkı, deneme ve geçiş süreleri ile erişim durumu.
+- İşlem güvenliği bilgileri: IP adresi, oturum bilgileri, işlem zamanı ve güvenliğin sağlanması için tutulan erişim ve işlem kayıtları.
+- Sözleşme ve bilgilendirme kayıtları: Görüntülenen ve kabul edilen belge sürümü, kayıtlı belge metni, sözleşme kabulü veya aydınlatmanın sunulmasına ilişkin işlem tarihi ve IP adresi.
+- Sipariş ve ödeme bilgileri: Satın alınan hizmet, sipariş numarası, hizmet dönemi, tutar, ödeme yöntemi, ödeme sonucu, faturalandırma bilgileri ve ilgili işlem belgeleri.
+- İletişim ve destek kayıtları: Tarafımıza ilettiğiniz talep, şikâyet ve açıklamalar ile bunlara verdiğimiz yanıtlar.
+Her veri kategorisi bütün kullanıcılar için işlenmez. Örneğin, ücretli hizmet satın almayan bir kullanıcı için sipariş ve faturalandırma kayıtları oluşmayabilir.
+
+3. Verilerin elde edilme yöntemleri
+
+Kişisel verileriniz;
+- Üyelik, giriş, profil, sipariş ve destek işlemleri sırasında doğrudan sizden,
+- Davet ve apartmanla ilişkilendirme işlemleri sırasında ilgili yetkili kullanıcıdan veya apartman yönetiminden,
+- Platform kullanımınız sırasında oluşan oturum ve işlem kayıtlarından,
+- Ödeme işleminin sonucunu bildiren ödeme hizmeti sağlayıcısından
+elektronik ortamda, tamamen veya kısmen otomatik yöntemlerle elde edilir.
+
+Yazılı olarak tarafımıza ilettiğiniz başvurular ve belgeler ise bir veri kayıt sisteminin parçası olmak kaydıyla otomatik olmayan yöntemlerle de işlenebilir.
+
+4. İşleme amaçları ve hukuki sebepler
+
+Kişisel verileriniz aşağıdaki amaçlarla ve belirtilen hukuki sebeplere dayanılarak işlenir:
+İşleme faaliyeti ve amacı	Hukuki sebep
+Üyeliğin oluşturulması, hesabın işletilmesi, giriş ve parola yenileme işlemleri, davetlerin, apartman bazında Plus kullanım haklarının ve hizmet erişiminin yönetilmesi	KVKK m. 5/2-c: Sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması ve sözleşmenin taraflarına ait verilerin işlenmesinin gerekli olması
+Siparişin oluşturulması, satın alınan hizmetin sağlanması, ödeme sonucunun takibi ve siparişe ilişkin destek sunulması	KVKK m. 5/2-c: Sözleşmenin kurulması veya ifası için gerekli olması
+Faturalandırma, muhasebe, mevzuatın gerektirdiği kayıtların tutulması ve yetkili mercilerin hukuka uygun taleplerinin karşılanması	KVKK m. 5/2-ç: Hukuki yükümlülüğün yerine getirilebilmesi için zorunlu olması
+Hesapların ve sistemlerin korunması, yetkisiz erişimin ve kötüye kullanımın tespiti, teknik sorunların incelenmesi	KVKK m. 5/2-f: Temel hak ve özgürlüklerinize zarar vermemek kaydıyla veri sorumlusunun meşru menfaatleri için işlemenin zorunlu olması
+Sözleşme kabulünün ve yapılan işlemlerin ispatı, uyuşmazlıkların değerlendirilmesi, hukuki hakların kullanılması ve savunulması	KVKK m. 5/2-e: Bir hakkın tesisi, kullanılması veya korunması için veri işlemenin zorunlu olması
+
+
+Destek başvuruları, konusuna göre hizmetin yerine getirilmesi, hukuki yükümlülüklerin karşılanması veya hakların korunması amacıyla değerlendirilir.
+
+Bu metin, bütün veri işleme faaliyetlerini açık rızaya dayandırmaz. Açık rıza gerektiren ayrı bir faaliyet yürütülecekse, gerekli bilgilendirme ve açık rıza işlemi ayrıca gerçekleştirilir.
+
+5. Apartman yönetimi kayıtları
+
+AidatCep üzerinde apartman yönetimleri tarafından kat maliki, kiracı, bağımsız bölüm, aidat, borç, ödeme ve benzeri yönetim kayıtları oluşturulabilir.
+
+Apartman yönetiminin amaçlarını belirleyerek oluşturduğu bu kayıtlar bakımından ilgili yönetimin veri sorumluluğu ayrıca değerlendirilir. AidatCep’in yalnızca yönetimin talimatları doğrultusunda teknik hizmet sunduğu faaliyetlerde veri işleyen olarak hareket etmesi söz konusu olabilir.
+
+AidatCep’in kendi üyelik, sipariş, güvenlik ve hukuki yükümlülükleri kapsamında gerçekleştirdiği veri işleme faaliyetleri bu ayrımdan bağımsız olarak değerlendirilir.
+
+Bu metin, apartman yönetimlerinin kendi veri işleme faaliyetlerine ilişkin aydınlatma yükümlülüklerinin yerine geçmez. Apartman yönetimince oluşturulan kayıtlara ilişkin düzeltme ve diğer talepler için ilgili yönetimle iletişim kurulabilir; AidatCep’in kendi faaliyetlerine ilişkin başvurular ise aşağıda açıklanan kanallardan yapılabilir.
+
+6. Kişisel verilerin aktarıldığı taraflar
+
+Kişisel verileriniz, ilgili amaç için gerekli olan verilerle sınırlı olmak üzere aşağıdaki alıcı gruplarına aktarılır:
+- Barındırma ve teknik altyapı hizmeti sağlayıcıları: Platform’un çalıştırılması, verilerin barındırılması ve teknik güvenliğin sağlanması amacıyla.
+- E-posta iletim hizmeti sağlayıcıları: Hesap doğrulama, parola yenileme, davet ve hizmet bildirimlerinin iletilmesi amacıyla.
+- Ödeme hizmeti sağlayıcıları: Kartlı ödeme yöntemini kullanmanız hâlinde ödeme işleminin gerçekleştirilmesi ve sonucunun takibi amacıyla. Platform’daki mevcut kartlı ödeme entegrasyonu PayTR üzerinden yürütülmektedir.
+- Muhasebe ve hukuki hizmet sağlayıcıları: Faturalandırma ve muhasebe yükümlülüklerinin yerine getirilmesi veya somut bir hukuki sürecin yürütülmesi için gerekli olduğu ölçüde.
+- Yetkili kamu kurumları ve yargı mercileri: Mevzuattan doğan yükümlülükler ve hukuka uygun talepler kapsamında.
+- İlgili apartmanın yetkili kullanıcıları: Apartmanla ilişkinizin kurulması ve yetkili olduğunuz işlemlerin yürütülmesi için gerekli hesap ve ilişkilendirme bilgileriyle sınırlı olarak.
+Yurt içindeki aktarımlar, ilgili işleme faaliyetine uygun hukuki sebep ve KVKK’nın 8. maddesi çerçevesinde gerçekleştirilir.
+
+7. Yurt dışına aktarım
+
+[Bu bölüm canlı altyapı doğrulandıktan sonra tamamlanacaktır: Sunucu, yedekleme, e-posta ve tarayıcı üzerinden kullanılan dış hizmetler nedeniyle yurt dışına veri aktarımı bulunup bulunmadığı belirlenmelidir. Aktarım varsa aktarılan veri kategorileri, alıcı grupları, amaç ve KVKK’nın 9. maddesi kapsamında kullanılan aktarım mekanizması açıkça yazılmalıdır.]
+
+8. Saklama ve silme
+
+Kişisel veriler, ilgili işleme amacının gerektirdiği süre boyunca ve varsa uygulanması zorunlu kanuni saklama süreleri dikkate alınarak saklanır.
+- Üyelik ve iletişim kayıtları, üyelik hizmetinin yürütülmesi için gerekli süre boyunca tutulur.
+- Sipariş, ödeme ve faturalandırma kayıtları, ilgili mali ve hukuki yükümlülüklerin gerektirdiği süreler boyunca saklanır.
+- Güvenlik, sözleşme ve işlem kayıtları, güvenliğin sağlanması ve hakların korunması için gerekli sürelerle sınırlandırılır.
+- Devam eden bir uyuşmazlığa ilişkin kayıtlar, ilgili hukuki sürecin gerektirdiği ölçüde saklanabilir.
+[Yayımlamadan önce bu bölüm, şirketin belirlediği kategori bazlı saklama süreleriyle tamamlanmalıdır.]
+
+İşleme ve saklama şartları ortadan kalktığında kişisel veriler, mevzuata uygun şekilde silinir, yok edilir veya anonim hâle getirilir.
+
+Kullanıcı hesabının kapatılması, apartman yönetiminin ortak kayıtlarının veya kanunen saklanması gereken bütün belgelerin aynı anda silinmesi anlamına gelmez.
+
+9. Gizlilik ve güvenlik
+
+Kişisel verilerin hukuka aykırı işlenmesini ve yetkisiz erişimi önlemek, verilerin korunmasını sağlamak amacıyla işleme faaliyetinin niteliğine uygun teknik ve idari tedbirler uygulanır.
+
+Platform’da verilere erişim, kullanıcıların görev ve yetkileriyle sınırlandırılır. Destek veya teknik inceleme amacıyla erişim gerektiğinde de erişimin ilgili işlemin gerektirdiği kapsamla sınırlı tutulması esastır.
+
+Hesap ve oturum güvenliğinin sağlanması için gerekli çerezler kullanılır.
+
+[Kullanılan çerezler ve varsa zorunlu olmayan çerezler, amaçları, sağlayıcıları ve süreleri bakımından ayrıca doğrulanarak açıklanmalıdır.]
+
+10. Haklarınız ve başvuru yolları
+
+KVKK’nın 11. maddesi kapsamında; verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi isteme, işleme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenme, aktarılan üçüncü kişileri bilme, eksik veya yanlış verilerin düzeltilmesini ve şartları oluştuğunda silinmesini veya yok edilmesini isteme haklarına sahipsiniz.
+
+Ayrıca düzeltme ve silme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteyebilir, yalnızca otomatik sistemlerle yapılan analiz sonucunda aleyhinize bir sonuç doğmasına itiraz edebilir ve hukuka aykırı işleme nedeniyle zarara uğramanız hâlinde zararın giderilmesini talep edebilirsiniz.
+
+Başvurunuzu;
+- Yukarıda belirtilen adresimize yazılı olarak,
+- kapitalonline@hs01.kep.tr adresine KEP yoluyla,
+- Bize daha önce bildirdiğiniz ve sistemimizde kayıtlı bulunan e-posta adresinizden kvkk@aidatcep.com adresine,
+- İlgili mevzuatta kabul edilen diğer yöntemlerle
+iletebilirsiniz.
+
+Başvurunuzda kimliğinizi belirlemeye ve talebinizi anlamaya yetecek bilgiler bulunmalıdır. Başvurunun güvenli şekilde sonuçlandırılması için gerekli ve ölçülü ek doğrulama istenebilir.
+
+Talepler, niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırılır. İşlemin ayrıca maliyet gerektirmesi hâlinde Kişisel Verileri Koruma Kurulu tarafından belirlenen tarife uygulanabilir.
+
+Başvurunun reddedilmesi, yanıtın yetersiz bulunması veya süresinde yanıt verilmemesi hâllerinde Kanun’da öngörülen şartlarla Kurula şikâyet hakkınız bulunmaktadır.
+
+11. Aydınlatmanın niteliği
+
+Bu metin, kişisel verilerinizin işlenmesi hakkında bilgilendirme amacı taşır.
+
+Metni okuduğunuzu bildirmeniz; reklam veya pazarlama izni, kişisel verilerin bütün amaçlarla işlenmesine yönelik genel bir açık rıza ya da haklarınızdan vazgeçme anlamına gelmez.

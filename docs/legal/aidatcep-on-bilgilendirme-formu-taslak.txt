@@ -12,7 +12,7 @@ Ticaret unvanı: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Ş
 Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
 Vergi dairesi: Yakacık Vergi Dairesi Müdürlüğü
 Vergi numarası: 4980863169
-MERSİS numarası: [MERSİS numarası]
+MERSİS numarası: 0498086316900015
 İnternet adresi: https://aidatcep.com
 E-posta: info@aidatcep.com
 Telefon: +90 (216) 377 4000
@@ -44,13 +44,11 @@ Sipariş numarası: {{order_number}}
 
 Sipariş numarası ve kesin hizmet tarihleri henüz oluşmamışsa, sipariş ve ödeme işlemleri sonrasında sipariş detayında gösterilir.
 
-AidatCep, internet üzerinden kullanılan apartman yönetimi yazılımıdır; fiziksel ürün gönderimi yapılmaz. Aşağıdaki açıklamalardan yalnızca siparişinizdeki ürüne ilişkin olanı geçerlidir.
+AidatCep, internet üzerinden kullanılan bir apartman yönetimi yazılımıdır. Fiziksel ürün gönderimi yapılmaz.
 
-AidatCep Apartman Plus:
-Hizmet ayrıntılarındaki apartmanın seçilen dönem boyunca ücretli özelliklerden yararlanmasını sağlar. Satın alma ekranında açıklanan kapsam çerçevesinde otomatik aidat oluşturma, metrekare ve pay katsayısına göre dağıtım, giderlerin dairelere dağıtılması, gider belgesi yükleme ve rapor dışa aktarma gibi işlevler sunulur. Başka apartmanlara ücretli özellik sağlamaz ve hesabın apartman yönetim kapasitesini artırmaz. Fiyatlandırmada ilgili apartmanın daire sayısı ve seçilen dönem esas alınır.
+AidatCep Apartman Plus, hizmet ayrıntılarında belirtilen apartmanda seçilen dönem boyunca otomatik aidat oluşturma, metrekare ve pay katsayısına göre dağıtım, gider dağıtımı, gider belgesi yükleme ve rapor dışa aktarma gibi gelişmiş özelliklerin kullanılmasını sağlar. Ücret, ilgili apartmanın daire sayısına ve seçilen döneme göre belirlenir.
 
-AidatCep Çoklu Yönetim:
-Siparişin bağlı olduğu AidatCep hesabına, seçilen dönem boyunca hizmet ayrıntılarında belirtilen toplam apartman yönetim kapasitesini sağlar. Bu kapasite ücretsiz hakka aynı sayıda ek apartman eklenmesi anlamına gelmez. Hesaba ayrıca tanımlanmış daha yüksek haklar varsa mevcut hesap kuralları uygulanır. Apartmanların ücretli özelliklerini içermez; bunlar için ilgili apartmana ayrıca AidatCep Apartman Plus alınması gerekir. Apartman oluşturmadan da satın alınabilir; ilk apartmanın daha sonra oluşturulması kullanım süresini yeniden başlatmaz.
+Aynı hesapta birden fazla apartman yönetiliyorsa ilk apartman dâhil her apartman için geçerli Plus hakkı gerekir. Bu sipariş yalnızca hizmet ayrıntılarında belirtilen apartmanı kapsar. Diğer apartmanların ücretli Plus abonelikleri ayrı siparişlerle satın alınır.
 
 5. Toplam bedel ve ödeme
 
@@ -67,17 +65,17 @@ Siparişin onaylanması, gösterilen toplam bedeli ödeme yükümlülüğü doğ
 
 6. Hizmetin başlaması, süresi ve sona ermesi
 
-İlk satın almada veya önceki ücretli dönem bittikten sonraki alımda hizmet, ödemenin doğrulanmasıyla başlar. Devam eden ücretli dönem için erken yenilemede yeni dönem mevcut ödenmiş dönemin bitişini takip eder. Kesinleşen tarihler sipariş detayında gösterilir.
+Ödeme doğrulandığında ilgili apartmana ait henüz sona ermemiş bir Plus dönemi varsa satın alınan dönem, mevcut Plus kullanım hakkının bitişini takip eder. Ücretsiz deneme ve geçiş süreleri de bu hesaba dâhildir. Henüz sona ermemiş bir Plus dönemi yoksa satın alınan dönem, ödemenin doğrulandığı tarihte başlar. Kesinleşen tarihler sipariş detayında gösterilir.
 
 Bu sipariş otomatik yenileme veya düzenli otomatik tahsilat talimatı oluşturmaz. Sonraki dönem için ayrıca sipariş vermeniz gerekir.
 
-AidatCep Apartman Plus bittiğinde ilgili apartmanın ücretli özelliklere erişimi sona erer. AidatCep Çoklu Yönetim bittiğinde hesap kapasitesi, geçerli diğer yönetim hakları esas alınarak yeniden belirlenir; yeni apartman oluşturma ve yönetim devralma işlemleri kapasite kontrolüne tabi olur. Dönemin bitmesi tek başına hesap veya apartman kayıtlarının silinmesi anlamına gelmez.
+Geçerli Plus hakkı sona erdiğinde, tek apartman yönetiyorsanız Temel özellikleri ücretsiz kullanmaya devam edebilirsiniz. Birden fazla apartman yönetiyorsanız Plus hakkı sona eren apartmanın yönetim erişimi kısıtlanır. Geçerli Plus hakkı bulunan apartmanların yönetimi devam eder. Plus hakkı sona eren apartmanlar yenilenene kadar yeni apartman ekleme ve yönetim devralma işlemleri kısıtlanır. Bu erişim kısıtlaması, hesabınızı veya apartman kayıtlarınızı silmez.
 
 Kanuni fesih ve iade hakları saklıdır. Ödeme bekleyen siparişin teknik iptali, ödeme ve işlem durumuna bağlıdır; bu durum kanuni başvuru hakkını sınırlandırmaz. Fesih talepleri info@aidatcep.com adresine iletilebilir.
 
 7. Teknik kullanım koşulları
 
-Hizmet, internet bağlantısı ve güncel bir internet tarayıcısı üzerinden AidatCep hesabına giriş yapılarak kullanılır. Satın alınan haklar ilgili hesap ve ürün kapsamıyla sınırlıdır; hesap güvenliği, kullanıcı yetkileri ve apartman yönetim kapasitesi kontrolleri uygulanır. Bu satın alma bağımsız veya çevrimdışı çalışan bir yazılım lisansı sağlamaz.
+Hizmet, internet bağlantısı ve güncel bir internet tarayıcısı üzerinden AidatCep hesabına giriş yapılarak kullanılır. Satın alınan haklar ilgili hesap ve ürün kapsamıyla sınırlıdır; hesap güvenliği, kullanıcı yetkileri ve apartman bazında Plus erişim koşulları uygulanır. Bu satın alma bağımsız veya çevrimdışı çalışan bir yazılım lisansı sağlamaz.
 
 8. Cayma hakkı ve bildirim yöntemi
 
@@ -109,7 +107,7 @@ Teyit edilen metin ve sürümü ilgili siparişe bağlı saklanır; sipariş det
 
 EK — İSTEĞE BAĞLI CAYMA BİLDİRİMİ ÖRNEĞİ
 
-Alıcı: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
+Muhatap: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
 E-posta: info@aidatcep.com
 Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
 

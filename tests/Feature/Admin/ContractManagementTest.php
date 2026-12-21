@@ -65,6 +65,22 @@ class ContractManagementTest extends TestCase
         $this->get(route('admin.contracts.versions.show', [$contract, $old]))->assertOk()->assertSee('ESKI-METIN');
     }
 
+    public function test_retired_resident_notice_is_hidden_and_cannot_be_published(): void
+    {
+        $contract = $this->contract(LegalConsent::RESIDENT_DATA);
+        $published = LegalDocumentVersion::publish($contract->document_key, '1', 'Önceki bildirim', 'ARŞİV METNİ');
+
+        $this->actingAs(User::factory()->withMembershipDocuments()->admin()->create());
+        $this->get(route('admin.contracts.index'))->assertOk()
+            ->assertDontSee(route('admin.contracts.edit', $contract), false);
+        $this->get(route('admin.contracts.edit', $contract))->assertNotFound();
+        $this->put(route('admin.contracts.update', $contract), $this->draft($contract))->assertNotFound();
+        $this->post(route('admin.contracts.preview', $contract), $this->draft($contract))->assertNotFound();
+        $this->publish($contract)->assertNotFound();
+        $this->get('/yasal/daire-sakini-verisi')->assertNotFound();
+        $this->assertSame($published->id, LegalDocumentVersion::current($contract->document_key)->id);
+    }
+
     public function test_non_admins_cannot_read_or_write_contracts(): void
     {
         $contract = $this->contract();

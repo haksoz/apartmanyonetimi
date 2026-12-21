@@ -23,8 +23,8 @@
                 <a href="{{ route('login') }}" class="inline-flex justify-center rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-base font-semibold text-slate-700 hover:bg-slate-50">Giriş Yap</a>
             </div>
             <p class="mt-5 text-sm text-slate-600 leading-relaxed">
-                Bir apartmanınızla ücretsiz başlayın. Temel kullanımı daire sayısı sınırı olmadan süresiz sürdürün.
-                Birden fazla apartmanı tek hesapla yönetmek için <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">AidatCep Çoklu Yönetim</a> hazırlanıyor.
+                Bir apartmanınızla ücretsiz başlayın. Temel özellikleri süresiz kullanın, gelişmiş özelliklere ihtiyaç duyduğunuzda Apartman Plus’a geçin.
+                Tek hesapla birden fazla apartman yönetiyorsanız <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-800 underline">her apartman için aktif Plus gerekir</a>.
             </p>
         </div>
 
@@ -85,7 +85,7 @@
 <section class="py-16 px-4 sm:px-6 bg-slate-50">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-3xl font-extrabold text-slate-950">AidatCep Apartman Plus</h2>
-        <p class="mt-3 max-w-2xl text-slate-600">Aidat planlamasını otomatikleştirin, giderleri dairelere dağıtın ve gelişmiş raporlara erişin. İhtiyaç duyduğunuz apartman için aylık veya yıllık abonelik seçin.</p>
+        <p class="mt-3 max-w-2xl text-slate-600">Aidat planlamasını otomatikleştirin, giderleri dairelere dağıtın ve gelişmiş raporlara erişin. Plus’ı bir ay ücretsiz deneyebilir veya aylık ya da yıllık abonelik başlatabilirsiniz.</p>
         <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach ([
                 ['Otomatik aidat planlama', 'Aidat planı tanımlayın ve dönemsel tahakkuku plandan üretin.'],
@@ -116,7 +116,7 @@
                 ['Hesabınızı oluşturun', 'Ücretsiz hesabınızı açın. Kayıtta sipariş oluşmaz.'],
                 ['Apartmanınızı ekleyin', 'Apartman bilgilerinizi ve dairelerinizi tanımlayın.'],
                 ['Temel kullanımı başlatın', 'Aidat, tahsilat, gider ve kasayı kaydetmeye başlayın.'],
-                ['Gelişmiş özelliklere geçin', 'İhtiyaç duyduğunuz apartman için ücretli apartman aboneliği alın.'],
+                ['İhtiyacınıza göre Plus’a geçin', 'Gelişmiş özellikler için Plus’ı deneyin veya apartmanınız için bir abonelik seçin.'],
             ] as $index => [$title, $text])
                 <li>
                     <div class="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-white" style="background:#336633">{{ $index + 1 }}</div>

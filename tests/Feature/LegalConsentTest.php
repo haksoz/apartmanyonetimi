@@ -148,11 +148,6 @@ class LegalConsentTest extends TestCase
             ->assertOk()
             ->assertSee('Üyelik Sözleşmesi')
             ->assertSee('Bu sayfa için içerik hazırlanmaktadır.');
-
-        $this->get(route('legal.resident-data'))
-            ->assertOk()
-            ->assertSee('Kat Maliki ve Kiracı Verileri Bildirimi')
-            ->assertSee('Bu sayfa için içerik hazırlanmaktadır.');
     }
 
     private function challenge(): array

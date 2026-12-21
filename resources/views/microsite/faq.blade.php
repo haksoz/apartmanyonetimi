@@ -12,7 +12,7 @@
         <div class="divide-y divide-slate-200 border-y border-slate-200">
             <details class="group py-4">
                 <summary class="cursor-pointer font-semibold text-slate-900">AidatCep ücretsiz mi?</summary>
-                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Evet. Üyelik ücretsizdir. Bir apartman için daire sayısı sınırı olmadan temel özellikleri süresiz ve ücretsiz kullanabilirsiniz. Gelişmiş özellikler için ilgili apartmana AidatCep Apartman Plus alabilirsiniz. Ayrıntılı tarife <a href="{{ route('pricing') }}" class="font-semibold text-emerald-700 hover:text-emerald-800">fiyatlandırma</a> sayfasındadır.</p>
+                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Evet. Üyelik ücretsizdir. Bir apartman için daire sayısı sınırı olmadan temel özellikleri süresiz ve ücretsiz kullanabilirsiniz. Gelişmiş özelliklere ihtiyaç duyduğunuzda Apartman Plus’ı bir ay ücretsiz deneyebilir veya abonelik satın alabilirsiniz. Ayrıntılı tarife <a href="{{ route('pricing') }}" class="font-semibold text-emerald-700 hover:text-emerald-800">fiyatlandırma</a> sayfasındadır.</p>
             </details>
             <details class="group py-4">
                 <summary class="cursor-pointer font-semibold text-slate-900">AidatCep Temel ile hangi özellikleri kullanabilirim?</summary>
@@ -28,11 +28,11 @@
             </details>
             <details class="group py-4">
                 <summary class="cursor-pointer font-semibold text-slate-900">Birden fazla apartman yönetebilir miyim?</summary>
-                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Birden fazla bağımsız apartmanı tek hesapla yönetmek için <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-700 hover:text-emerald-800">AidatCep Çoklu Yönetim</a> hazırlanıyor. Henüz kullanıma açık olmayan bu abonelik, tek üyelikle toplam 5 apartmana kadar yönetim imkânı sunacak.</p>
+                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Evet. Tek hesapla birden fazla apartman yönetebilirsiniz. Bu durumda ilk apartmanınız dahil her apartmanın aktif Plus hakkı olması gerekir. <a href="{{ route('pricing') }}#coklu-apartman-yonetimi" class="font-semibold text-emerald-700 hover:text-emerald-800">Birden fazla apartman yönetimi</a> bölümünde geçiş koşullarını inceleyebilirsiniz.</p>
             </details>
             <details class="group py-4">
-                <summary class="cursor-pointer font-semibold text-slate-900">AidatCep Çoklu Yönetim ile her apartman için ücretli abonelik gerekir mi?</summary>
-                <p class="mt-2 text-sm text-slate-600 leading-relaxed">AidatCep Çoklu Yönetim ile AidatCep Apartman Plus birbirinden bağımsızdır. Her apartmanda temel özellikleri ücretsiz kullanabilir, gelişmiş özelliklere ihtiyaç duyduğunuz apartmanlar için ayrıca AidatCep Apartman Plus alabilirsiniz.</p>
+                <summary class="cursor-pointer font-semibold text-slate-900">İkinci apartmanı eklediğimde ne zaman ödeme yaparım?</summary>
+                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Yeni oluşturduğunuz apartman bir aylık ücretsiz Plus denemesiyle başlar. İlk apartmanınızda aktif Plus varsa süresi korunur. Daha önce Plus kullanmadıysanız ilk apartmanınıza da bir aylık deneme tanınır. Daha önceki Plus süreniz bittiyse ilk apartmanınız için üç günlük ücretsiz geçiş süresi başlar. Her apartman için ücretli aboneliği ayrı başlatırsınız.</p>
             </details>
             <details class="group py-4">
                 <summary class="cursor-pointer font-semibold text-slate-900">Her apartman için ayrı mı ödeme yapılır?</summary>
@@ -52,7 +52,7 @@
             </details>
             <details class="group py-4">
                 <summary class="cursor-pointer font-semibold text-slate-900">AidatCep Apartman Plus sona erdiğinde verilerim silinir mi?</summary>
-                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Gelişmiş özelliklere erişiminiz sona erer. Apartmanınız ve mevcut verileriniz korunur. İhtiyaç duyduğunuzda aynı apartman için yeniden AidatCep Apartman Plus başlatabilirsiniz.</p>
+                <p class="mt-2 text-sm text-slate-600 leading-relaxed">Apartmanınız ve verileriniz korunur. Tek apartman yönetiyorsanız Temel özellikleri ücretsiz kullanmaya devam edersiniz. Birden fazla apartman yönetiyorsanız yalnızca Plus süresi dolan apartmanın yönetimi kısıtlanır. Yeni bir apartman eklemek veya devralmak için Plus süresi dolan tüm apartmanları yenilemeniz gerekir.</p>
             </details>
             <details class="group py-4">
                 <summary class="cursor-pointer font-semibold text-slate-900">Daire Sakini sisteme nasıl eklenir?</summary>
