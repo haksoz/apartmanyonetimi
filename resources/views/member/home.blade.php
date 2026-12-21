@@ -3,10 +3,24 @@
 @section('title', $apartment->name)
 
 @section('content')
-    <div class="mb-6">
-        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Dairem</p>
-        <h1 class="mt-1 text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
-        <p class="mt-1 text-sm text-slate-500">Dairenizin borç, alacak ve aidat durumu.</p>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Dairem</p>
+            <h1 class="mt-1 text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
+            <p class="mt-1 text-sm text-slate-500">Dairenizin borç, alacak ve aidat durumu.</p>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <a href="{{ route('subscriber.dashboard') }}#residence-accounts" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-300 px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:min-h-0 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7 7-7m-7 7h18"/></svg>
+                Geri
+            </a>
+            @if ($accounts->count() === 1 && ! $accounts->first()->portalIsSuspended())
+                @php
+                    $headerAccount = $accounts->first();
+                @endphp
+                <a href="{{ route('reports.account-statement', ['account_id' => $headerAccount->id, 'date_from' => $headerAccount->residenceHasEnded() ? ($headerAccount->residence_started_at?->toDateString() ?? now()->startOfYear()->toDateString()) : now()->startOfYear()->toDateString(), 'date_to' => now()->toDateString()]) }}" class="inline-flex min-h-12 items-center justify-center rounded-2xl bg-slate-950 px-5 text-xs font-semibold text-white hover:bg-slate-800 sm:min-h-0 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm">Cari Ekstre</a>
+            @endif
+        </div>
     </div>
 
     @if ($accounts->isEmpty())
@@ -48,7 +62,9 @@
                         @if ($account->residenceHasEnded())
                             <span class="inline-flex rounded-lg bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-600">{{ $account->residence_status_label }}</span>
                         @endif
-                        <a href="{{ route('reports.account-statement', ['account_id' => $account->id, 'date_from' => $account->residenceHasEnded() ? ($account->residence_started_at?->toDateString() ?? now()->startOfYear()->toDateString()) : now()->startOfYear()->toDateString(), 'date_to' => now()->toDateString()]) }}" class="ml-auto inline-flex min-h-12 shrink-0 items-center justify-center rounded-2xl bg-slate-950 px-5 text-xs font-semibold text-white hover:bg-slate-800 sm:min-h-0 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm">Cari Ekstre</a>
+                        @if ($accounts->count() > 1)
+                            <a href="{{ route('reports.account-statement', ['account_id' => $account->id, 'date_from' => $account->residenceHasEnded() ? ($account->residence_started_at?->toDateString() ?? now()->startOfYear()->toDateString()) : now()->startOfYear()->toDateString(), 'date_to' => now()->toDateString()]) }}" class="ml-auto inline-flex min-h-12 shrink-0 items-center justify-center rounded-2xl bg-slate-950 px-5 text-xs font-semibold text-white hover:bg-slate-800 sm:min-h-0 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm">Cari Ekstre</a>
+                        @endif
                     </div>
                     <p class="mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ $account->type_label }}</p>
                     @if ($account->residenceHasEnded())
