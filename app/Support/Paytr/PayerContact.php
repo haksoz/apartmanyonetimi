@@ -10,7 +10,8 @@ final class PayerContact
     public static function fromUser(User $user): array
     {
         return ['payer_name' => $user->name, 'payer_email' => $user->email,
-            'payer_phone' => $user->phone, 'payer_address' => $user->address];
+            'payer_phone' => $user->phone === null ? null : preg_replace('/^\\+90(?=[1-9][0-9]{9}$)/D', '', $user->phone),
+            'payer_address' => $user->address];
     }
 
     public static function rules(): array
@@ -32,9 +33,10 @@ final class PayerContact
     public static function fieldsToComplete(User $user): array
     {
         $fields = [];
+        $contact = self::fromUser($user);
         foreach (['phone', 'address'] as $field) {
             $key = 'payer_'.$field;
-            if (Validator::make([$key => $user->{$field}], [$key => self::rules()[$key]])->fails()) $fields[] = $field;
+            if (Validator::make([$key => $contact[$key]], [$key => self::rules()[$key]])->fails()) $fields[] = $field;
         }
 
         return $fields;

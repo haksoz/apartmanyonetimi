@@ -55,7 +55,7 @@
                     @error('district') <div class="mt-1 text-sm text-red-600">{{ $message }}</div> @enderror
                 </div>
                 <div class="col-span-full min-w-0 sm:col-span-2">
-                    <label for="apartment-opening-date" class="block text-sm font-medium text-slate-700">Hesap açılış tarihi</label>
+                    <label for="apartment-opening-date" class="block text-sm font-medium text-slate-700">Mali kayıt başlangıç tarihi</label>
                     <input id="apartment-opening-date" type="date" name="account_opening_date" value="{{ old('account_opening_date', now()->toDateString()) }}" class="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2.5 py-2 text-sm" required>
                     @error('account_opening_date') <div class="mt-1 text-sm text-red-600">{{ $message }}</div> @enderror
                 </div>

@@ -113,7 +113,7 @@
                 </label>
                 <label class="block text-sm text-slate-700">
                     Telefon
-                    <input type="tel" name="phone" required inputmode="numeric" pattern="[1-9][0-9]{9}" maxlength="10" data-saved-value="{{ $customer->phone }}" value="{{ old('phone', $customer->phone) }}" placeholder="5551234567" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
+                    <input type="tel" name="phone" required pattern="(?:\+90)?[1-9][0-9]{9}" maxlength="13" data-saved-value="{{ $customer->phone }}" value="{{ old('phone', $customer->phone) }}" placeholder="5551234567" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
                     @error('phone')<span class="mt-1 block text-sm text-red-600">{{ $message }}</span>@enderror
                 </label>
                 <label class="block text-sm text-slate-700">

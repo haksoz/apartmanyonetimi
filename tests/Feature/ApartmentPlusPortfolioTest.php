@@ -122,7 +122,13 @@ class ApartmentPlusPortfolioTest extends TestCase
     {
         $user = $this->member();
         $first = $this->building($user);
-        $trial = app(ApartmentPlus::class)->startTrial($user, $first);
+        $trialUrl = route('subscriber.apartments.plus-trial', $first);
+        $this->actingAs($user)->post($trialUrl, ['add_apartment' => 1])->assertSessionHasErrors('confirm_trial');
+        $this->assertFalse(app(ApartmentPlus::class)->hasUsed($first));
+        $this->post($trialUrl, ['confirm_trial' => 1, 'add_apartment' => 1])
+            ->assertSessionHasNoErrors()->assertRedirect(route('subscriber.apartments.create'));
+        $this->get(route('subscriber.apartments.create'))->assertOk();
+        $trial = app(ApartmentPlus::class)->current($first);
         $end = $trial->expires_at->copy();
         $response = $this->actingAs($user)->post(route('subscriber.apartments.store'), $this->draft());
         $second = Apartment::whereKeyNot($first->id)->sole();

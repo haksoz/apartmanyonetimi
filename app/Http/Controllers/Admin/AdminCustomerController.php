@@ -122,7 +122,7 @@ class AdminCustomerController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'email' => ['required', 'email', 'max:100', 'regex:/^[\x00-\x7F]+$/', Rule::unique('users', 'email')->ignore($customer->id)],
-            'phone' => ['required', 'string', 'regex:/^[1-9][0-9]{9}$/D'],
+            'phone' => ['required', 'string', 'regex:/^(?:\+90)?[1-9][0-9]{9}$/D'],
             'address' => ['required', 'string', 'max:400'],
         ]);
 

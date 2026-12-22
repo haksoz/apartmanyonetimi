@@ -7,9 +7,11 @@ use App\Models\User;
 use App\Models\UserQuotaOverride;
 use App\Support\AccountEntry;
 use App\Support\LegalConsent;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
@@ -62,15 +64,17 @@ class AuthController extends Controller
         if (! SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
-        if (! session()->has('register_challenge')) {
+        $turnstile = $this->usesTurnstile();
+        if (! $turnstile && ! session()->has('register_challenge')) {
             $this->refreshHumanChallenge();
         }
 
         $challenge = session('register_challenge');
 
         return view('auth.register', [
-            'challengeA' => $challenge['a'],
-            'challengeB' => $challenge['b'],
+            'challengeA' => $challenge['a'] ?? null,
+            'challengeB' => $challenge['b'] ?? null,
+            'turnstile' => $turnstile,
         ]);
     }
 
@@ -79,6 +83,7 @@ class AuthController extends Controller
         if (! SystemSetting::registrationEnabled()) {
             return response()->view('auth.registration-closed', [], 403);
         }
+        $turnstile = $this->usesTurnstile();
         $emailRules = ['bail', 'required', 'string', 'max:100', 'email', 'ascii'];
 
         if (Validator::make($request->only('email'), ['email' => $emailRules])->passes()) {
@@ -98,8 +103,9 @@ class AuthController extends Controller
                     $fail('Şifre en fazla 72 bayt olabilir ve NUL karakteri içeremez.');
                 }
             }, 'confirmed'],
-            'human_answer' => ['required', 'integer', 'between:4,18'],
-            'company' => ['prohibited'],
+            ...($turnstile
+                ? ['cf-turnstile-response' => ['required', 'string', 'max:2048']]
+                : ['human_answer' => ['required', 'integer', 'between:4,18'], 'company' => ['prohibited']]),
             'accept_membership' => ['accepted'],
             'accept_privacy' => ['accepted'],
         ], [
@@ -115,6 +121,7 @@ class AuthController extends Controller
             'password.required' => 'Şifrenizi girin.',
             'password.min' => 'Şifre en az 8 karakter olmalıdır.',
             'password.confirmed' => 'Şifre ve şifre tekrarı eşleşmiyor.',
+            'cf-turnstile-response.required' => 'Güvenlik doğrulamasını tamamlayın.',
             'human_answer.required' => 'Güvenlik sorusunu yanıtlayın.',
             'human_answer.integer' => 'Güvenlik sorusuna tam sayı ile yanıt verin.',
             'human_answer.between' => 'Güvenlik sorusunun yanıtı 4 ile 18 arasında olmalıdır.',
@@ -124,29 +131,37 @@ class AuthController extends Controller
             'accept_privacy.accepted' => 'Devam etmek için Gizlilik ve KVKK Aydınlatma Metnini okuduğunuzu doğrulayın.',
         ]);
 
-        $challenge = session('register_challenge');
-        $openedAt = (int) ($challenge['opened_at'] ?? 0);
+        if ($turnstile) {
+            if (! $this->verifyTurnstile($request, $validated['cf-turnstile-response'])) {
+                return back()->withErrors([
+                    'cf-turnstile-response' => 'Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar deneyin.',
+                ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
+            }
+        } else {
+            $challenge = session('register_challenge');
+            $openedAt = (int) ($challenge['opened_at'] ?? 0);
 
-        if (! is_array($challenge)) {
-            $this->refreshHumanChallenge();
+            if (! is_array($challenge)) {
+                $this->refreshHumanChallenge();
 
-            return back()->withErrors([
-                'human_answer' => 'Kayıt doğrulanamadı. Lütfen tekrar deneyin.',
-            ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
-        }
+                return back()->withErrors([
+                    'human_answer' => 'Kayıt doğrulanamadı. Lütfen tekrar deneyin.',
+                ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
+            }
 
-        if (now()->timestamp - $openedAt < 3) {
-            return back()->withErrors([
-                'human_answer' => 'Form çok hızlı gönderildi. Lütfen güvenlik sorusunu yanıtlayıp tekrar deneyin.',
-            ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
-        }
+            if (now()->timestamp - $openedAt < 3) {
+                return back()->withErrors([
+                    'human_answer' => 'Form çok hızlı gönderildi. Lütfen güvenlik sorusunu yanıtlayıp tekrar deneyin.',
+                ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
+            }
 
-        if ((int) $validated['human_answer'] !== (int) $challenge['sum']) {
-            $this->refreshHumanChallenge();
+            if ((int) $validated['human_answer'] !== (int) $challenge['sum']) {
+                $this->refreshHumanChallenge();
 
-            return back()->withErrors([
-                'human_answer' => 'Güvenlik sorusu hatalı. Yeni soruyu yanıtlayın.',
-            ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
+                return back()->withErrors([
+                    'human_answer' => 'Güvenlik sorusu hatalı. Yeni soruyu yanıtlayın.',
+                ])->onlyInput('name', 'email', 'phone', 'accept_membership', 'accept_privacy');
+            }
         }
 
         $consent = app(LegalConsent::class);
@@ -158,7 +173,7 @@ class AuthController extends Controller
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
-                'phone' => $validated['phone'],
+                'phone' => '+90'.$validated['phone'],
                 'password' => $validated['password'],
                 'role' => 'manager',
                 'activated_at' => now(),
@@ -204,6 +219,42 @@ class AuthController extends Controller
         return redirect()
             ->route('login')
             ->with('status', 'Bu e-posta ile hesabınız var, giriş yapın.');
+    }
+
+    private function usesTurnstile(): bool
+    {
+        return filled(config('services.turnstile.site_key')) || filled(config('services.turnstile.secret_key'));
+    }
+
+    private function verifyTurnstile(Request $request, string $token): bool
+    {
+        $siteKey = config('services.turnstile.site_key');
+        $secretKey = config('services.turnstile.secret_key');
+        if (blank($siteKey) || blank($secretKey)) {
+            return false;
+        }
+        $localTestKeys = $siteKey === '1x00000000000000000000AA'
+            && $secretKey === '1x0000000000000000000000000000000AA';
+        if ($localTestKeys && ! app()->environment('local')) {
+            return false;
+        }
+
+        try {
+            $result = Http::asForm()->timeout(5)->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                'secret' => $secretKey,
+                'response' => $token,
+            ]);
+        } catch (ConnectionException) {
+            return false;
+        }
+
+        if (! $result->ok() || $result->json('success') !== true) {
+            return false;
+        }
+
+        return $localTestKeys
+            ? $result->json('hostname') === 'example.com'
+            : $result->json('action') === 'register' && $result->json('hostname') === $request->getHost();
     }
 
     private function refreshHumanChallenge(): void

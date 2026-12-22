@@ -20,6 +20,8 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="REGISTRATION_ENABLED" value="true"/>
+        <env name="TURNSTILE_SITE_KEY" value="" force="true"/>
+        <env name="TURNSTILE_SECRET_KEY" value="" force="true"/>
         <env name="PAYTR_CARD_ENABLED" value="false" force="true"/>
         <env name="PAYTR_TEST_MODE" value="true" force="true"/>
         <env name="PAYTR_ALLOW_TEST_SETTLEMENT" value="false" force="true"/>

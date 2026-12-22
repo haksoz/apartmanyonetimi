@@ -42,7 +42,7 @@ class ProfileController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:60'],
-            'phone' => ['required', 'string', 'regex:/^[1-9][0-9]{9}$/D'],
+            'phone' => ['required', 'string', 'regex:/^(?:\+90)?[1-9][0-9]{9}$/D'],
             'address' => ['required', 'string', 'max:400'],
         ], [
             'phone.regex' => 'Telefonu başında 0 olmadan 10 hane girin. Örnek: 5551234567.',
