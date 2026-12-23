@@ -19,6 +19,7 @@
             'Hesap açılış tarihi' => $apartment->account_opening_date?->format('d.m.Y'),
             'Kayıt tarihi' => $apartment->created_at?->format('d.m.Y'),
             'Kurulum tarihi' => $apartment->setup_completed_at?->format('d.m.Y'),
+            'Kayıt durumu' => $apartment->is_active ? 'Aktif' : 'Pasif',
         ];
         $usageRows = [
             'Abonelik numarası' => $apartment->subscription_no,
@@ -31,17 +32,10 @@
         ];
     @endphp
 
-    <a href="{{ route('subscriber.dashboard') }}" class="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:underline">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h14" />
-        </svg>
-        Abone paneline dön
-    </a>
-
-    <header class="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+    <header class="mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="min-w-0">
-                <h1 class="break-words text-2xl font-bold text-slate-950">{{ $apartment->name }}</h1>
+                <h1 class="break-words text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
                 <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600">
                     <span>{{ $apartment->unit_count }} daire{{ $place !== '' ? ' · '.$place : '' }}</span>
                     @if ($apartment->code)
@@ -51,16 +45,20 @@
                     @endif
                 </div>
             </div>
-            @if ($canManage)
-                <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('subscriber.dashboard') }}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7 7-7m-7 7h18"/></svg>
+                    Abone paneline dön
+                </a>
+                @if ($canManage)
                     <form method="POST" action="{{ route('subscriber.apartment.update') }}">
                         @csrf
                         <input type="hidden" name="apartment_id" value="{{ $apartment->id }}">
-                        <button type="submit" class="rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">{{ $nextStep ? 'Kuruluma Devam Et' : 'Apartmanı Yönet' }}</button>
+                        <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">{{ $nextStep ? 'Kuruluma Devam Et' : 'Apartmanı Yönet' }}</button>
                     </form>
-                    <a href="{{ route('subscriber.apartments.edit', $apartment) }}" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Bilgileri Düzenle</a>
-                </div>
-            @endif
+                    <a href="{{ route('subscriber.apartments.edit', $apartment) }}" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Bilgileri Düzenle</a>
+                @endif
+            </div>
         </div>
         @if ($nextStep)
             @include('subscriber.partials.apartment-setup-status')
@@ -68,29 +66,29 @@
     </header>
 
     <div class="grid items-start gap-5 xl:grid-cols-5">
-        <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-3" aria-labelledby="apartment-details-title">
-            <h2 id="apartment-details-title" class="text-lg font-semibold text-slate-950">Apartman bilgileri</h2>
-            <dl class="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+        <section class="min-w-0 overflow-hidden rounded-2xl bg-white shadow-sm xl:col-span-3" aria-labelledby="apartment-details-title">
+            <h2 id="apartment-details-title" class="border-b border-slate-100 px-4 py-4 text-lg font-bold text-slate-950 md:px-6">Apartman bilgileri</h2>
+            <dl class="divide-y divide-slate-100 px-4 text-sm md:px-6">
                 @if ($apartment->address)
-                    <div class="border-b border-slate-100 pb-4 sm:col-span-2">
+                    <div class="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
                         <dt class="text-slate-500">Adres</dt>
-                        <dd class="mt-1 break-words font-medium text-slate-900">{{ $apartment->address }}</dd>
+                        <dd class="break-words font-semibold text-slate-900 sm:text-right">{{ $apartment->address }}</dd>
                     </div>
                 @endif
                 @foreach ($rows as $label => $value)
                     @if (filled($value))
-                        <div>
+                        <div class="flex items-baseline justify-between gap-4 py-3">
                             <dt class="text-slate-500">{{ $label }}</dt>
-                            <dd class="mt-1 break-words font-medium text-slate-900">{{ $value }}</dd>
+                            <dd class="min-w-0 break-words text-right font-semibold text-slate-900">{{ $value }}</dd>
                         </div>
                     @endif
                 @endforeach
             </dl>
         </section>
 
-        <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-2" aria-labelledby="apartment-usage-title">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h2 id="apartment-usage-title" class="text-lg font-semibold text-slate-950">Abonelik ve kullanım</h2>
+        <section class="min-w-0 overflow-hidden rounded-2xl bg-white shadow-sm xl:col-span-2" aria-labelledby="apartment-usage-title">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 px-4 py-4 md:px-6">
+                <h2 id="apartment-usage-title" class="text-lg font-bold text-slate-950">Abonelik ve kullanım</h2>
                 <span @class([
                     'rounded-full px-2.5 py-1 text-xs font-semibold',
                     'bg-emerald-50 text-emerald-800' => (bool) $active,
@@ -98,47 +96,68 @@
                 ])>{{ $active || ! $managementAllowed ? \App\Models\UserSubscription::PRODUCT_LABELS[\App\Models\UserSubscription::PRODUCT_APARTMENT] : \App\Models\UserSubscription::BASIC_LABEL }}</span>
             </div>
 
-            @if ($pendingOrder || (! $active && $expired))
-                <div class="mt-4 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
-                    @if ($pendingOrder)
-                        <p class="font-semibold">{{ $ownPending && $pendingOrder->hasPaymentProof() ? 'Ödeme onayı bekleniyor' : 'Ödeme bekleniyor' }}</p>
-                        <p class="mt-1">
-                            {{ $pendingOrder->order_number ?: 'Sipariş' }}
-                            · {{ $pendingOrder->period === 'yearly' ? 'Yıllık' : 'Aylık' }}
-                            · {{ number_format((float) $pendingOrder->price, 2, ',', '.') }} ₺
-                            @unless ($ownPending)
-                                · {{ $pendingOrder->user?->name }}
-                            @endunless
-                        </p>
-                        @if ($ownPending)
+            <div class="flow-root px-4 md:px-6">
+                @if ($pendingOrder || (! $active && $expired))
+                    <div class="mt-4 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
+                        @if ($pendingOrder && ! $ownPending)
+                            <p class="font-semibold">Bu apartman için bir abonelik işlemi bekliyor.</p>
+                        @elseif ($pendingOrder)
+                            <p class="font-semibold">{{ $ownPending && $pendingOrder->hasPaymentProof() ? 'Ödeme onayı bekleniyor' : 'Ödeme bekleniyor' }}</p>
+                            <p class="mt-1">
+                                {{ $pendingOrder->order_number ?: 'Sipariş' }}
+                                · {{ $pendingOrder->period === 'yearly' ? 'Yıllık' : 'Aylık' }}
+                                · {{ number_format((float) $pendingOrder->price, 2, ',', '.') }} ₺
+                            </p>
                             <a href="{{ route('subscriber.subscriptions.receipt', $pendingOrder) }}" class="mt-1 inline-block font-semibold underline">Sipariş Detayları</a>
+                        @else
+                            <p>Plus kullanım süresi sona erdi.</p>
                         @endif
-                    @else
-                        <p>Plus kullanım süresi sona erdi.</p>
-                    @endif
-                </div>
-            @endif
+                    </div>
+                @endif
 
-            @if (collect($usageRows)->contains(fn ($value) => filled($value)))
-                <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                    @foreach ($usageRows as $label => $value)
-                        @if (filled($value))
-                            <div>
-                                <dt class="text-slate-500">{{ $label }}</dt>
-                                <dd class="mt-0.5 break-words font-medium text-slate-900">{{ $value }}</dd>
-                            </div>
-                        @endif
-                    @endforeach
-                </dl>
-            @endif
+                @if (collect($usageRows)->contains(fn ($value) => filled($value)))
+                    <dl class="divide-y divide-slate-100 text-sm">
+                        @foreach ($usageRows as $label => $value)
+                            @if (filled($value))
+                                <div class="flex items-baseline justify-between gap-4 py-3">
+                                    <dt class="text-slate-500">{{ $label }}</dt>
+                                    <dd class="min-w-0 break-words text-right font-semibold text-slate-900">{{ $value }}</dd>
+                                </div>
+                            @endif
+                        @endforeach
+                    </dl>
+                @endif
 
-            @if (! $managementAllowed)
-                <p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">Bu apartmanın yönetim erişimi kısıtlıdır. Apartman ve mali kayıtlarınız ile malik ve kiracı erişimleri korunur.</p>
-            @endif
+                @if (! $managementAllowed)
+                    <p class="mb-4 mt-2 rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">Bu apartmanın yönetim erişimi kısıtlıdır. Apartman ve mali kayıtlarınız ile malik ve kiracı erişimleri korunur.</p>
+                @endif
 
-            @if ($apartment->commercial_permanent)
-                <a href="{{ route('subscriber.subscriptions.detail', $apartment->commercial_permanent) }}" class="mt-5 inline-flex text-sm font-semibold text-emerald-700 underline underline-offset-2">Abonelik ayrıntıları ve dönem geçmişi</a>
-            @endif
+            </div>
         </section>
     </div>
+
+    @if ($apartment->can_purchase || auth()->user()->isAdmin())
+        <section class="mt-5 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="apartment-periods-title">
+            <h2 id="apartment-periods-title" class="border-b border-slate-100 px-4 py-4 text-lg font-bold text-slate-950 md:px-6">Plus dönem geçmişi</h2>
+            <ul class="divide-y divide-slate-100 px-4 text-sm md:px-6">
+                @forelse ($apartment->commercial_periods as $period)
+                    <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                        <div>
+                            <p class="font-semibold text-slate-950">{{ $period->usageLabel() }}</p>
+                            <p class="mt-1 text-slate-600">{{ $period->started_at?->format('d.m.Y') }} – {{ $period->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</p>
+                        </div>
+                        @if ($period->started_at?->isFuture())
+                            <span class="font-semibold text-slate-600">Yaklaşan dönem</span>
+                        @elseif ($period->isCovering())
+                            <span class="font-semibold text-emerald-700">Mevcut dönem</span>
+                        @else
+                            <span class="font-semibold text-slate-500">Sona erdi</span>
+                        @endif
+                    </li>
+                @empty
+                    <li class="py-4 text-slate-600">Henüz Plus kullanım dönemi bulunmuyor.</li>
+                @endforelse
+            </ul>
+        </section>
+    @endif
 @endsection

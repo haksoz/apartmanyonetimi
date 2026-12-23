@@ -138,9 +138,30 @@ class DashboardSubscriptionTest extends TestCase
         $user = User::factory()->create();
         $apartment = $this->apartment($user);
         $this->paid($user, $apartment, 15);
-        $this->dashboard($user, $apartment)->assertSee('AidatCep Ücretli Kullanım')->assertSee('30.11.2026')
+        $this->dashboard($user, $apartment)->assertSee('AidatCep Apartman Plus')->assertSee('30.11.2026')
             ->assertSee('15 gün kaldı')->assertSee('Abonelik detayları')->assertDontSee('Süreyi uzat')
-            ->assertDontSee('Ücretli Kullanıma Geç');
+            ->assertDontSee('Plus’a Geç');
+    }
+
+    public function test_active_plus_trial_shows_a_trial_badge_and_end_date(): void
+    {
+        $user = User::factory()->create();
+        $apartment = $this->apartment($user);
+        $apartment->subscriptionItems()->create([
+            'apartment_name' => $apartment->name,
+            'unit_count' => 10,
+            'band_label' => 'Test',
+            'band_min_units' => 1,
+            'amount' => 0,
+            'currency' => 'TRY',
+            'plan' => SubscriptionItem::PLAN_TRIAL,
+            'status' => SubscriptionItem::STATUS_ACTIVE,
+            'started_at' => now(),
+            'expires_at' => now()->addDays(15),
+        ]);
+
+        $this->dashboard($user, $apartment)->assertSeeText('Ücretsiz deneme')
+            ->assertSeeText('Deneme bitişi: 30.11.2026');
     }
 
     public function test_actual_apartment_count_determines_auto_entry_rather_than_quota(): void
@@ -224,21 +245,21 @@ class DashboardSubscriptionTest extends TestCase
     {
         $user = User::factory()->create();
         $free = $this->apartment($user);
-        $this->dashboard($user, $free)->assertSeeText("AidatCep'i Ücretsiz Kullanıyorsunuz.")
+        $this->dashboard($user, $free)->assertSeeText("AidatCep Temel kullanıyorsunuz.")
             ->assertDontSeeText('Abonelik detayları')
             ->assertDontSee('tracking-wide text-slate-400">Özet</p>', false)
-            ->assertSee('AidatCep Ücretli Kullanım avantajlarından yararlanın.')
+            ->assertSee('AidatCep Apartman Plus')
             ->assertSee('Aidatların otomatik oluşturulması')
             ->assertSee('Giderin dairelere dağıtılması')
             ->assertSee('Metrekare ve paya göre dağıtım')
             ->assertSee('Gider belgesi yükleme ve rapor dışa aktarma')
-            ->assertSee('Ücretli Kullanıma Geç')
+            ->assertSee('Plus’a Geç')
             ->assertSee(e(route('subscriber.subscriptions.create', ['apartment_id' => $free->id, 'from' => 'dashboard'])), false);
         $expired = $this->apartment($user);
         $this->paid($user, $expired, -1);
-        $this->dashboard($user, $expired)->assertSee('Ücretli kullanım süreniz doldu')->assertSee('Ücretli kullanımı yenile')
-            ->assertSee('AidatCep Ücretsiz Kullanım')->assertSee('Aktif')
-            ->assertSee('AidatCep Ücretli Kullanım avantajlarından yararlanın.')
+        $this->dashboard($user, $expired)->assertSee('Ücretli kullanım süreniz doldu')->assertSee('Plus’ı Yenile')
+            ->assertSee('AidatCep Temel')->assertSee('Aktif')
+            ->assertSee('AidatCep Apartman Plus')
             ->assertSee('Aidatların otomatik oluşturulması')
             ->assertSee('Giderin dairelere dağıtılması')
             ->assertSee('Metrekare ve paya göre dağıtım')
@@ -256,13 +277,13 @@ class DashboardSubscriptionTest extends TestCase
             'amount_minor' => 15000, 'currency' => 'TRY', 'is_test' => true, 'status' => 'pending',
             'submitted_at' => now(), 'iframe_token' => 'test-token', 'token_expires_at' => now()->addMinutes(20)]);
         $this->dashboard($user, $apartment)->assertDontSee('Kart ödemeniz henüz tamamlanmadı.')
-            ->assertSee('Ücretli Kullanıma Geç')->assertDontSee(route('subscriber.subscriptions.card-result', $order), false)
+            ->assertSee('Plus’a Geç')->assertDontSee(route('subscriber.subscriptions.card-result', $order), false)
             ->assertDontSee('onay bekliyor')->assertDontSee('Yenileme siparişiniz');
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertFalse($order->fresh()->is_active);
         $this->assertDatabaseCount('subscription_payments', 0);
         $attempt->update(['status' => 'unknown', 'iframe_token' => null]);
-        $this->dashboard($user, $apartment)->assertSee('Ücretli Kullanıma Geç')
+        $this->dashboard($user, $apartment)->assertSee('Plus’a Geç')
             ->assertDontSee('Ödemeye devam et')->assertDontSee('onay bekliyor');
     }
 

@@ -53,9 +53,18 @@ class CustomerSubscriptionExperienceTest extends TestCase
         $apartment->members()->attach($manager->id, ['role' => 'owner', 'is_active' => true]);
         $permanent = Subscription::create(['apartment_id' => $apartment->id, 'product_code' => UserSubscription::PRODUCT_APARTMENT]);
         $order = $this->order($old, $permanent);
-        $this->actingAs($manager)->get(route('subscriber.subscriptions.detail', $permanent))->assertOk()
-            ->assertDontSee($order->order_number)->assertSee('Bu aboneliğe bağlı siparişiniz bulunmuyor.');
+        $permanent->items()->create([
+            'apartment_id' => $apartment->id, 'subscription_id' => $order->id,
+            'apartment_name' => $apartment->name, 'unit_count' => 10, 'band_label' => 'Test', 'band_min_units' => 1,
+            'plan' => SubscriptionItem::PLAN_PAID, 'status' => SubscriptionItem::STATUS_ACTIVE,
+            'started_at' => now()->subMonth(), 'expires_at' => now()->subDay(), 'amount' => 100, 'currency' => 'TRY',
+        ]);
+        $details = route('subscriber.apartments.show', $apartment);
+        $this->actingAs($manager)->get(route('subscriber.subscriptions.detail', $permanent))->assertRedirect($details);
+        $this->get($details)->assertOk()->assertSeeText('Plus dönem geçmişi')
+            ->assertSeeText('Ücretli Plus')->assertDontSee($order->order_number);
         $this->get(route('subscriber.subscriptions.invoice-xml', $order))->assertForbidden();
+        $this->get(route('subscriber.subscriptions.receipt', $order))->assertForbidden();
     }
 
     public function test_invoice_download_requires_imported_xml_and_ownership(): void

@@ -9,10 +9,12 @@
     </div>
 
     <div class="grid items-start gap-5">
-        <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="contact-details-title">
-            <h2 id="contact-details-title" class="text-lg font-semibold text-slate-950">İletişim bilgileri</h2>
-            <p class="mt-1 text-sm text-slate-600">Ödeme işlemlerinde bu iletişim bilgileri kullanılır.</p>
-            <form method="POST" action="{{ route('profile.update') }}" class="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section class="min-w-0 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="contact-details-title">
+            <div class="border-b border-slate-100 px-4 py-4 md:px-6">
+                <h2 id="contact-details-title" class="text-lg font-bold text-slate-950">İletişim bilgileri</h2>
+                <p class="mt-1 text-sm text-slate-600">Ödeme işlemlerinde bu iletişim bilgileri kullanılır.</p>
+            </div>
+            <form method="POST" action="{{ route('profile.update') }}" class="grid gap-x-4 gap-y-3 p-4 sm:grid-cols-2 md:px-6 lg:grid-cols-3">
                 @csrf
                 @method('PATCH')
                 <div>
@@ -43,40 +45,39 @@
             </form>
         </section>
 
-        <div class="grid min-w-0 gap-5">
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="accepted-documents-title">
-                <h2 id="accepted-documents-title" class="text-lg font-semibold text-slate-950">Onaylanan belgeler</h2>
-                <p class="mt-1 text-sm text-slate-500">Kabul ettiğiniz aydınlatma ve sözleşmeler.</p>
-                @if ($acceptances->isEmpty())
-                    <p class="mt-4 text-sm text-slate-500">Henüz onaylanmış bir belge yok.</p>
-                @else
-                    <ul class="mt-4 divide-y divide-slate-200">
-                        @foreach ($acceptances as $acceptance)
-                            <li class="py-3">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div>
-                                        <div class="text-sm font-semibold text-slate-900">{{ \App\Support\LegalConsent::label($acceptance->document_key) }}</div>
-                                    </div>
-                                    <div class="shrink-0 text-right text-xs text-slate-500">
-                                        <div>{{ $acceptance->accepted_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') }}</div>
-                                        <div>Sürüm {{ $acceptance->document_version }}</div>
-                                    </div>
+        <section class="min-w-0 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="accepted-documents-title">
+            <div class="border-b border-slate-100 px-4 py-4 md:px-6">
+                <h2 id="accepted-documents-title" class="text-lg font-bold text-slate-950">Onaylanan belgeler</h2>
+            </div>
+            <ul class="divide-y divide-slate-100 px-4 md:px-6">
+                @forelse ($acceptances as $acceptance)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-4">
+                        <div class="min-w-0">
+                            <h3 class="break-words text-sm font-semibold text-slate-950">{{ \App\Support\LegalConsent::label($acceptance->document_key) }}</h3>
+                            <p class="mt-1 text-xs text-slate-500">{{ $acceptance->accepted_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') }} · Sürüm {{ $acceptance->document_version }}</p>
+                        </div>
+                        @if (filled($acceptance->accepted_content))
+                            <button type="button" data-document-open="accepted-document-{{ $acceptance->id }}" aria-haspopup="dialog" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Metni görüntüle</button>
+                            <dialog id="accepted-document-{{ $acceptance->id }}" aria-labelledby="accepted-document-title-{{ $acceptance->id }}" class="m-auto w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl backdrop:bg-slate-950/50">
+                                <div class="flex max-h-[85dvh] flex-col">
+                                    <header class="shrink-0 border-b border-slate-100 px-4 py-4 md:px-6">
+                                        <h3 id="accepted-document-title-{{ $acceptance->id }}" class="break-words text-lg font-bold text-slate-950">{{ \App\Support\LegalConsent::label($acceptance->document_key) }}</h3>
+                                        @include('legal.version-metadata', ['documentVersion' => $acceptance->document_version, 'publicationDate' => $acceptance->legalDocumentVersion?->published_at])
+                                    </header>
+                                    <div tabindex="0" role="region" aria-label="Kabul edilen metin" class="min-h-0 overflow-y-auto overscroll-contain whitespace-pre-wrap break-words px-4 py-4 text-sm leading-relaxed text-slate-700 md:px-6">{{ $acceptance->accepted_content }}</div>
+                                    <form method="dialog" class="flex shrink-0 justify-end border-t border-slate-100 px-4 py-4 md:px-6">
+                                        <button autofocus class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Kapat</button>
+                                    </form>
                                 </div>
-                                @if (filled($acceptance->accepted_content))
-                                    <details class="mt-2">
-                                        <summary class="cursor-pointer text-xs font-semibold text-slate-600">Kabul edilen metin</summary>
-                                        <div class="mt-2">@include('legal.version-metadata', ['documentVersion' => $acceptance->document_version, 'publicationDate' => $acceptance->legalDocumentVersion?->published_at])</div>
-                                        <div class="mt-2 whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm leading-relaxed text-slate-700">{{ $acceptance->accepted_content }}</div>
-                                    </details>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </section>
+                            </dialog>
+                        @endif
+                    </li>
+                @empty
+                    <li class="py-4 text-sm text-slate-500">Henüz onaylanmış bir belge yok.</li>
+                @endforelse
+            </ul>
+        </section>
 
-
-        </div>
     </div>
     @php
         $passwordDialogOpen = $errors->has('current_password') || $errors->has('password');
@@ -115,6 +116,10 @@
     </div>
 
     <script>
+        document.querySelectorAll('[data-document-open]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.documentOpen).showModal());
+        });
+
         (function () {
             const dialog = document.getElementById('password-dialog');
             const open = function () {

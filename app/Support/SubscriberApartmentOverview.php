@@ -45,6 +45,10 @@ class SubscriberApartmentOverview
             $items = $coverage->get($apartment->id, collect());
             $active = $this->activeItem($items);
             $apartment->setAttribute('commercial_active', $active);
+            $apartment->setAttribute('commercial_periods', $items->filter(fn (SubscriptionItem $item) =>
+                $item->isPlusPeriod() || (in_array($item->plan, [SubscriptionItem::PLAN_TRIAL, SubscriptionItem::PLAN_TRANSITION], true)
+                    && $item->subscription_id === null && $item->started_at !== null && $item->expires_at?->isPast())
+            )->sortByDesc('started_at'));
             $apartment->setAttribute('commercial_permanent', $items->first(fn ($item) => $item->apartmentSubscription !== null)?->apartmentSubscription);
             $apartment->setAttribute('commercial_next', $items->filter(fn ($item) =>
                 $item->plan === SubscriptionItem::PLAN_PAID && $item->status === SubscriptionItem::STATUS_ACTIVE

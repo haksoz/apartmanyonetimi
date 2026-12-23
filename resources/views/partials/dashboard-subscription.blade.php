@@ -11,12 +11,20 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
+                    @if ($summary['state'] === 'paid')
+                        @include('partials.apartment-plus-icon')
+                    @endif
                     <span class="font-semibold">{{ $summary['state'] === 'paid' ? 'AidatCep Apartman Plus' : 'AidatCep Temel' }}</span>
-                    <span class="inline-flex rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Aktif</span>
+                    <span class="inline-flex rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-700">{{ $summary['is_trial'] ? 'Ücretsiz deneme' : 'Aktif' }}</span>
                 </div>
                 @if ($summary['state'] === 'paid')
                     <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                        <span>{{ $summary['end'] ? 'Bitiş: '.$summary['end']->format('d.m.Y') : 'Süresiz' }}</span>
+                        @if ($summary['trial_end'])
+                            <span>Deneme bitişi: {{ $summary['trial_end']->format('d.m.Y') }}</span>
+                        @endif
+                        @if (! $summary['trial_end'] || ! $summary['trial_end']->isSameDay($summary['end']))
+                            <span>{{ $summary['end'] ? 'Plus bitişi: '.$summary['end']->format('d.m.Y') : 'Süresiz' }}</span>
+                        @endif
                         @if ($summary['days'] !== null)
                             <span class="font-semibold">{{ $summary['days'] === 0 ? 'Bugün sona eriyor' : $summary['days'].' gün kaldı' }}</span>
                         @endif

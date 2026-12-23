@@ -45,7 +45,7 @@
                 @endif
             </div>
             @if ($record)
-                <div class="text-xs sm:text-right"><p class="font-mono text-slate-500">{{ $record->subscription_no }}</p><a href="{{ route('subscriber.subscriptions.detail', $record) }}" class="mt-1 inline-block font-semibold text-emerald-700 underline underline-offset-2">Abonelik ayrıntıları</a></div>
+                <p class="font-mono text-xs text-slate-500">{{ $record->subscription_no }}</p>
             @endif
         </div>
         @if ($active)
@@ -73,7 +73,7 @@
                     </button>
                 </form>
             @endif
-            <a href="{{ route('subscriber.apartments.show', $apartment) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">Ayrıntılar</a>
+            <a href="{{ route('subscriber.apartments.show', $apartment) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">Apartman detayları</a>
         </div>
         @if ($pending)
             <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
@@ -84,7 +84,10 @@
 
         @if ($promoteTrial)
             <section class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4" aria-labelledby="plus-promotion-{{ $apartment->id }}">
-                <h4 id="plus-promotion-{{ $apartment->id }}" class="flex items-center gap-2 text-base font-bold text-emerald-800"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Zm8-1v4m-2-2h4"/></svg>AidatCep Apartman Plus</h4>
+                <h4 id="plus-promotion-{{ $apartment->id }}" class="flex items-center gap-2 text-base font-bold text-emerald-800">
+                    @include('partials.apartment-plus-icon')
+                    AidatCep Apartman Plus
+                </h4>
                 <p class="mt-2 text-sm leading-relaxed text-emerald-950">Apartman yönetiminizi gelişmiş özelliklerle kolaylaştırın.</p>
                 <ul class="mt-4 grid gap-x-4 gap-y-2 text-xs text-emerald-950 sm:grid-cols-2">
                     @foreach ($shortBenefits as $benefit)<li class="flex items-start gap-2"><span class="font-bold text-emerald-700" aria-hidden="true">✓</span>{{ $benefit }}</li>@endforeach

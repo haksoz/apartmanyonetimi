@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Apartment;
+use App\Models\SubscriptionItem;
 use App\Models\User;
 
 class DashboardSubscription
@@ -16,6 +17,7 @@ class DashboardSubscription
         $days = $end ? max(0, (int) now('Europe/Istanbul')->startOfDay()
             ->diffInDays($end->copy()->timezone('Europe/Istanbul')->startOfDay(), false)) : null;
         $active = $coverage['active'];
+        $isTrial = $active?->plan === SubscriptionItem::PLAN_TRIAL;
         $pending = $coverage['pending']?->subscription;
         $state = $active ? 'paid' : ($coverage['expired'] ? 'expired' : 'free');
         $pendingMessage = null;
@@ -37,6 +39,8 @@ class DashboardSubscription
 
         return [
             'state' => $state,
+            'is_trial' => $isTrial,
+            'trial_end' => $isTrial ? $active->expires_at?->copy()->timezone('Europe/Istanbul') : null,
             'end' => $end?->copy()->timezone('Europe/Istanbul'),
             'days' => $days,
             'expiring' => $active && $days !== null && $days <= 5,

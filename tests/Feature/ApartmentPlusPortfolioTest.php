@@ -378,10 +378,13 @@ class ApartmentPlusPortfolioTest extends TestCase
     {
         $user = $this->member();$first = $this->building($user);$trial = app(ApartmentPlus::class)->startTrial($user, $first);
         $record = $trial->apartmentSubscription;
-        $this->actingAs($user)->get(route('subscriber.subscriptions.detail', $record))->assertOk()->assertSee('Plus deneme');
+        $details = route('subscriber.apartments.show', $first);
+        $this->actingAs($user)->get(route('subscriber.subscriptions.detail', $record))->assertRedirect($details);
+        $this->get($details)->assertOk()->assertSee('Plus deneme');
         $this->travelTo($trial->expires_at->copy()->addDay());
         $paid = $this->buy($user, $first);
-        $this->get(route('subscriber.subscriptions.detail', $record))->assertOk()->assertSee('Plus deneme')->assertSee('Ücretli Plus')->assertSee($paid->order_number);
+        $this->get($details)->assertOk()->assertSee('Plus deneme')->assertSee('Ücretli Plus')->assertDontSee($paid->order_number);
+        $this->get(route('subscriber.subscriptions.index'))->assertOk()->assertSee($paid->order_number);
     }
 
     public function test_soft_deleted_order_never_grants_plus_when_loaded_for_historical_admin_views(): void

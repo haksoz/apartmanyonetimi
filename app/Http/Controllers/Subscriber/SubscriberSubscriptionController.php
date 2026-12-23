@@ -78,6 +78,10 @@ class SubscriberSubscriptionController extends Controller
             ->wherePivot('is_active', true)->wherePivot('role', 'owner')->exists();
         abort_unless($hasOwnOrder || $managesApartment || (int) $permanent->user_id === (int) $request->user()->id, 404);
 
+        if ($managesApartment && $permanent->apartment?->is_active) {
+            return redirect()->route('subscriber.apartments.show', $permanent->apartment_id);
+        }
+
         $orders = $ownedOrders->with(['items.apartmentSubscription', 'subscription', 'payments'])
             ->latest('id')->paginate(15);
         // Only public service periods are shared with a current manager; buyer records stay private.
