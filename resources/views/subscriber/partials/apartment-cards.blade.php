@@ -106,7 +106,7 @@
             @if ($allowed)
                 <form method="POST" action="{{ route('subscriber.apartment.update') }}" class="min-w-0 flex-1 basis-40">
                     @csrf<input type="hidden" name="apartment_id" value="{{ $apartment->id }}">
-                    <button class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950">
+                    <button class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-zinc-700 px-4 py-3 text-sm font-bold text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700">
                         <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
                         {{ $step ? 'Kuruluma Devam Et' : 'Apartmanı Yönet' }}
                     </button>

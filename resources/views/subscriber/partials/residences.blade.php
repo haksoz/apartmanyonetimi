@@ -21,7 +21,7 @@
                             <input type="hidden" name="apartment_id" value="{{ $account->apartment_id }}">
                             <input type="hidden" name="destination" value="dairem">
                             <input type="hidden" name="account_id" value="{{ $account->id }}">
-                            <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Daire durumum</button>
+                            <button type="submit" class="rounded-xl bg-zinc-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700">Daire durumum</button>
                         </form>
                     </div>
                     @if ($account->portalIsSuspended())

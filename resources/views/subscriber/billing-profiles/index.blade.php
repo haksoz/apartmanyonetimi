@@ -8,7 +8,7 @@
             <h1 class="text-xl font-bold text-slate-950 sm:text-2xl">Fatura bilgileri</h1>
             <p class="mt-1 text-sm text-slate-500">Sipariş verirken kayıtlı fatura profillerinizden birini seçebilirsiniz.</p>
         </div>
-        <a href="{{ route('subscriber.billing-profiles.create') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Yeni profil</a>
+        <a href="{{ route('subscriber.billing-profiles.create') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800">Yeni profil</a>
     </header>
 
     @if (session('status'))

@@ -16,7 +16,7 @@
             <option value="active" @selected($statusFilter === 'active')>Onaylanan</option>
             <option value="cancelled" @selected($statusFilter === 'cancelled')>İptal edilen</option>
         </select>
-        <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Filtrele</button>
+        <button class="rounded-lg bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 hover:bg-zinc-800 px-4 py-2 text-sm font-semibold text-white">Filtrele</button>
         @if ($productFilter !== '' || $statusFilter !== '')
             <a href="{{ route('subscriber.subscriptions.index') }}" class="text-sm font-semibold text-slate-600">Temizle</a>
         @endif

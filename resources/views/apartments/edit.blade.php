@@ -61,7 +61,11 @@
 
         <div class="flex flex-wrap justify-end gap-3 border-t border-slate-100 px-4 py-4 md:px-6">
             <a href="{{ $isSubscriber ? route('subscriber.apartments.show', $apartment) : route('apartments.show', $apartment) }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Vazgeç</a>
-            <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Kaydet</button>
+            <button type="submit" @class([
+                'rounded-xl px-4 py-2 text-sm font-semibold text-white',
+                'bg-zinc-700 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700' => $isSubscriber,
+                'bg-slate-950 hover:bg-slate-800' => ! $isSubscriber,
+            ])>Kaydet</button>
         </div>
     </form>
 @endsection

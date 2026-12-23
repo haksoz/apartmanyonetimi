@@ -102,7 +102,7 @@
                             </div>
                         </div>
                         <div class="flex shrink-0 justify-end gap-3 border-t border-slate-200 px-6 py-4">
-                            <button type="button" data-pay-next="billing" onclick="return payStep(this, 'next')" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Fatura Bilgilerine Geç</button>
+                            <button type="button" data-pay-next="billing" onclick="return payStep(this, 'next')" class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">Fatura Bilgilerine Geç</button>
                         </div>
                     </div>
 
@@ -127,7 +127,7 @@
                         <div class="flex shrink-0 justify-end gap-3 border-t border-slate-200 px-6 py-4">
                             <div class="flex gap-3">
                                 <button type="button" data-pay-prev="plan" onclick="return payStep(this, 'back')" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Geri</button>
-                                <button type="button" data-pay-next="payment" onclick="return payStep(this, 'next')" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ödeme Adımına Geç</button>
+                                <button type="button" data-pay-next="payment" onclick="return payStep(this, 'next')" class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">Ödeme Adımına Geç</button>
                             </div>
                         </div>
                     </div>
@@ -214,7 +214,7 @@
                         <div class="flex shrink-0 justify-end gap-3 border-t border-slate-200 px-6 py-4">
                             <div class="flex gap-3">
                                 <button type="button" data-pay-prev="billing" onclick="return payStep(this, 'back')" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Geri</button>
-                                <button type="submit" data-checkout-submit @if (!$selectedMethod) data-payment-unavailable disabled @endif class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">{{ $selectedMethod === 'kredi_kartı' ? 'Güvenli Ödemeye Geç' : ($selectedMethod === 'havale' ? 'Siparişi Oluştur' : 'Ödemeye Geç') }}</button>
+                                <button type="submit" data-checkout-submit @if (!$selectedMethod) data-payment-unavailable disabled @endif class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">{{ $selectedMethod === 'kredi_kartı' ? 'Güvenli Ödemeye Geç' : ($selectedMethod === 'havale' ? 'Siparişi Oluştur' : 'Ödemeye Geç') }}</button>
                             </div>
                         </div>
                     </div>
@@ -275,7 +275,7 @@
                 </div>
                 <div class="mt-4 flex justify-end gap-2">
                     <button type="button" data-pay-back="payment" onclick="return payStep(this, 'back')" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Geri</button>
-                    <button type="button" data-pay-accept="distance" onclick="return payStep(this, 'accept')" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Okudum, kabul ediyorum</button>
+                    <button type="button" data-pay-accept="distance" onclick="return payStep(this, 'accept')" class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">Okudum, kabul ediyorum</button>
                 </div>
             </div>
         </dialog>
@@ -288,7 +288,7 @@
                 </div>
                 <div class="mt-4 flex justify-end gap-2">
                     <button type="button" data-pay-back="payment" onclick="return payStep(this, 'back')" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Geri</button>
-                    <button type="button" data-pay-accept="pre" onclick="return payStep(this, 'accept')" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Okudum, kabul ediyorum</button>
+                    <button type="button" data-pay-accept="pre" onclick="return payStep(this, 'accept')" class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">Okudum, kabul ediyorum</button>
                 </div>
             </div>
         </dialog>
