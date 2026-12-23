@@ -14,8 +14,7 @@ class DashboardSubscription
     {
         $coverage = $this->overview->coverageFor($apartment);
         $end = $coverage['end'];
-        $days = $end ? max(0, (int) now('Europe/Istanbul')->startOfDay()
-            ->diffInDays($end->copy()->timezone('Europe/Istanbul')->startOfDay(), false)) : null;
+        $days = ApartmentPlus::daysUntilExpiry($end);
         $active = $coverage['active'];
         $isTrial = $active?->plan === SubscriptionItem::PLAN_TRIAL;
         $pending = $coverage['pending']?->subscription;
@@ -43,7 +42,7 @@ class DashboardSubscription
             'trial_end' => $isTrial ? $active->expires_at?->copy()->timezone('Europe/Istanbul') : null,
             'end' => $end?->copy()->timezone('Europe/Istanbul'),
             'days' => $days,
-            'expiring' => $active && $days !== null && $days <= 5,
+            'expiring' => $active && $days !== null && $days <= ApartmentPlus::EXPIRY_WARNING_DAYS,
             'pending' => $pending !== null,
             'pending_approval' => $pending !== null && $pending->hasPaymentProof(),
             'pending_url' => $pendingUrl,

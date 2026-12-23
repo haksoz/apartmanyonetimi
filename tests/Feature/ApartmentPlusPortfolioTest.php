@@ -85,10 +85,26 @@ class ApartmentPlusPortfolioTest extends TestCase
         $this->assertDatabaseCount('subscription_payments', 0);
         $this->assertDatabaseCount('order_invoices', 0);
         $this->assertSame($acceptances, DB::table('legal_acceptances')->count());
+        $this->get(route('subscriber.dashboard'))->assertOk()
+            ->assertSeeText('deneme bittiğinde apartmanınız ücretsiz Temel kullanıma geçer');
         $this->post(route('subscriber.apartments.plus-trial', $apartment), ['confirm_trial' => 1])->assertSessionHasErrors('apartment');
+        $this->travelTo($grant->expires_at->copy()->subDays(6));
+        $this->get(route('subscriber.dashboard'))->assertOk()
+            ->assertDontSeeText('Plus denemenin bitmesine')
+            ->assertDontSeeText('Plus deneme bitiyor');
+        $this->travelTo($grant->expires_at->copy()->subDays(5));
+        $this->get(route('subscriber.dashboard'))->assertOk()
+            ->assertSeeText('Plus denemenin bitmesine 5 gün kaldı')
+            ->assertSeeText('Plus deneme bitiyor');
+        $this->travelTo($grant->expires_at->copy()->subHour());
+        $this->get(route('subscriber.dashboard'))->assertOk()
+            ->assertSeeText('Plus deneme bugün bitiyor');
         $this->travelTo($grant->expires_at->copy()->addSecond());
         $this->assertFalse(FeatureGate::allows($apartment, 'auto_dues', $user));
         $this->assertTrue(app(ManagementCapacity::class)->allows($user, $apartment));
+        $this->get(route('subscriber.dashboard'))->assertOk()
+            ->assertSeeText('Ücretsiz Temel kullanıma geçtiniz')
+            ->assertDontSeeText('Apartmanınızı yeniden yönetmek için aylık veya yıllık Plus aboneliği başlatmalısınız.');
     }
 
     public function test_second_apartment_requires_disclosure_and_cancellation_has_no_effect(): void

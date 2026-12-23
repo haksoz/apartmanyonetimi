@@ -21,24 +21,46 @@
         $canBuy = $apartment->can_purchase && ! $pending;
         $end = $apartment->commercial_coverage_end ?? $active?->expires_at;
         $step = $apartment->nextSetupStep();
+        $isTrial = $active?->plan === \App\Models\SubscriptionItem::PLAN_TRIAL;
+        $trialDays = $isTrial ? \App\Support\ApartmentPlus::daysUntilExpiry($active->expires_at) : null;
+        $trialEndingSoon = $trialDays !== null && $trialDays <= \App\Support\ApartmentPlus::EXPIRY_WARNING_DAYS;
     @endphp
-    <article data-apartment-card="{{ $apartment->id }}" class="min-w-0 overflow-hidden rounded-2xl border {{ $allowed ? 'border-slate-200' : 'border-amber-300' }} bg-white p-4 shadow-sm sm:p-5">
+    <article data-apartment-card="{{ $apartment->id }}" @class([
+        'min-w-0 overflow-hidden rounded-2xl border bg-white p-4 shadow-sm sm:p-5',
+        'border-red-400' => ! $allowed,
+        'border-orange-300' => $allowed && $trialEndingSoon,
+        'border-slate-200' => $allowed && ! $trialEndingSoon,
+    ])>
         <header class="flex items-center gap-3 border-b border-slate-200 pb-4">
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+            <div @class([
+                'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl',
+                'bg-orange-50 text-orange-700' => $trialEndingSoon,
+                'bg-red-100 text-red-700' => ! $allowed,
+                'bg-emerald-50 text-emerald-700' => $allowed && ! $trialEndingSoon,
+            ])>
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V4h9v17m0-10h5v10M8 8h3m-3 4h3m-3 4h3"/></svg>
             </div>
             <div class="min-w-0 flex-1"><h3 class="break-words text-base font-bold text-slate-950 sm:text-lg">{{ $apartment->name }}</h3><p class="mt-1 text-xs text-slate-500">{{ $apartment->unit_count }} daire · Apartman kodu: <span class="font-mono">{{ $apartment->code }}</span></p></div>
-            <span class="shrink-0 rounded-full px-2 py-1 text-xs font-semibold {{ $allowed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ ! $allowed ? 'Kısıtlı' : ($step ? 'Kurulum' : 'Aktif') }}</span>
+            <span @class([
+                'shrink-0 rounded-full px-2 py-1 text-xs font-semibold',
+                'bg-red-100 text-red-800' => ! $allowed,
+                'bg-orange-100 text-orange-900' => $allowed && $trialEndingSoon,
+                'bg-emerald-100 text-emerald-800' => $allowed && ! $trialEndingSoon,
+            ])>{{ ! $allowed ? 'Kısıtlı' : ($step ? 'Kurulum' : 'Aktif') }}</span>
         </header>
 
         <div class="flex flex-wrap items-start justify-between gap-3 py-4">
             <div class="min-w-0">
                 <p class="text-xs text-slate-500">Mevcut abonelik</p>
                 <p class="mt-1 text-sm font-bold text-slate-950">{{ $active || ! $allowed ? 'AidatCep Apartman Plus' : 'AidatCep Temel' }}</p>
-                @if ($active?->plan === \App\Models\SubscriptionItem::PLAN_TRIAL)
-                    <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900 ring-1 ring-inset ring-emerald-200">
+                @if ($isTrial)
+                    <p @class([
+                        'mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ring-1 ring-inset',
+                        'bg-orange-100 text-orange-900 ring-orange-200' => $trialEndingSoon,
+                        'bg-emerald-100 text-emerald-900 ring-emerald-200' => ! $trialEndingSoon,
+                    ])>
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></svg>
-                        {{ $active->usageLabel() }}
+                        {{ $trialEndingSoon ? ($trialDays === 0 ? 'Plus deneme bugün bitiyor' : 'Plus denemenin bitmesine '.$trialDays.' gün kaldı') : $active->usageLabel() }}
                     </p>
                 @else
                 <p class="mt-1 text-xs {{ $active ? 'font-semibold text-emerald-800' : 'text-slate-500' }}">{{ $active?->usageLabel() ?? ($allowed ? 'Süresiz ücretsiz kullanım' : 'Yönetim erişimi kısıtlı') }}</p>
@@ -53,15 +75,32 @@
                 <div><dt>Mevcut dönem</dt><dd class="mt-1 font-medium text-slate-800">{{ $active->started_at?->format('d.m.Y') }} – {{ $active->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
                 <div><dt>Ödeme gereken tarih</dt><dd class="mt-1 font-semibold text-slate-800">{{ $end?->format('d.m.Y H:i') ?? '—' }}</dd></div>
             </dl>
-            @if ($active->plan === \App\Models\SubscriptionItem::PLAN_TRIAL)
-                <p class="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-950">
-                    Deneme sonunda Plus özelliklerini kullanmaya devam etmek için abonelik gerekir. Yalnızca tek apartman yönetiyorsanız ücretsiz Temel kullanıma dönebilirsiniz.
+            @if ($isTrial && ! $next)
+                <p class="mb-4 rounded-lg px-3 py-2 text-xs leading-relaxed {{ $trialEndingSoon ? 'bg-orange-50 text-orange-950' : 'bg-emerald-50 text-emerald-950' }}">
+                    @if ($apartmentCount === 1)
+                        Abonelik başlatmazsanız deneme bittiğinde apartmanınız ücretsiz Temel kullanıma geçer. Apartmanınızı yönetmeye devam edebilirsiniz.
+                    @else
+                        Deneme bittiğinde apartmanınızı yönetmeye devam etmek için Plus aboneliği başlatmalısınız.
+                    @endif
                     Otomatik ücretlendirme yapılmaz.
                 </p>
             @endif
             @if ($next)<p class="mb-4 text-xs text-slate-500">Sonraki ödenmiş dönem: {{ $next->started_at?->format('d.m.Y') }} – {{ $next->expires_at?->format('d.m.Y') }}. Satın alma mevcut kullanımın sonuna eklenir.</p>@endif
         @elseif (! $allowed)
-            <p class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Plus süresi sona erdi. Yönetim ve yönetim devri için aboneliği yenileyin. Apartman ve mali kayıtlarınız korunur.</p>
+            <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-red-950">
+                <p class="text-sm font-bold">Plus kullanım süresi sona erdi</p>
+                @if ($canBuy)
+                    <p class="mt-1 text-sm">Apartmanınızı yeniden yönetmek için aylık veya yıllık Plus aboneliği başlatmalısınız. Yönetim erişimi ödeme onaylandığında yeniden açılır.</p>
+                @elseif ($pending)
+                    <p class="mt-1 text-sm">Yönetim erişimi, bekleyen abonelik siparişinin ödemesi onaylandığında yeniden açılır.</p>
+                @endif
+            </div>
+            <p class="mb-4 mt-2 text-xs leading-relaxed text-slate-600">Apartman ve mali kayıtlarınız korunur. Yönetim devri, Plus yeniden etkinleştiğinde yapılabilir.</p>
+        @elseif ($apartmentCount === 1 && $apartment->commercial_expired)
+            <div class="mb-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                <p class="font-bold text-slate-950">Ücretsiz Temel kullanıma geçtiniz</p>
+                <p class="mt-1">Plus kullanım süresi sona erdi. Apartmanınızı ücretsiz yönetmeye devam edebilirsiniz. Plus özelliklerini yeniden kullanmak isterseniz abonelik başlatabilirsiniz.</p>
+            </div>
         @endif
         <div class="flex flex-wrap gap-2">
             @if ($allowed)

@@ -6,11 +6,20 @@ use App\Models\Apartment;
 use App\Models\Subscription;
 use App\Models\SubscriptionItem;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ApartmentPlus
 {
+    public const EXPIRY_WARNING_DAYS = 5;
+
+    public static function daysUntilExpiry(?Carbon $end): ?int
+    {
+        return $end ? max(0, (int) now('Europe/Istanbul')->startOfDay()
+            ->diffInDays($end->copy()->timezone('Europe/Istanbul')->startOfDay(), false)) : null;
+    }
+
     public function current(Apartment $apartment): ?SubscriptionItem
     {
         return $apartment->subscriptionItems()->covering()->orderByDesc('expires_at')->first();
