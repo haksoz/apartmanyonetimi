@@ -122,8 +122,10 @@ class FinalizeSubscriptionPayment
             } else {
                 UserSubscription::where('user_id', $order->user_id)->where('is_active', true)->whereKeyNot($order->id)
                     ->whereDoesntHave('items')->update(['is_active' => false, 'status' => UserSubscription::STATUS_CANCELLED, 'ended_at' => now()]);
-                $order->update(['status' => UserSubscription::STATUS_ACTIVE, 'is_active' => true, 'started_at' => now(),
-                    'expires_at' => $order->period === 'yearly' ? now()->addYear() : now()->addMonth()]);
+                $start = now();
+                $localStart = $start->copy()->timezone('Europe/Istanbul');
+                $order->update(['status' => UserSubscription::STATUS_ACTIVE, 'is_active' => true, 'started_at' => $start,
+                    'expires_at' => SubscriptionPeriod::endOfDay($order->period === 'yearly' ? $localStart->addYear() : $localStart->addMonth())]);
             }
             $payment = $order->payments()->create([
                 'payment_attempt_id' => $attempt?->id,

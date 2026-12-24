@@ -62,8 +62,13 @@
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></svg>
                         {{ $trialEndingSoon ? ($trialDays === 0 ? 'Plus deneme bugün bitiyor' : 'Plus denemenin bitmesine '.$trialDays.' gün kaldı') : $active->usageLabel() }}
                     </p>
+                @elseif (! $allowed)
+                    <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-red-900 ring-1 ring-inset ring-red-200">
+                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+                        Yönetim erişimi kısıtlı
+                    </p>
                 @else
-                <p class="mt-1 text-xs {{ $active ? 'font-semibold text-emerald-800' : 'text-slate-500' }}">{{ $active?->usageLabel() ?? ($allowed ? 'Süresiz ücretsiz kullanım' : 'Yönetim erişimi kısıtlı') }}</p>
+                    <p class="mt-1 text-xs {{ $active ? 'font-semibold text-emerald-800' : 'text-slate-500' }}">{{ $active?->usageLabel() ?? 'Süresiz ücretsiz kullanım' }}</p>
                 @endif
             </div>
             @if ($record)
@@ -73,10 +78,13 @@
         @if ($active)
             <dl class="mb-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
                 <div><dt>Mevcut dönem</dt><dd class="mt-1 font-medium text-slate-800">{{ $active->started_at?->format('d.m.Y') }} – {{ $active->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</dd></div>
-                <div><dt>Ödeme gereken tarih</dt><dd class="mt-1 font-semibold text-slate-800">{{ $end?->format('d.m.Y H:i') ?? '—' }}</dd></div>
+                <div>
+                    <dt>{{ $isTrial ? 'Deneme bitişi' : 'Plus kullanım bitişi' }}</dt>
+                    <dd class="mt-1 font-semibold text-slate-800">{{ ($isTrial ? $active->expires_at : $end)?->format('d.m.Y') ?? 'Süresiz' }}</dd>
+                </div>
             </dl>
             @if ($isTrial && ! $next)
-                <p class="mb-4 rounded-lg px-3 py-2 text-xs leading-relaxed {{ $trialEndingSoon ? 'bg-orange-50 text-orange-950' : 'bg-emerald-50 text-emerald-950' }}">
+                <p class="mb-4 rounded-lg p-3 text-sm leading-relaxed {{ $trialEndingSoon ? 'bg-orange-50 text-orange-950' : 'bg-emerald-50 text-emerald-950' }}">
                     @if ($apartmentCount === 1)
                         Abonelik başlatmazsanız deneme bittiğinde apartmanınız ücretsiz Temel kullanıma geçer. Apartmanınızı yönetmeye devam edebilirsiniz.
                     @else

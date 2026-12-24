@@ -37,7 +37,10 @@ class PortfolioAcquisition
                 if ($period->started_at && $period->started_at->lte($end) && $period->expires_at->gt($end)) $end = $period->expires_at;
             }
         }
-        if ($grant) $end = $grant === SubscriptionItem::PLAN_TRIAL ? now()->addMonth() : now()->addDays(3);
+        if ($grant) {
+            $localStart = now('Europe/Istanbul');
+            $end = SubscriptionPeriod::endOfDay($grant === SubscriptionItem::PLAN_TRIAL ? $localStart->addMonth() : $localStart->addDays(3));
+        }
         $prices = app(PriceQuote::class);
         return ['id' => $apartment->id, 'name' => $apartment->name, 'units' => $apartment->unit_count, 'incoming' => $incoming,
             'current_id' => $current?->id, 'current_end' => $current?->expires_at?->toIso8601String(), 'used' => $used, 'grant' => $grant,

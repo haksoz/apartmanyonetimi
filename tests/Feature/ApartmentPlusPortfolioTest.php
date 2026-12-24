@@ -79,7 +79,7 @@ class ApartmentPlusPortfolioTest extends TestCase
         $this->post(route('subscriber.apartments.plus-trial', $apartment), ['confirm_trial' => 1])->assertRedirect();
         $grant = app(ApartmentPlus::class)->current($apartment->fresh());
         $this->assertSame('trial', $grant->plan);
-        $this->assertTrue($grant->expires_at->equalTo(now()->addMonth()));
+        $this->assertTrue($grant->expires_at->equalTo(now('Europe/Istanbul')->addMonth()->endOfDay()->startOfSecond()));
         $this->assertTrue(FeatureGate::allows($apartment, 'auto_dues', $user));
         $this->assertDatabaseCount('user_subscriptions', 0);
         $this->assertDatabaseCount('subscription_payments', 0);
@@ -96,6 +96,13 @@ class ApartmentPlusPortfolioTest extends TestCase
         $this->get(route('subscriber.dashboard'))->assertOk()
             ->assertSeeText('Plus denemenin bitmesine 5 gün kaldı')
             ->assertSeeText('Plus deneme bitiyor');
+        $this->get(route('subscriber.apartments.show', $apartment))->assertOk()
+            ->assertSeeText('Plus denemenin bitmesine 5 gün kaldı')
+            ->assertSeeText('Deneme bitişi')
+            ->assertSeeText('Aylık abonelik')
+            ->assertSeeText('Yıllık abonelik')
+            ->assertSeeText('Plus aboneliği başlat')
+            ->assertSee(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]), false);
         $this->travelTo($grant->expires_at->copy()->subHour());
         $this->get(route('subscriber.dashboard'))->assertOk()
             ->assertSeeText('Plus deneme bugün bitiyor');
@@ -193,7 +200,7 @@ class ApartmentPlusPortfolioTest extends TestCase
         $this->assertNull(app(ApartmentPlus::class)->current($first));
         $this->acquire($user)->assertRedirect();
         $grant = $first->subscriptionItems()->where('plan', 'transition')->sole();
-        $this->assertTrue($grant->expires_at->equalTo(now()->addDays(3)));
+        $this->assertTrue($grant->expires_at->equalTo(now('Europe/Istanbul')->addDays(3)->endOfDay()->startOfSecond()));
         $second = Apartment::whereKeyNot($first->id)->sole();
         $second->members()->updateExistingPivot($user->id, ['role' => 'member', 'is_active' => false]);
         $this->travelTo($grant->expires_at->copy()->addDay());
@@ -239,6 +246,8 @@ class ApartmentPlusPortfolioTest extends TestCase
         $paid = $this->buy($user, $first);
         $this->assertTrue($paid->started_at->equalTo($end));
         $this->assertTrue($paid->items()->sole()->started_at->equalTo($end));
+        $this->assertTrue($paid->expires_at->equalTo($end->copy()->timezone('Europe/Istanbul')->addMonth()->endOfDay()->startOfSecond()));
+        $this->assertTrue($paid->items()->sole()->expires_at->equalTo($paid->expires_at));
         $this->assertTrue($trial->fresh()->isCovering());
         $this->assertSame($number, $paid->items()->sole()->apartmentSubscription->subscription_no);
         $this->assertDatabaseCount('subscription_payments', 1);

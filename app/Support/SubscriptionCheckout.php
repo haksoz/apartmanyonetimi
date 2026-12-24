@@ -256,7 +256,8 @@ class SubscriptionCheckout
             $anchor = MultiApartmentManagement::orders($subscription->user)->active()
                 ->where('status', UserSubscription::STATUS_ACTIVE)->where('expires_at', '>', now())->max('expires_at');
             $start = $anchor ? Carbon::parse($anchor) : now();
-            $end = $subscription->period === 'yearly' ? $start->copy()->addYearNoOverflow() : $start->copy()->addMonthNoOverflow();
+            $localStart = $start->copy()->timezone('Europe/Istanbul');
+            $end = SubscriptionPeriod::endOfDay($subscription->period === 'yearly' ? $localStart->addYearNoOverflow() : $localStart->addMonthNoOverflow());
             $subscription->update([
                 'status' => UserSubscription::STATUS_ACTIVE,
                 'is_active' => true,
@@ -283,9 +284,8 @@ class SubscriptionCheckout
         Apartment::query()->whereIn('id', $apartmentIds)->whereNull('plus_first_used_at')->update(['plus_first_used_at' => now()]);
 
         $startedAt = $anchor ? Carbon::parse($anchor) : now();
-        $expiresAt = $subscription->period === 'yearly'
-            ? $startedAt->copy()->addYear()
-            : $startedAt->copy()->addMonth();
+        $localStart = $startedAt->copy()->timezone('Europe/Istanbul');
+        $expiresAt = SubscriptionPeriod::endOfDay($subscription->period === 'yearly' ? $localStart->addYear() : $localStart->addMonth());
 
         $this->confirmApartmentSubscriptions($subscription);
 
@@ -375,7 +375,7 @@ class SubscriptionCheckout
 
         $list = $monthly === null ? null : round($monthly * $months, 2);
         $startedAt = now();
-        $expiresAt = now()->addMonths($months);
+        $expiresAt = SubscriptionPeriod::endOfDay($startedAt->copy()->timezone('Europe/Istanbul')->addMonths($months));
 
         return DB::transaction(function () use ($payer, $apartment, $band, $list, $startedAt, $expiresAt) {
             $subscription = UserSubscription::create([

@@ -34,7 +34,12 @@
                     <p class="mt-2 text-xs font-semibold text-rose-800">Ücretli kullanım süreniz doldu.</p>
                 @endif
             </div>
-            <a href="{{ $summary['details_url'] }}" class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50">Abonelik detayları</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ $summary['details_url'] }}" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50">Abonelik detayları</a>
+                @if ($summary['expiring'] && ! $summary['pending'])
+                    <a href="{{ $summary['purchase_url'] }}" class="inline-flex min-h-10 items-center justify-center rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800">Süreyi uzat</a>
+                @endif
+            </div>
         </div>
     </div>
     @endif
@@ -61,7 +66,5 @@
                 @endif
             </div>
         </div>
-    @elseif ($summary['expiring'])
-        <a href="{{ $summary['purchase_url'] }}" class="inline-flex min-h-10 items-center justify-center rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700">Süreyi uzat</a>
     @endif
 </aside>

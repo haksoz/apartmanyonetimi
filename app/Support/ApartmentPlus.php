@@ -43,12 +43,14 @@ class ApartmentPlus
         }
         $record = Subscription::query()->firstOrCreate(['apartment_id' => $apartment->id, 'status' => Subscription::STATUS_ACTIVE], ['started_at' => now()]);
         $start = now();
+        $localStart = $start->copy()->timezone('Europe/Istanbul');
+        $end = SubscriptionPeriod::endOfDay($kind === SubscriptionItem::PLAN_TRIAL ? $localStart->addMonth() : $localStart->addDays(3));
         $item = $record->items()->create(['apartment_id' => $apartment->id, 'subscription_id' => null,
             'apartment_name' => $apartment->name, 'unit_count' => $apartment->unit_count,
             'band_label' => $kind === SubscriptionItem::PLAN_TRIAL ? 'Plus deneme' : 'Plus geçiş süresi',
             'band_min_units' => 0, 'amount' => 0, 'net_amount' => 0, 'tax_amount' => 0, 'tax_rate' => 0, 'currency' => 'TRY',
             'plan' => $kind, 'status' => SubscriptionItem::STATUS_ACTIVE, 'started_at' => $start,
-            'expires_at' => $kind === SubscriptionItem::PLAN_TRIAL ? $start->copy()->addMonth() : $start->copy()->addDays(3)]);
+            'expires_at' => $end]);
         if (! $apartment->plus_first_used_at) $apartment->forceFill(['plus_first_used_at' => $start])->save();
         ApartmentCoverage::sync([$apartment->id]);
         return $item;
