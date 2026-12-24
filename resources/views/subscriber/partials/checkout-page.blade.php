@@ -18,6 +18,16 @@
     $serviceStart = $coverageEnd
         ? $coverageEnd->format('d.m.Y').' tarihinden itibaren, ödeme onayıyla'
         : 'Ödeme onayından itibaren';
+    $localStart = ($coverageEnd?->copy() ?? now())->timezone('Europe/Istanbul');
+    $displayStart = $localStart->copy();
+    if ($coverageEnd && $localStart->format('H:i:s') === '23:59:59') {
+        $displayStart->addSecond();
+    }
+    $periodRanges = [
+        'monthly' => $displayStart->format('d.m.Y').' – '.($multiApartment ? $localStart->copy()->addMonthNoOverflow() : $localStart->copy()->addMonth())->format('d.m.Y'),
+        'yearly' => $displayStart->format('d.m.Y').' – '.($multiApartment ? $localStart->copy()->addYearNoOverflow() : $localStart->copy()->addYear())->format('d.m.Y'),
+    ];
+    $isTrial = $apartment?->offer['period']?->plan === \App\Models\SubscriptionItem::PLAN_TRIAL;
 @endphp
 <form novalidate method="POST" action="{{ route('subscriber.subscriptions.store') }}" onsubmit="return payStep(this.querySelector('[data-pay-modal]'), 'submit')">
     @csrf
@@ -37,6 +47,7 @@
         data-apartment-name="{{ $serviceName }}" data-unit-count="{{ $apartment?->unit_count }}"
         data-product-name="{{ $legalProductFields['product_name'] }}" data-service-scope="{{ $legalProductFields['service_scope'] }}" data-service-details="{{ $legalProductFields['service_details'] }}"
         data-price-monthly="{{ $monthly['amount'] ?? '' }}" data-price-yearly="{{ $yearly['amount'] ?? '' }}"
+        data-period-range-monthly="{{ $periodRanges['monthly'] }}" data-period-range-yearly="{{ $periodRanges['yearly'] }}"
         class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <div data-pay-content>
             <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -61,18 +72,18 @@
                     ]) @if ($payStep !== 'plan') hidden @endif>
                         <div class="p-4 sm:p-6">
                             @include('subscriber.partials.pay-steps', ['active' => 1])
-                            <h2 class="text-lg font-bold text-slate-950">Abonelik Dönemi</h2>
+                            <h2 class="text-lg font-bold text-slate-950">Abonelik Süresi</h2>
                             <p class="mt-1 text-sm font-semibold text-slate-800">{{ $multiApartment ? 'Tek hesapla toplam 5 apartmana kadar yönetim' : $apartment->name }}</p>
                             <p class="mt-2 text-sm text-slate-600">{{ match ($purchaseAction) {
-                                'renew' => 'Mevcut aboneliğinizi uzatmak için yeni dönemi seçin.',
-                                'restart' => 'Sona eren aboneliğinizi yeniden başlatmak için bir dönem seçin.',
-                                default => 'Aboneliğinizi başlatmak için bir dönem seçin.',
+                                'renew' => $isTrial ? 'Denemenizden sonra Plus kullanmaya devam etmek için aylık veya yıllık abonelik seçin.' : 'Aboneliğinizi uzatmak için aylık veya yıllık abonelik seçin.',
+                                'restart' => 'Aboneliğinizi yeniden başlatmak için aylık veya yıllık abonelik seçin.',
+                                default => 'Aboneliğinizi başlatmak için aylık veya yıllık abonelik seçin.',
                             } }}</p>
                             @if ($apartment?->offer['record'])
                                 <p class="mt-2 font-mono text-xs text-slate-500">{{ $apartment->offer['record']->subscription_no }}</p>
                             @endif
                             @if ($apartment?->offer['period'])
-                                <p class="mt-1 text-xs text-slate-500">Mevcut dönem: {{ $apartment->offer['period']->started_at?->format('d.m.Y') }} – {{ $apartment->offer['period']->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ $isTrial ? 'Deneme dönemi' : 'Mevcut dönem' }}: {{ $apartment->offer['period']->started_at?->format('d.m.Y') }} – {{ $apartment->offer['period']->expires_at?->format('d.m.Y') ?? 'Süresiz' }}</p>
                             @elseif ($multiApartment && $coverageEnd)
                                 <p class="mt-1 text-xs text-slate-500">Mevcut abonelik bitişi: {{ $coverageEnd->format('d.m.Y') }}</p>
                             @endif
@@ -80,7 +91,7 @@
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-800 has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50">
                                     <input type="radio" name="period" value="monthly" class="mt-1" @checked($selectedPeriod === 'monthly')>
                                     <span>
-                                        <span class="block font-semibold">Aylık</span>
+                                        <span class="block font-semibold">Aylık abonelik</span>
                                         <span class="text-xs text-slate-600">1 ay kullanım</span>
                                         @if (isset($monthly['amount']))
                                             <span class="mt-0.5 block text-slate-500">{{ number_format($monthly['amount'], 2, ',', '.') }} ₺ (KDV dahil)</span>
@@ -90,7 +101,7 @@
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-800 has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50">
                                     <input type="radio" name="period" value="yearly" class="mt-1" @checked($selectedPeriod === 'yearly') @disabled(! isset($yearly['amount']))>
                                     <span>
-                                        <span class="block font-semibold">Yıllık</span>
+                                        <span class="block font-semibold">Yıllık abonelik</span>
                                         <span class="text-xs text-slate-600">12 ay kullanım</span>
                                         @if (isset($yearly['amount']))
                                             <span class="mt-0.5 block text-slate-500">{{ number_format($yearly['amount'], 2, ',', '.') }} ₺ (KDV dahil)</span>
@@ -229,8 +240,16 @@
                         @else
                             <div><dt class="text-slate-500">Apartman</dt><dd>{{ $apartment->name }}</dd></div>
                         @endif
-                        <div><dt class="text-slate-500">Dönem</dt><dd data-checkout-period>{{ $selectedPeriod === 'yearly' ? 'Yıllık (12 ay)' : 'Aylık' }}</dd></div>
-                        <div><dt class="text-slate-500">Abonelik başlangıcı</dt><dd>{{ $serviceStart }}</dd></div>
+                        <div><dt class="text-slate-500">Abonelik süresi</dt><dd data-checkout-period>{{ $selectedPeriod === 'yearly' ? 'Yıllık (12 ay)' : 'Aylık' }}</dd></div>
+                        <div>
+                            <dt class="text-slate-500">Yeni abonelik dönemi</dt>
+                            <dd>
+                                <span data-checkout-period-range class="font-semibold text-slate-950">{{ $periodRanges[$selectedPeriod] }}</span>
+                                <p class="mt-1 text-xs text-slate-500">{{ $coverageEnd
+                                    ? 'Ödeme onaylandığında yeni dönem mevcut kullanım sürenizin bitimine eklenir.'
+                                    : 'Bu tarihler ödemenizin bugün onaylanması durumunda geçerlidir.' }}</p>
+                            </dd>
+                        </div>
                         <div data-checkout-billing-summary hidden><dt class="text-slate-500">Fatura bilgisi</dt><dd class="break-words" data-checkout-billing-name></dd></div>
                         <div class="border-t border-slate-200 pt-3"><dt class="text-slate-600">Ödenecek toplam (KDV dahil)</dt>
                             <dd class="mt-1 text-xl font-bold text-slate-950" data-checkout-total>{{ number_format($selectedPeriod === 'yearly' ? $yearly['amount'] : $monthly['amount'], 2, ',', '.') }} ₺</dd>

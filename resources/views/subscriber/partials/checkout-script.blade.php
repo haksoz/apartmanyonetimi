@@ -347,6 +347,10 @@
                 modal.querySelectorAll('[data-checkout-period]').forEach(function (label) {
                     label.textContent = period === 'yearly' ? 'Yıllık (12 ay)' : 'Aylık';
                 });
+                const range = modal.querySelector('[data-checkout-period-range]');
+                if (range) {
+                    range.textContent = modal.getAttribute('data-period-range-' + period);
+                }
                 modal.querySelectorAll('[data-checkout-total]').forEach(function (label) {
                     label.textContent = payLegalMoney(price);
                 });

@@ -21,6 +21,7 @@ class PublishedSaleDocumentsTest extends TestCase
 
     public function test_version_one_of_the_sale_documents_is_what_the_order_accepts(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-16 12:00', 'Europe/Istanbul'));
         $distance = $this->publish(LegalConsent::DISTANCE_SALES, 'Mesafeli Satış Sözleşmesi', 'distance-sales-v1.txt');
         $pre = $this->publish(LegalConsent::PRE_INFORMATION, 'Ön Bilgilendirme Formu', 'pre-information-v1.txt');
 
@@ -43,6 +44,9 @@ class PublishedSaleDocumentsTest extends TestCase
         $this->actingAs($ahmet)
             ->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->assertOk()
+            ->assertSeeText('Abonelik Süresi')
+            ->assertSee('data-period-range-monthly="16.12.2026 – 16.01.2027"', false)
+            ->assertSee('data-period-range-yearly="16.12.2026 – 16.12.2027"', false)
             ->assertSee('AİDATCEP MESAFELİ SATIŞ SÖZLEŞMESİ')
             ->assertSee('AİDATCEP ÖN BİLGİLENDİRME FORMU')
             ->assertDontSee('Bu kabul sırasında belge metni saklanmamış.');
@@ -93,7 +97,9 @@ class PublishedSaleDocumentsTest extends TestCase
 
         $this->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->assertOk()
-            ->assertSee('<dd>'.$start.'</dd>', false)
+            ->assertSeeText('Yeni abonelik dönemi')
+            ->assertSee('data-period-range-monthly="17.12.2027 – 16.01.2028"', false)
+            ->assertSee('data-period-range-yearly="17.12.2027 – 16.12.2028"', false)
             ->assertSee('data-legal-token="service_start">'.$start, false)
             ->assertSee('Belirtilen abonelik başlangıcından itibaren seçilen hizmet dönemi');
     }
