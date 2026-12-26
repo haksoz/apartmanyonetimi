@@ -146,6 +146,12 @@
                     <p class="mb-4 mt-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Plus kullanım süresi sona erdi. Apartmanınızı ücretsiz Temel kapsamında yönetmeye devam edebilirsiniz.</p>
                 @endif
             </div>
+            @if ($apartment->can_purchase)
+                <div class="border-t border-slate-100 px-4 py-4 md:px-6">
+                    <h3 class="text-sm font-bold text-slate-950">Apartman Plus özellikleri</h3>
+                    @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700'])
+                </div>
+            @endif
             @if ($canBuy)
                 <div class="mt-auto border-t border-slate-100 px-4 py-4 md:px-6">
                     @include('subscriber.partials.apartment-plus-prices', ['priceClass' => ''])

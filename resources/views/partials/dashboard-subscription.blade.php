@@ -35,7 +35,7 @@
                 @endif
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ $summary['details_url'] }}" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50">Abonelik detayları</a>
+                <a href="{{ $summary['details_url'] }}" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50">{{ $summary['is_trial'] ? 'Aboneliği incele' : 'Abonelik detayları' }}</a>
                 @if ($summary['expiring'] && ! $summary['pending'])
                     <a href="{{ $summary['purchase_url'] }}" class="inline-flex min-h-10 items-center justify-center rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800">Süreyi uzat</a>
                 @endif

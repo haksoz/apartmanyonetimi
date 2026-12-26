@@ -16,17 +16,20 @@
         </div>
     </div>
 
-    @if (in_array($dashboardSubscription['state'], ['free', 'expired'], true) && ! $dashboardSubscription['pending'])
-        <section aria-labelledby="dashboard-plus-title" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5">
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    @if ($dashboardSubscription['state'] === 'free' && ! $dashboardSubscription['pending'])
+        <section aria-labelledby="dashboard-plus-title" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 sm:px-5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0 flex-1">
                     <h2 id="dashboard-plus-title" class="flex items-center gap-2 text-base font-bold text-emerald-800">
                         @include('partials.apartment-plus-icon')
                         AidatCep Apartman Plus
                     </h2>
-                    @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-3 grid list-disc gap-x-6 gap-y-1.5 pl-4 text-xs leading-relaxed text-emerald-950 sm:grid-cols-2'])
+                    @include('partials.paid-usage-benefits', [
+                        'benefitKeys' => ['auto_dues', 'expense_distribution', 'report_pdf'],
+                        'benefitsClass' => 'mt-1 flex list-inside list-disc flex-wrap gap-x-5 gap-y-1 text-xs leading-relaxed text-emerald-950',
+                    ])
                 </div>
-                <a href="{{ $dashboardSubscription['purchase_url'] }}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{{ $dashboardSubscription['state'] === 'expired' ? 'Plus’ı Yenile' : 'Plus’a Geç' }}</a>
+                <a href="{{ $dashboardSubscription['details_url'] }}" class="inline-flex min-h-10 shrink-0 items-center justify-center self-start rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto">Plus’ı incele ve satın al</a>
             </div>
         </section>
     @endif

@@ -243,27 +243,31 @@ class DashboardSubscriptionTest extends TestCase
 
     public function test_free_and_expired_summaries_offer_upgrade_or_renewal(): void
     {
+        foreach (['auto_dues', 'expense_distribution', 'report_pdf', 'documents'] as $key) {
+            \App\Models\Feature::updateOrCreate(['key' => $key], ['name' => $key, 'access' => \App\Models\Feature::ACCESS_PAID]);
+        }
         $user = User::factory()->create();
         $free = $this->apartment($user);
         $this->dashboard($user, $free)->assertSeeText("AidatCep Temel kullanıyorsunuz.")
             ->assertDontSeeText('Abonelik detayları')
             ->assertDontSee('tracking-wide text-slate-400">Özet</p>', false)
             ->assertSee('AidatCep Apartman Plus')
-            ->assertSee('Aidatların otomatik oluşturulması')
-            ->assertSee('Giderin dairelere dağıtılması')
-            ->assertSee('Metrekare ve paya göre dağıtım')
-            ->assertSee('Gider belgesi yükleme ve rapor dışa aktarma')
-            ->assertSee('Plus’a Geç')
-            ->assertSee(e(route('subscriber.subscriptions.create', ['apartment_id' => $free->id, 'from' => 'dashboard'])), false);
+            ->assertSeeText('Otomatik aidat oluşturma')
+            ->assertSeeText('Gideri dairelere dağıtma')
+            ->assertSeeText('PDF dışa aktarma')
+            ->assertDontSeeText('Gider belgesi yükleme')
+            ->assertSeeText('Plus’ı incele ve satın al')
+            ->assertSee(route('subscriber.apartments.show', $free), false);
+        $this->get(route('subscriber.apartments.show', $free))->assertOk()
+            ->assertSeeText('Gider belgesi yükleme')
+            ->assertSeeText('Aylık abonelik')
+            ->assertSeeText('Plus satın al');
+        $user = User::factory()->create();
         $expired = $this->apartment($user);
         $this->paid($user, $expired, -1);
-        $this->dashboard($user, $expired)->assertSee('Ücretli kullanım süreniz doldu')->assertSee('Plus’ı Yenile')
+        $this->dashboard($user, $expired)->assertSee('Ücretli kullanım süreniz doldu')->assertSee('Abonelik detayları')
             ->assertSee('AidatCep Temel')->assertSee('Aktif')
-            ->assertSee('AidatCep Apartman Plus')
-            ->assertSee('Aidatların otomatik oluşturulması')
-            ->assertSee('Giderin dairelere dağıtılması')
-            ->assertSee('Metrekare ve paya göre dağıtım')
-            ->assertSee('Gider belgesi yükleme ve rapor dışa aktarma');
+            ->assertSee(route('subscriber.apartments.show', $expired), false);
     }
 
     public function test_unfinished_card_payment_does_not_replace_dashboard_upgrade_action_with_pending_order(): void
@@ -277,13 +281,13 @@ class DashboardSubscriptionTest extends TestCase
             'amount_minor' => 15000, 'currency' => 'TRY', 'is_test' => true, 'status' => 'pending',
             'submitted_at' => now(), 'iframe_token' => 'test-token', 'token_expires_at' => now()->addMinutes(20)]);
         $this->dashboard($user, $apartment)->assertDontSee('Kart ödemeniz henüz tamamlanmadı.')
-            ->assertSee('Plus’a Geç')->assertDontSee(route('subscriber.subscriptions.card-result', $order), false)
+            ->assertSee('Plus’ı incele ve satın al')->assertDontSee(route('subscriber.subscriptions.card-result', $order), false)
             ->assertDontSee('onay bekliyor')->assertDontSee('Yenileme siparişiniz');
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertFalse($order->fresh()->is_active);
         $this->assertDatabaseCount('subscription_payments', 0);
         $attempt->update(['status' => 'unknown', 'iframe_token' => null]);
-        $this->dashboard($user, $apartment)->assertSee('Plus’a Geç')
+        $this->dashboard($user, $apartment)->assertSee('Plus’ı incele ve satın al')
             ->assertDontSee('Ödemeye devam et')->assertDontSee('onay bekliyor');
     }
 
