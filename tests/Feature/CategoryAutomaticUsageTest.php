@@ -48,6 +48,9 @@ class CategoryAutomaticUsageTest extends TestCase
     public function test_expense_only_is_rejected_and_existing_records_are_untouched_until_saved(): void
     {
         $apartment = $this->setupCase();
+        $consent = app(\App\Support\LegalConsent::class);
+        $consent->recordMembership(auth()->user(), request());
+        $consent->recordPrivacy(auth()->user(), request());
         $category = Category::create(['apartment_id' => $apartment->id, 'name' => 'Eski Gider', 'allow_expense' => true, 'expense_relations' => ['aidat']]);
         $before = $category->fresh()->getAttributes();
         $this->get(route('categories.index'))->assertOk();
@@ -55,7 +58,7 @@ class CategoryAutomaticUsageTest extends TestCase
         $this->assertSame($before, $category->fresh()->getAttributes());
         $this->post(route('categories.store'), ['name' => 'Geçersiz', 'allow_expense' => 1])->assertSessionHasErrors('allow_expense');
         $html = $this->get(route('categories.create'))->assertOk()->getContent();
-        $this->assertSame(1, preg_match('/<p data-usage-warning(?![^>]*\bhidden\b)[^>]*>Giderler seçiliyse en az bir Aidatlar seçeneğini de işaretleyin\.<\/p>/', $html));
+        $this->assertSame(1, preg_match('/<p data-usage-warning(?![^>]*\bhidden\b)[^>]*>Giderler seçiliyse en az bir borçlandırma seçeneğini de işaretleyin\.<\/p>/', $html));
         $this->put(route('categories.update', $category), ['name' => 'Eski Gider', 'allow_expense' => 1])->assertSessionHasErrors('allow_expense');
         $this->assertSame($before, $category->fresh()->getAttributes());
         $this->put(route('categories.update', $category), ['name' => 'Eski Gider', 'allow_aidat' => 1, 'allow_malik_payi' => 1, 'allow_expense' => 1, 'is_active' => 1])->assertSessionHasNoErrors();
@@ -68,11 +71,11 @@ class CategoryAutomaticUsageTest extends TestCase
         $this->get(route('categories.create'))->assertOk()->assertDontSee('name="expense_relations[]"', false)->assertDontSee('name="is_active"', false)
             ->assertSeeTextInOrder([
                 'Gösterilecek Yerler',
-                'Aidatlar (Daire Sakini Borçlandırma)',
-                'Aidatlar (Kat Maliki Borçlandırma)',
+                'Aidat ve Kullanım Borcu',
+                'Kat Maliki Borcu',
                 'Giderler',
                 'Kullanım Alanları',
-                'Giderler seçildiğinde, gider türleri seçili Aidatlar seçeneklerine göre otomatik belirlenir.',
+                'Giderler seçildiğinde, gider türleri seçili borçlandırma seçeneklerine göre otomatik belirlenir.',
             ]);
         $category = Category::create(['apartment_id' => $apartment->id, 'name' => 'Düzenle', 'allow_aidat' => true]);
         $html = $this->get(route('categories.edit', $category))->assertOk()->assertSee('Kategori Durumu')->assertSee('name="is_active"', false)->getContent();

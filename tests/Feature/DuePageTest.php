@@ -1154,11 +1154,10 @@ class DuePageTest extends TestCase
         $page = $this->get(route('due-plans.index', ['year' => 2026, 'new' => 1]));
         $page->assertOk()->assertSeeTextInOrder([
             'Oluşacak Aidat Açıklaması',
-            'Borç Türü: Daire Sakini Borcu',
+            'Aidat kime yazılır?',
+            'Varsa kiracıya, yoksa kat malikine borç yazılır.',
+            'Borç Türü: Aidat ve Kullanım Borcu',
             'Kategori: Genel Aidat',
-            'Borçlanacak Kişiler',
-            'Daire Sakinleri',
-            'İlgili dönemde dairede kiracı varsa borç kiracıya, yoksa kat malikine yazılır.',
         ]);
         $this->assertSame(\App\Enums\DueType::Aidat, $page->viewData('plan')->due_type);
         $this->assertSame($apartment->default_aidat_category_id, $page->viewData('plan')->category_id);

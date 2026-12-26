@@ -21,7 +21,7 @@ class Category extends Model
     public const TYPE_INCOME = 'income';
     public const TYPE_EXPENSE = 'expense';
     public const USAGE_PERMISSIONS = [
-        'allow_aidat' => 'Daire Sakini Borcu',
+        'allow_aidat' => 'Aidat ve Kullanım Borcu',
         'allow_malik_payi' => 'Kat Maliki Borcu',
         'allow_expense' => 'Gider',
     ];

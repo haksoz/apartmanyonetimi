@@ -214,7 +214,7 @@ class ReportController extends Controller
         $row += 2;
         $sheet->fromArray(['Devir Bakiyesi', $data['openingBalance']], null, 'A'.$row++);
         $sheet->fromArray(['Dönem Sonu Bakiyesi', $data['closingBalance']], null, 'A'.$row++);
-        $sheet->fromArray(['Daire Sakini Borcu Geliri', $data['aidatIncome']], null, 'A'.$row++);
+        $sheet->fromArray(['Aidat ve Kullanım Borcu Geliri', $data['aidatIncome']], null, 'A'.$row++);
         $sheet->fromArray(['Kat Maliki Borcu Geliri', $data['ownerShareIncome']], null, 'A'.$row++);
         if ($data['compensationIncome'] > 0) {
             $sheet->fromArray(['Tahsil edilen Gecikme Tazminatı', $data['compensationIncome']], null, 'A'.$row++);
@@ -828,7 +828,8 @@ class ReportController extends Controller
         $request->validate(['due_type' => ['sometimes', 'in:aidat,malik_payi']]);
         $year     = (int)$request->input('year', now()->year);
         $filterDueType = $request->input('due_type', 'aidat');
-        $reportTitle = $filterDueType === 'malik_payi' ? 'Kat Maliki Borçları Tahsilat Raporu' : 'Daire Sakini Borçları Tahsilat Raporu';
+        $reportTitle = 'Borç Tahsilat Raporu';
+        $reportSubtitle = ($filterDueType === 'malik_payi' ? 'Kat Maliki Borçları' : 'Aidat ve Kullanım Borçları').' · '.$year;
         $months   = range(1, 12);
 
         $accounts = Account::where('accounts.apartment_id', $apartment->id)
@@ -858,7 +859,7 @@ class ReportController extends Controller
 
         $availableYears = range(now()->year, max(now()->year - 5, 2020), -1);
 
-        return view('reports.due-collection', compact('apartment', 'accounts', 'months', 'matrix', 'monthNames', 'year', 'availableYears', 'filterDueType', 'reportTitle', 'receipts'));
+        return view('reports.due-collection', compact('apartment', 'accounts', 'months', 'matrix', 'monthNames', 'year', 'availableYears', 'filterDueType', 'reportTitle', 'reportSubtitle', 'receipts'));
     }
 
     public function dueCollectionExport(CurrentApartment $currentApartment, Request $request, string $type)
@@ -869,7 +870,8 @@ class ReportController extends Controller
         $request->validate(['due_type' => ['sometimes', 'in:aidat,malik_payi']]);
         $year     = (int)$request->input('year', now()->year);
         $filterDueType = $request->input('due_type', 'aidat');
-        $reportTitle = $filterDueType === 'malik_payi' ? 'Kat Maliki Borçları Tahsilat Raporu' : 'Daire Sakini Borçları Tahsilat Raporu';
+        $reportTitle = 'Borç Tahsilat Raporu';
+        $reportSubtitle = ($filterDueType === 'malik_payi' ? 'Kat Maliki Borçları' : 'Aidat ve Kullanım Borçları').' · '.$year;
         $months   = range(1, 12);
 
         $accounts = Account::where('accounts.apartment_id', $apartment->id)
@@ -896,13 +898,15 @@ class ReportController extends Controller
         $monthNames = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
         if ($type === 'pdf') {
-            return $this->pdfResponse('reports.due-collection-pdf', compact('apartment', 'accounts', 'months', 'matrix', 'monthNames', 'year', 'filterDueType', 'reportTitle', 'receipts'), 'tahsilat-raporu-'.$filterDueType, true);
+            return $this->pdfResponse('reports.due-collection-pdf', compact('apartment', 'accounts', 'months', 'matrix', 'monthNames', 'year', 'filterDueType', 'reportTitle', 'reportSubtitle', 'receipts'), 'tahsilat-raporu-'.$filterDueType, true);
         }
 
         $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet()->setTitle($filterDueType === 'malik_payi' ? 'Kat Maliki Tahsilat' : 'Daire Sakini Tahsilat');
+        $sheet = $spreadsheet->getActiveSheet()->setTitle($filterDueType === 'malik_payi' ? 'Kat Maliki Tahsilat' : 'Aidat ve Kullanım Tahsilat');
         $sheet->mergeCells('A1:' . \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(13) . '1');
-        $sheet->setCellValue('A1', mb_strtoupper($reportTitle, 'UTF-8') . ' — ' . $apartment->name . ' — ' . $year);
+        $sheet->setCellValue('A1', $reportTitle);
+        $sheet->mergeCells('A2:M2')->setCellValue('A2', $reportSubtitle.' · '.$apartment->name);
+        $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
@@ -972,18 +976,19 @@ class ReportController extends Controller
         $filterAccount = $request->input('account_filter', 'all');
         $filterDueType = $request->input('due_type', 'all');
         $units = Unit::where('apartment_id', $apartment->id)->orderBy('unit_no')->get();
+        $today = Carbon::parse(today('Europe/Istanbul')->toDateString());
 
         $dues = Due::with(['account', 'unit', 'category'])
             ->where('apartment_id', $apartment->id)
             ->where('remaining_amount', '>', 0)
-            ->where('due_date', '<', now())
+            ->where('due_date', '<', $today->toDateString())
             ->when($filterDueType !== 'all', fn ($q) => $q->where('due_type', $filterDueType))
             ->when($filterUnit, fn($q) => $q->where('unit_id', $filterUnit))
             ->tap(fn ($q) => $this->applyAccountFilter($q, $filterAccount))
             ->orderBy('due_date')
             ->get()
-            ->map(function ($due) {
-                $due->days_overdue = (int) now()->diffInDays($due->due_date, false) * -1;
+            ->map(function ($due) use ($today) {
+                $due->days_overdue = (int) $due->due_date->diffInDays($today);
                 return $due;
             })
             ->sortBy(fn($due) => $due->unit?->unit_no, SORT_NATURAL, false)
@@ -1045,7 +1050,7 @@ class ReportController extends Controller
             ->values();
 
         $dueTypeTitle = match ($filterDueType) {
-            'aidat' => 'Daire Sakini Borç Listesi',
+            'aidat' => 'Aidat ve Kullanım Borç Listesi',
             'malik_payi' => 'Kat Maliki Borç Listesi',
             default => 'Genel Borç Listesi',
         };
@@ -1072,17 +1077,18 @@ class ReportController extends Controller
         $request->validate(['due_type' => ['sometimes', 'in:all,aidat,malik_payi']]);
         $filterAccount = $request->input('account_filter', 'all');
         $filterDueType = $request->input('due_type', 'all');
+        $today = Carbon::parse(today('Europe/Istanbul')->toDateString());
 
         $dues = Due::with(['account', 'unit', 'category'])
             ->where('apartment_id', $apartment->id)
             ->where('remaining_amount', '>', 0)
-            ->where('due_date', '<', now())
+            ->where('due_date', '<', $today->toDateString())
             ->when($filterDueType !== 'all', fn ($q) => $q->where('due_type', $filterDueType))
             ->when($request->input('unit_id'), fn($q) => $q->where('unit_id', $request->input('unit_id')))
             ->tap(fn ($q) => $this->applyAccountFilter($q, $filterAccount))
             ->orderBy('due_date')->get()
-            ->map(function ($due) {
-                $due->days_overdue = (int) now()->diffInDays($due->due_date, false) * -1;
+            ->map(function ($due) use ($today) {
+                $due->days_overdue = (int) $due->due_date->diffInDays($today);
                 return $due;
             })
             ->sortBy(fn($due) => $due->unit?->unit_no, SORT_NATURAL, false)
@@ -1102,9 +1108,19 @@ class ReportController extends Controller
         $sheet->setCellValue('A1', 'GECİKME RAPORU — ' . $apartment->name . ' — ' . now()->format('d.m.Y'));
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->mergeCells('A2:H2')->setCellValue('A2', match ($filterDueType) {
+            'aidat' => 'Aidat ve Kullanım Borçları',
+            'malik_payi' => 'Kat Maliki Borçları',
+            default => 'Tüm Borçlar',
+        });
+        $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->fromArray(['Daire', 'Hesap Adı', 'Kategori', 'Açıklama', 'Vade Tarihi', 'Gecikme (Gün)', 'Toplam (₺)', 'Kalan (₺)'], null, 'A3');
         $this->applyHeaderStyle($sheet, 'A3:H3');
         $row = 4;
+        if ($dues->isEmpty()) {
+            $sheet->mergeCells('A4:H4')->setCellValue('A4', 'Gecikmiş borç bulunamadı');
+            $row++;
+        }
         foreach ($dues as $due) {
             $sheet->fromArray([
                 $due->unit?->unit_no ?? '-',
@@ -1225,19 +1241,145 @@ class ReportController extends Controller
     // 7. YILLIK FAALİYET RAPORU
     // -------------------------------------------------------------------------
 
-    private function annualDueQuery(int $apartmentId, int $year, string $dueType, ?int $month = null)
+    private function annualActivityData(\App\Models\Apartment $apartment, Request $request): array
     {
-        $period = $month ? sprintf('%04d-%02d', $year, $month) : (string) $year;
-        $from = $month
-            ? Carbon::create($year, $month, 1)->startOfMonth()->toDateString()
-            : Carbon::create($year, 1, 1)->toDateString();
-        $to = $month
-            ? Carbon::create($year, $month, 1)->endOfMonth()->toDateString()
-            : Carbon::create($year, 12, 31)->toDateString();
+        $request->validate(['due_type' => ['sometimes', 'in:all,aidat,malik_payi']]);
+        $year = (int) $request->input('year', now()->year);
+        $from = sprintf('%04d-01-01', $year);
+        $cutoff = min(today('Europe/Istanbul')->toDateString(), sprintf('%04d-12-31', $year));
+        $until = Carbon::parse($cutoff)->addDay()->toDateString();
+        $afterOpeningDay = Carbon::parse($from)->addDay()->toDateString();
+        $id = $apartment->id;
+        $filterDueType = $request->input('due_type', 'all');
+        $dueTypeLabel = match ($filterDueType) {
+            'aidat' => \App\Enums\DueType::Aidat->label(),
+            'malik_payi' => \App\Enums\DueType::MalikPayi->label(),
+            default => 'Tüm Borçlar',
+        };
 
-        return Due::withoutOpening()->where('apartment_id', $apartmentId)
-            ->when($dueType !== 'all', fn ($query) => $query->where('due_type', $dueType))
-            ->recordDatesBetween($from, $to);
+        $payments = fn ($query) => $query->where('payments.apartment_id', $id)->withoutOpening();
+        $dues = Due::withoutOpening()->where('apartment_id', $id)
+            ->when($filterDueType !== 'all', fn ($query) => $query->where('due_type', $filterDueType))
+            ->recordDatesBetween($from, $cutoff)
+            ->withCount(['allocations as report_allocation_count' => fn ($query) => $query->whereNull('expense_id')->whereHas('payment', $payments)])
+            ->withSum(['allocations as report_paid' => fn ($query) => $query->whereNull('expense_id')
+                ->whereHas('payment', fn ($query) => $payments($query)->where('payment_date', '<', $until))],
+                DB::raw('COALESCE(payment_allocations.principal_amount, payment_allocations.amount)'))
+            ->get();
+        $totalDues = (float) $dues->sum('amount');
+        $collectedDues = (float) $dues->sum(fn (Due $due) => min((float) $due->amount, max(0,
+            $due->report_allocation_count ? (float) $due->report_paid : (float) $due->amount - (float) $due->remaining_amount)));
+        $pendingDues = $totalDues - $collectedDues;
+
+        $expenses = Expense::withoutOpening()->where('apartment_id', $id)
+            ->where('expense_date', '>=', $from)->where('expense_date', '<', $until)
+            ->with(['categoryRelation' => fn ($query) => $query->whereNull('categories.deleted_at')])
+            ->withCount(['paymentAllocations as report_allocation_count' => fn ($query) => $query->whereHas('payment', $payments)])
+            ->withSum(['paymentAllocations as report_paid' => fn ($query) =>
+                $query->whereHas('payment', fn ($query) => $payments($query)->where('payment_date', '<', $until))], 'amount')
+            ->get();
+        $totalExpenses = (float) $expenses->sum('amount');
+        $expensePayments = $expenses->keyBy('id')->map(function (Expense $expense) {
+            $paid = $expense->report_allocation_count ? $expense->report_paid : ($expense->paid_amount
+                ?? ($expense->remaining_amount === null ? ($expense->is_paid ? $expense->amount : 0) : $expense->amount - $expense->remaining_amount));
+
+            return min((float) $expense->amount, max(0, (float) $paid));
+        });
+        $paidExpenses = (float) $expensePayments->sum();
+        $unpaidExpenses = $totalExpenses - $paidExpenses;
+
+        $periodPayments = Payment::withoutOpening()->where('payments.apartment_id', $id)
+            ->where('payments.payment_date', '>=', $from)->where('payments.payment_date', '<', $until)
+            ->whereHas('account', fn ($query) => $query->where('type', '!=', Account::TYPE_SUPPLIER));
+        $allocations = (clone $periodPayments)->join('payment_allocations', 'payment_allocations.payment_id', '=', 'payments.id')
+            ->join('dues', 'dues.id', '=', 'payment_allocations.due_id')
+            ->where('dues.apartment_id', $id)->whereColumn('dues.account_id', 'payments.account_id')
+            ->whereNull('dues.deleted_at')->where('dues.is_opening', false)->whereNull('payment_allocations.expense_id')
+            ->when($filterDueType !== 'all', fn ($query) => $query->where('dues.due_type', $filterDueType));
+        $allocatedByMonth = $allocations->selectRaw("SUBSTR(payments.payment_date, 6, 2) AS month,
+            SUM(COALESCE(payment_allocations.principal_amount, payment_allocations.amount)) AS principal,
+            SUM(payment_allocations.late_compensation_amount) AS compensation")
+            ->groupByRaw('SUBSTR(payments.payment_date, 6, 2)')->get()->keyBy(fn ($item) => (int) $item->month);
+        $paymentTotals = $filterDueType === 'all'
+            ? $periodPayments->selectRaw('SUBSTR(payment_date, 6, 2) AS month, SUM(amount) AS total')
+                ->groupByRaw('SUBSTR(payment_date, 6, 2)')->get()->mapWithKeys(fn ($item) => [(int) $item->month => (float) $item->total])
+            : $allocatedByMonth->map(fn ($item) => (float) $item->principal + (float) $item->compensation);
+        $periodCollected = (float) $paymentTotals->sum();
+        $compensationCollected = (float) $allocatedByMonth->sum('compensation');
+
+        $openingCondition = "COALESCE(description, '') = ? AND account_id IS NULL AND payment_id IS NULL AND expense_id IS NULL";
+        $cash = CashTransaction::where('apartment_id', $id)->where('transaction_date', '<', $until)
+            ->whereIn('type', ['income', 'expense'])
+            ->selectRaw("SUM(CASE WHEN transaction_date < ? OR (transaction_date < ? AND ($openingCondition))
+                THEN CASE WHEN type = 'income' THEN amount ELSE -amount END ELSE 0 END) AS opening_balance", [$from, $afterOpeningDay, 'Açılış bakiyesi'])
+            ->selectRaw("SUM(CASE WHEN transaction_date >= ? AND ($openingCondition)
+                THEN CASE WHEN type = 'income' THEN amount ELSE -amount END ELSE 0 END) AS later_opening", [$afterOpeningDay, 'Açılış bakiyesi'])
+            ->selectRaw("SUM(CASE WHEN transaction_date >= ? AND NOT ($openingCondition) AND type = 'income'
+                THEN amount ELSE 0 END) AS cash_in", [$from, 'Açılış bakiyesi'])
+            ->selectRaw("SUM(CASE WHEN transaction_date >= ? AND NOT ($openingCondition) AND type = 'expense'
+                THEN amount ELSE 0 END) AS cash_out", [$from, 'Açılış bakiyesi'])
+            ->first();
+        $cashOpening = (float) $cash->opening_balance;
+        $cashLaterOpening = (float) $cash->later_opening;
+        $cashIn = (float) $cash->cash_in;
+        $cashOut = (float) $cash->cash_out;
+        $cashClosing = round($cashOpening + $cashLaterOpening + $cashIn - $cashOut, 2);
+
+        $duesByMonth = $dues->groupBy(fn (Due $due) => $due->record_date->month);
+        $expensesByMonth = $expenses->groupBy(fn (Expense $expense) => $expense->expense_date->month);
+        $monthlyData = [];
+        foreach (range(1, 12) as $month) {
+            $monthlyData[$month] = [
+                'dues' => (float) ($duesByMonth->get($month)?->sum('amount') ?? 0),
+                'payments' => $paymentTotals->get($month, 0.0),
+                'expenses' => (float) ($expensesByMonth->get($month)?->sum('amount') ?? 0),
+            ];
+        }
+        $expenseByCategory = $expenses->groupBy(fn (Expense $expense) => $expense->categoryRelation?->name ?: ($expense->category ?: 'Diğer'))
+            ->map(fn ($items) => $items->sum('amount'))->sortDesc();
+
+        $summarySections = [
+            'Borç ve tahsilat' => [
+                'Dönem tahakkuku' => $totalDues,
+                'Dönem tahakkukundan tahsil edilen ana para' => $collectedDues,
+                'Dönem tahakkukundan kalan ana para' => $pendingDues,
+                'Dönemde alınan tahsilat' => $periodCollected,
+            ],
+            'Giderler' => [
+                'Dönem giderleri' => $totalExpenses,
+                'Dönem giderlerinden ödenen' => $paidExpenses,
+                'Dönem giderlerinden kalan' => $unpaidExpenses,
+            ],
+            'Kasa ve banka' => [
+                'Dönem başı devri' => $cashOpening,
+                'Dönem içi giriş' => $cashIn,
+                'Dönem içi çıkış' => $cashOut,
+            ],
+        ];
+        if ($compensationCollected > 0) {
+            $summarySections['Borç ve tahsilat']['Tahsilata dahil gecikme tazminatı'] = $compensationCollected;
+        }
+        if ($cashLaterOpening != 0) {
+            $summarySections['Kasa ve banka']['Dönem içinde kaydedilen açılış bakiyesi'] = $cashLaterOpening;
+        }
+        $summarySections['Kasa ve banka']['Dönem sonu kasa/banka mevcudu'] = $cashClosing;
+
+        $collectionNote = 'Aylık tahsilat ödeme tarihine göre gösterilir ve önceki dönem borçları için alınan ödemeleri de kapsar. '
+            .($filterDueType === 'all'
+                ? 'Tüm Borçlar görünümünde borca bağlanmamış tahsilatlar da yer alır. Tedarikçi ödemeleri tahsilata dahil edilmez.'
+                : 'Bu görünüm, seçilen borç türüne bağlanan tahsilat tutarlarını gösterir.');
+        $scopeNote = 'Borç türü filtresi tahakkuk ve tahsilata uygulanır. Gider ve kasa/banka toplamları apartmanın tamamını kapsar.';
+        $hasUndatedPayments = $dues->contains(fn (Due $due) =>
+            ! $due->report_allocation_count && $due->remaining_amount < $due->amount)
+            || $expenses->contains(fn (Expense $expense) =>
+                ! $expense->report_allocation_count && $expensePayments[$expense->id] > 0);
+        $legacyPaymentNote = $hasUndatedPayments
+            ? 'Ödeme tarihi kaydedilmemiş eski borç ve giderlerde, kayıtlı ödenen tutar dönem bakiyesine yansıtılır.'
+            : null;
+        $monthNames = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+
+        return compact('apartment', 'year', 'from', 'cutoff', 'filterDueType', 'dueTypeLabel', 'summarySections',
+            'totalDues', 'totalExpenses', 'monthlyData', 'monthNames', 'expenseByCategory', 'collectionNote', 'scopeNote', 'legacyPaymentNote');
     }
 
     public function annualActivity(CurrentApartment $currentApartment, Request $request)
@@ -1245,63 +1387,9 @@ class ReportController extends Controller
         $apartment = $this->getApartment($currentApartment);
         if ($apartment instanceof \Illuminate\Http\RedirectResponse) return $apartment;
 
-        $request->validate(['due_type' => ['sometimes', 'in:all,aidat,malik_payi']]);
-        $year = (int)$request->input('year', now()->year);
-        $id   = $apartment->id;
-        $filterDueType = $request->input('due_type', 'all');
-        $dueTypeLabel = match ($filterDueType) {
-            'aidat' => \App\Enums\DueType::Aidat->label(),
-            'malik_payi' => \App\Enums\DueType::MalikPayi->label(),
-            default => 'Tüm Borçlar',
-        };
-        $availableYears = range(now()->year, max(now()->year - 5, 2020), -1);
-
-        $totalDues    = (float) $this->annualDueQuery($id, $year, $filterDueType)->sum('amount');
-        $collectedDues= (float) $this->annualDueQuery($id, $year, $filterDueType)->sum(DB::raw('amount - remaining_amount'));
-        $receipts = $this->compensationBalances()->hasHistory($apartment)
-            ? $this->compensationBalances()->receipts($id, $year.'-01-01', min(now('Europe/Istanbul')->toDateString(), $year.'-12-31'), $filterDueType) : null;
-        if ($receipts !== null) {
-            $periodDues = $this->annualDueQuery($id, $year, $filterDueType)->get();
-            $cutoff = min(now('Europe/Istanbul')->toDateString(), $year.'-12-31');
-            $principalBalances = $this->compensationBalances()->forDues($apartment, $periodDues, $cutoff, true);
-            $collectedDues = ($principalBalances->sum('initial_principal') - $principalBalances->sum('remaining_principal')) / 100;
-        }
-        $pendingDues  = $totalDues - $collectedDues;
-
-        $totalExpenses = (float) Expense::withoutOpening()->where('apartment_id', $id)->whereYear('expense_date', $year)->sum('amount');
-        $paidExpenses  = (float) Expense::withoutOpening()->where('apartment_id', $id)->whereYear('expense_date', $year)->where('is_paid', true)->sum('amount');
-        $unpaidExpenses= $totalExpenses - $paidExpenses;
-
-        $cashIn  = (float) CashTransaction::where('apartment_id', $id)->whereYear('transaction_date', $year)->where('type', 'income')->sum('amount');
-        $cashOut = (float) CashTransaction::where('apartment_id', $id)->whereYear('transaction_date', $year)->where('type', 'expense')->sum('amount');
-
-        // Aylık karşılaştırma
-        $monthlyData = [];
-        for ($m = 1; $m <= 12; $m++) {
-            $monthlyData[$m] = [
-                'dues'     => (float) $this->annualDueQuery($id, $year, $filterDueType, $m)->sum('amount'),
-                'payments' => $filterDueType === 'all'
-                    ? (float) Payment::withoutOpening()->where('apartment_id', $id)->whereYear('payment_date', $year)->whereMonth('payment_date', $m)->sum('amount')
-                    : (float) DB::table('payment_allocations')->join('payments', 'payments.id', '=', 'payment_allocations.payment_id')->where('payments.is_opening', false)->join('dues', 'dues.id', '=', 'payment_allocations.due_id')->where('payments.apartment_id', $id)->where('dues.due_type', $filterDueType)->whereYear('payments.payment_date', $year)->whereMonth('payments.payment_date', $m)->whereNull('payment_allocations.expense_id')->sum(DB::raw('COALESCE(payment_allocations.principal_amount, payment_allocations.amount)')),
-                'expenses' => (float) Expense::withoutOpening()->where('apartment_id', $id)->whereYear('expense_date', $year)->whereMonth('expense_date', $m)->sum('amount'),
-            ];
-        }
-
-        $expenseByCategory = Expense::withoutOpening()->where('expenses.apartment_id', $id)
-            ->whereYear('expense_date', $year)
-            ->leftJoin('categories', fn($j) => $j->on('categories.id', '=', 'expenses.category_id')->whereNull('categories.deleted_at'))
-            ->selectRaw("COALESCE(NULLIF(categories.name,''), NULLIF(expenses.category,''), 'Diğer') as cat, SUM(expenses.amount) as total")
-            ->groupBy('cat')->orderByDesc('total')->pluck('total', 'cat');
-
-        $monthNames = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-
-        return view('reports.annual-activity', compact(
-            'apartment', 'year', 'availableYears',
-            'totalDues', 'collectedDues', 'pendingDues',
-            'totalExpenses', 'paidExpenses', 'unpaidExpenses',
-            'cashIn', 'cashOut', 'filterDueType', 'dueTypeLabel',
-            'monthlyData', 'monthNames', 'expenseByCategory', 'receipts'
-        ));
+        return view('reports.annual-activity', $this->annualActivityData($apartment, $request) + [
+            'availableYears' => range(now()->year, max(now()->year - 5, 2020), -1),
+        ]);
     }
 
     public function annualActivityExport(CurrentApartment $currentApartment, Request $request, string $type)
@@ -1309,82 +1397,35 @@ class ReportController extends Controller
         $apartment = $this->getApartment($currentApartment);
         if ($apartment instanceof \Illuminate\Http\RedirectResponse) return $apartment;
 
-        $request->validate(['due_type' => ['sometimes', 'in:all,aidat,malik_payi']]);
-        $year = (int)$request->input('year', now()->year);
-        $id   = $apartment->id;
-        $filterDueType = $request->input('due_type', 'all');
-        $dueTypeLabel = match ($filterDueType) {
-            'aidat' => \App\Enums\DueType::Aidat->label(),
-            'malik_payi' => \App\Enums\DueType::MalikPayi->label(),
-            default => 'Tüm Borçlar',
-        };
-        $availableYears = [];
-
-        $totalDues    = (float) $this->annualDueQuery($id, $year, $filterDueType)->sum('amount');
-        $collectedDues= (float) $this->annualDueQuery($id, $year, $filterDueType)->sum(DB::raw('amount - remaining_amount'));
-        $receipts = $this->compensationBalances()->hasHistory($apartment)
-            ? $this->compensationBalances()->receipts($id, $year.'-01-01', min(now('Europe/Istanbul')->toDateString(), $year.'-12-31'), $filterDueType) : null;
-        if ($receipts !== null) {
-            $periodDues = $this->annualDueQuery($id, $year, $filterDueType)->get();
-            $cutoff = min(now('Europe/Istanbul')->toDateString(), $year.'-12-31');
-            $principalBalances = $this->compensationBalances()->forDues($apartment, $periodDues, $cutoff, true);
-            $collectedDues = ($principalBalances->sum('initial_principal') - $principalBalances->sum('remaining_principal')) / 100;
-        }
-        $pendingDues  = $totalDues - $collectedDues;
-        $totalExpenses = (float) Expense::withoutOpening()->where('apartment_id', $id)->whereYear('expense_date', $year)->sum('amount');
-        $paidExpenses  = (float) Expense::withoutOpening()->where('apartment_id', $id)->whereYear('expense_date', $year)->where('is_paid', true)->sum('amount');
-        $unpaidExpenses= $totalExpenses - $paidExpenses;
-        $cashIn  = (float) CashTransaction::where('apartment_id', $id)->whereYear('transaction_date', $year)->where('type', 'income')->sum('amount');
-        $cashOut = (float) CashTransaction::where('apartment_id', $id)->whereYear('transaction_date', $year)->where('type', 'expense')->sum('amount');
-        $monthlyData = [];
-        for ($m = 1; $m <= 12; $m++) {
-            $monthlyData[$m] = [
-                'dues'     => (float) $this->annualDueQuery($id, $year, $filterDueType, $m)->sum('amount'),
-                'payments' => $filterDueType === 'all'
-                    ? (float) Payment::withoutOpening()->where('apartment_id', $id)->whereYear('payment_date', $year)->whereMonth('payment_date', $m)->sum('amount')
-                    : (float) DB::table('payment_allocations')->join('payments', 'payments.id', '=', 'payment_allocations.payment_id')->where('payments.is_opening', false)->join('dues', 'dues.id', '=', 'payment_allocations.due_id')->where('payments.apartment_id', $id)->where('dues.due_type', $filterDueType)->whereYear('payments.payment_date', $year)->whereMonth('payments.payment_date', $m)->whereNull('payment_allocations.expense_id')->sum(DB::raw('COALESCE(payment_allocations.principal_amount, payment_allocations.amount)')),
-                'expenses' => (float) Expense::withoutOpening()->where('apartment_id', $id)->whereYear('expense_date', $year)->whereMonth('expense_date', $m)->sum('amount'),
-            ];
-        }
-        $expenseByCategory = Expense::withoutOpening()->where('expenses.apartment_id', $id)
-            ->whereYear('expense_date', $year)
-            ->leftJoin('categories', fn($j) => $j->on('categories.id', '=', 'expenses.category_id')->whereNull('categories.deleted_at'))
-            ->selectRaw("COALESCE(NULLIF(categories.name,''), NULLIF(expenses.category,''), 'Diğer') as cat, SUM(expenses.amount) as total")
-            ->groupBy('cat')->orderByDesc('total')->pluck('total', 'cat');
-        $monthNames = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-
+        $data = $this->annualActivityData($apartment, $request);
         if ($type === 'pdf') {
-            return $this->pdfResponse('reports.annual-activity-pdf', compact('apartment', 'year', 'totalDues', 'collectedDues', 'pendingDues', 'totalExpenses', 'paidExpenses', 'unpaidExpenses', 'cashIn', 'cashOut', 'monthlyData', 'monthNames', 'expenseByCategory', 'receipts', 'filterDueType', 'dueTypeLabel'), 'yillik-faaliyet-raporu');
+            return $this->pdfResponse('reports.annual-activity-pdf', $data, 'yillik-faaliyet-raporu');
         }
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet()->setTitle('Yıllık Faaliyet');
         $sheet->mergeCells('A1:D1');
-        $sheet->setCellValue('A1', 'YILLIK FAALİYET RAPORU — ' . $apartment->name . ' — ' . $year);
+        $sheet->setCellValue('A1', 'YILLIK FAALİYET RAPORU — ' . $apartment->name . ' — ' . $data['year']);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $sheet->fromArray(['Kalem', 'Tutar (₺)'], null, 'A3');
-        $this->applyHeaderStyle($sheet, 'A3:B3');
-        $summaryRows = [
-            ['Toplam Tahakkuk - '.$dueTypeLabel, $totalDues],
-            ['Tahsil Edilen - '.$dueTypeLabel, $collectedDues],
-            ['Kalan - '.$dueTypeLabel, $pendingDues],
-            ['Toplam Gider', $totalExpenses],
-            ['Ödenen Gider', $paidExpenses],
-            ['Ödenmemiş Gider', $unpaidExpenses],
-            ['Kasa Geliri', $cashIn],
-            ['Kasa Gideri', $cashOut],
-            ['Kasa Bakiyesi', $cashIn - $cashOut],
-        ];
-        if (($receipts->compensation ?? 0) > 0) {
-            $summaryRows[] = ['Tahsil edilen Gecikme Tazminatı', $receipts->compensation];
-        }
+        $sheet->mergeCells('A2:D2')->setCellValue('A2', Carbon::parse($data['from'])->format('d.m.Y').' – '.Carbon::parse($data['cutoff'])->format('d.m.Y').' · '.$data['dueTypeLabel']);
         $row = 4;
-        foreach ($summaryRows as $sr) {
-            $sheet->fromArray($sr, null, 'A' . $row++);
+        foreach ($data['summarySections'] as $title => $rows) {
+            $sheet->mergeCells("A{$row}:D{$row}")->setCellValue('A'.$row, $title);
+            $this->applyHeaderStyle($sheet, "A{$row}:D{$row}");
+            $row++;
+            foreach ($rows as $label => $amount) {
+                $sheet->fromArray([$label, $amount], null, 'A'.$row++);
+            }
+            $row++;
         }
-
+        foreach (array_filter([$data['collectionNote'], $data['scopeNote'], $data['legacyPaymentNote']]) as $note) {
+            $sheet->mergeCells("A{$row}:D{$row}")->setCellValue('A'.$row, $note);
+            $sheet->getStyle("A{$row}")->getAlignment()->setWrapText(true);
+            $sheet->getRowDimension($row)->setRowHeight(31);
+            $row++;
+        }
         $sheet->mergeCells('A' . ($row + 1) . ':D' . ($row + 1));
         $sheet->setCellValue('A' . ($row + 1), 'AYLIK DETAY');
         $this->applyHeaderStyle($sheet, 'A' . ($row + 1) . ':D' . ($row + 1));
@@ -1392,10 +1433,24 @@ class ReportController extends Controller
         $sheet->fromArray(['Ay', 'Tahakkuk (₺)', 'Tahsilat (₺)', 'Gider (₺)'], null, 'A' . $row);
         $this->applyHeaderStyle($sheet, "A{$row}:D{$row}");
         $row++;
-        foreach ($monthlyData as $m => $mData) {
-            $sheet->fromArray([$monthNames[$m], $mData['dues'], $mData['payments'], $mData['expenses']], null, 'A' . $row++);
+        foreach ($data['monthlyData'] as $m => $mData) {
+            $sheet->fromArray([$data['monthNames'][$m], $mData['dues'], $mData['payments'], $mData['expenses']], null, 'A' . $row++);
         }
-        foreach (['A' => 30, 'B' => 18, 'C' => 18, 'D' => 18] as $col => $width) {
+        $monthly = collect($data['monthlyData']);
+        $sheet->fromArray(['TOPLAM', $monthly->sum('dues'), $monthly->sum('payments'), $monthly->sum('expenses')], null, 'A'.$row++);
+        if ($data['expenseByCategory']->isNotEmpty()) {
+            $row++;
+            $sheet->fromArray(['Gider Kategorileri', 'Tutar (₺)', 'Pay %'], null, 'A'.$row);
+            $this->applyHeaderStyle($sheet, "A{$row}:C{$row}");
+            $row++;
+            foreach ($data['expenseByCategory'] as $category => $amount) {
+                $share = $data['totalExpenses'] > 0 ? $amount / $data['totalExpenses'] : 0;
+                $sheet->fromArray([$category, $amount, $share], null, 'A'.$row);
+                $sheet->getStyle('C'.$row)->getNumberFormat()->setFormatCode('0.0%');
+                $row++;
+            }
+        }
+        foreach (['A' => 49, 'B' => 18, 'C' => 18, 'D' => 18] as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);
         }
 
@@ -1403,7 +1458,7 @@ class ReportController extends Controller
     }
 
     // -------------------------------------------------------------------------
-    // 8. BÜTÇE RAPORU
+    // 8. YILLIK GİDER DAĞILIMI
     // -------------------------------------------------------------------------
 
     public function budget(CurrentApartment $currentApartment, Request $request)
@@ -1428,10 +1483,7 @@ class ReportController extends Controller
                 ->sum('amount');
             return [
                 'category'   => $cat->name,
-                'budget'     => 0, // Bütçe sistemi eklenebilir; şimdilik 0
                 'actual'     => $actual,
-                'variance'   => 0 - $actual,
-                'pct'        => 0,
             ];
         })->filter(fn($r) => $r['actual'] > 0);
 
@@ -1441,7 +1493,7 @@ class ReportController extends Controller
             ->whereYear('expense_date', $year)
             ->sum('amount');
         if ($uncategorized > 0) {
-            $rows->push(['category' => 'Diğer / Kategorisiz', 'budget' => 0, 'actual' => $uncategorized, 'variance' => -$uncategorized, 'pct' => 0]);
+            $rows->push(['category' => 'Diğer / Kategorisiz', 'actual' => $uncategorized]);
         }
 
         $totalActual = $rows->sum('actual');
@@ -1465,65 +1517,42 @@ class ReportController extends Controller
             ->get();
         $rows = $categories->map(function ($cat) use ($id, $year) {
             $actual = (float) Expense::withoutOpening()->where('apartment_id', $id)->where('category_id', $cat->id)->whereYear('expense_date', $year)->sum('amount');
-            return ['category' => $cat->name, 'budget' => 0, 'actual' => $actual, 'variance' => -$actual, 'pct' => 0];
+            return ['category' => $cat->name, 'actual' => $actual];
         })->filter(fn($r) => $r['actual'] > 0);
         $uncategorized = (float) Expense::withoutOpening()->where('apartment_id', $id)->whereNull('category_id')->whereYear('expense_date', $year)->sum('amount');
-        if ($uncategorized > 0) $rows->push(['category' => 'Diğer / Kategorisiz', 'budget' => 0, 'actual' => $uncategorized, 'variance' => -$uncategorized, 'pct' => 0]);
+        if ($uncategorized > 0) $rows->push(['category' => 'Diğer / Kategorisiz', 'actual' => $uncategorized]);
         $totalActual = $rows->sum('actual');
 
         if ($type === 'pdf') {
-            return $this->pdfResponse('reports.budget-pdf', compact('apartment', 'year', 'rows', 'totalActual'), 'butce-raporu');
+            return $this->pdfResponse('reports.budget-pdf', compact('apartment', 'year', 'rows', 'totalActual'), 'yillik-gider-dagilimi');
         }
 
         $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet()->setTitle('Bütçe Raporu');
-        $sheet->mergeCells('A1:D1');
-        $sheet->setCellValue('A1', 'BÜTÇE RAPORU — ' . $apartment->name . ' — ' . $year);
+        $sheet = $spreadsheet->getActiveSheet()->setTitle('Yıllık Gider Dağılımı');
+        $sheet->mergeCells('A1:C1');
+        $sheet->setCellValue('A1', 'Yıllık Gider Dağılımı — ' . $apartment->name . ' — ' . $year);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->fromArray(['Kategori', 'Bütçe (₺)', 'Gerçekleşen (₺)', 'Fark (₺)'], null, 'A3');
-        $this->applyHeaderStyle($sheet, 'A3:D3');
+        $sheet->fromArray(['Kategori', 'Gerçekleşen Gider', 'Pay %'], null, 'A3');
+        $this->applyHeaderStyle($sheet, 'A3:C3');
         $row = 4;
         foreach ($rows as $r) {
-            $sheet->fromArray([$r['category'], $r['budget'], $r['actual'], $r['variance']], null, 'A' . $row++);
+            $sheet->fromArray([$r['category'], $r['actual'], $r['actual'] / $totalActual], null, 'A' . $row++);
         }
-        $sheet->fromArray(['TOPLAM', 0, $totalActual, -$totalActual], null, 'A' . $row);
-        $this->applyHeaderStyle($sheet, "A{$row}:D{$row}", 'FF37474f');
-        foreach (['A' => 28, 'B' => 16, 'C' => 18, 'D' => 14] as $col => $width) {
+        $sheet->fromArray(['TOPLAM', $totalActual, $totalActual > 0 ? 1 : null], null, 'A' . $row);
+        $sheet->getStyle("B4:B{$row}")->getNumberFormat()->setFormatCode('#,##0.00 "₺"');
+        $sheet->getStyle("C4:C{$row}")->getNumberFormat()->setFormatCode('0.0%');
+        $this->applyHeaderStyle($sheet, "A{$row}:C{$row}", 'FF37474f');
+        foreach (['A' => 28, 'B' => 23, 'C' => 14] as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);
         }
 
-        return $this->excelResponse($spreadsheet, 'butce-raporu');
+        return $this->excelResponse($spreadsheet, 'yillik-gider-dagilimi');
     }
 
     // -------------------------------------------------------------------------
     // 9. AYLIK AİDAT PANO TABLOSU
     // -------------------------------------------------------------------------
-
-    private function accountsInReportMonth(\Illuminate\Support\Collection $accounts, Carbon $parsedMonth): \Illuminate\Support\Collection
-    {
-        return $accounts->filter(function (Account $account) use ($parsedMonth) {
-            $monthStart = $parsedMonth->copy()->startOfMonth();
-            $monthEnd = $parsedMonth->copy()->endOfMonth();
-
-            if ($account->account_opening_date?->gt($monthEnd)
-                || $account->account_end_date?->lt($monthStart)) {
-                return false;
-            }
-
-            if ($account->type === Account::TYPE_TENANT) {
-                $assignments = $account->tenantAssignments->where('unit_id', $account->unit_id);
-                if ($assignments->isNotEmpty()) {
-                    return $assignments->contains(fn ($assignment) =>
-                        (! $assignment->move_in_date || $assignment->move_in_date->lte($monthEnd))
-                        && (! $assignment->move_out_date || $assignment->move_out_date->gte($monthStart))
-                    );
-                }
-            }
-
-            return true;
-        })->values();
-    }
 
     private function monthlyBoardData($apartment, Request $request): array
     {
@@ -1536,6 +1565,7 @@ class ReportController extends Controller
             'period_step' => ['sometimes', 'in:previous,next,current'],
             'hide_account_type' => ['sometimes', 'boolean'],
             'hide_account_names' => ['sometimes', 'boolean'],
+            'account_scope' => ['sometimes', 'in:period,with_past_debt'],
             'only_period_residents' => ['sometimes', 'boolean'],
         ]);
         $month = $request->input('month', now()->format('Y-m'));
@@ -1572,29 +1602,34 @@ class ReportController extends Controller
             $balanceDate = min($balanceDate, $endMonth->copy()->endOfMonth()->toDateString());
         }
         $reportDueType = $request->input('due_type', 'aidat');
-        $onlyPeriodResidents = $reportDueType === 'aidat' && $request->boolean('only_period_residents', true);
-        $reportLabel = $reportDueType === 'malik_payi' ? 'Kat Maliki Borç Tablosu' : 'Daire Sakini Borç Tablosu';
+        $accountScope = $request->input('account_scope',
+            $request->has('only_period_residents') && ! $request->boolean('only_period_residents') ? 'with_past_debt' : 'period');
+        $ownersOnly = $reportDueType === 'malik_payi';
+        $reportLabel = $ownersOnly ? 'Kat Maliki Borçları' : 'Aidat ve Kullanım Borçları';
         $id = $apartment->id;
 
-        $accountsQuery = Account::withTrashed()->where('accounts.apartment_id', $id)
-            ->whereIn('accounts.type', [Account::TYPE_OWNER, Account::TYPE_TENANT])
-            ->with(['unit', 'tenantAssignments'])
-            ->whereHas('unit')
-            ->join('units', 'units.id', '=', 'accounts.unit_id')
-            ->orderByRaw('LENGTH(units.unit_no), units.unit_no')
-            ->orderByRaw("CASE WHEN accounts.type = 'owner' THEN 0 WHEN accounts.type = 'tenant' THEN 1 ELSE 2 END")
-            ->select('accounts.*');
-
-        $accounts = $accountsQuery->get();
+        $units = $apartment->units()
+            ->with(['ownerHistories' => fn ($query) => $query->where('apartment_id', $id),
+                'tenantAssignments' => fn ($query) => $query->where('apartment_id', $id)])
+            ->orderByRaw('LENGTH(unit_no), unit_no')->orderBy('id')->get()->keyBy('id');
+        $accountsById = Account::withTrashed()->where('apartment_id', $id)
+            ->whereIn('type', $ownersOnly ? [Account::TYPE_OWNER] : [Account::TYPE_OWNER, Account::TYPE_TENANT])
+            ->orderBy('type')->orderBy('id')->get()->keyBy('id');
+        $accountsByUnit = $accountsById->groupBy('unit_id', preserveKeys: true);
+        $periodStart = $parsedMonth->copy()->startOfMonth();
+        $periodUntil = $endMonth->copy()->addMonth()->startOfMonth();
+        $selector = app(\App\Support\MonthlyBoardAccounts::class);
 
         // Reconstruct balances using payment dates, including debts settled after the cutoff.
         $duesQuery = Due::where('apartment_id', $id)
-            ->whereIn('account_id', $accounts->pluck('id'))
+            ->whereIn('account_id', $accountsById->keys())
             ->beforeRecordDate($endMonth->copy()->addMonth()->toDateString());
         $duesQuery->withSum(['allocations as board_allocated_amount' => fn ($query) =>
             $query->whereNull('expense_id')->whereHas('payment', fn ($payment) => $payment->where('apartment_id', $id)->whereDate('payment_date', '<=', $balanceDate))
         ], DB::raw('COALESCE(payment_allocations.principal_amount, payment_allocations.amount)'));
-        $boardDues = $duesQuery->get();
+        $boardDues = $duesQuery->get()->filter(function (Due $due) use ($accountsById, $units) {
+            return $units->has($due->unit_id ?? $accountsById[$due->account_id]->unit_id);
+        });
         $boardBalances = $this->compensationBalances()->attach($apartment, $boardDues, $balanceDate);
         $reportDues = $boardDues->each(function ($due) {
             $due->board_remaining_amount = max(0, round((float) $due->amount - (float) $due->board_allocated_amount, 2));
@@ -1602,84 +1637,49 @@ class ReportController extends Controller
         $unknownDuesCount = $reportDues->filter(fn ($due) => ! in_array($due->getRawOriginal('due_type'), \App\Enums\DueType::values(), true))->count();
         $allDues = $reportDues->filter(fn ($due) => $due->getRawOriginal('due_type') === $reportDueType);
 
-        $activeAccounts = $accounts->filter(fn ($account) => $account->is_active && ! $account->trashed());
-        $eligibleResidents = collect($reportMonths)->flatMap(fn ($value) =>
-            $this->accountsInReportMonth($activeAccounts, Carbon::createFromFormat('!Y-m', $value))->pluck('id')
-        )->flip();
-        $relevantAccountIds = $allDues->pluck('account_id')->flip();
-        $accounts = $accounts->groupBy('unit_id')->flatMap(function ($group) use ($relevantAccountIds, $reportDueType, $eligibleResidents) {
-            // Keep every relevant account; selecting a single resident can hide debts.
-            $relevant = $group->filter(fn ($account) => $relevantAccountIds->has($account->id));
-            if ($relevant->isNotEmpty()) {
-                return $relevant;
+        // A debt belongs to exactly one unit/account row, even after a move.
+        $duesByUnit = $allDues->groupBy(fn (Due $due) => $due->unit_id ?? $accountsById[$due->account_id]->unit_id)
+            ->map(fn ($dues) => $dues->groupBy('account_id'));
+        $rows = collect();
+        foreach ($units as $unit) {
+            $periodAccounts = $selector->forUnit($unit, $accountsByUnit->get($unit->id, collect()), $accountsById,
+                $periodStart, $periodUntil, $ownersOnly)->keyBy('id');
+            if ($periodAccounts->isEmpty()) {
+                $rows->push(['unit' => $unit, 'account' => null, 'key' => null]);
             }
-            $group = $group->filter(fn ($account) => $eligibleResidents->has($account->id));
-            if ($group->isEmpty()) {
-                return collect();
+            $rowAccounts = $periodAccounts;
+            if ($accountScope === 'with_past_debt') {
+                $debtAccountIds = $duesByUnit->get($unit->id, collect())->keys()->all();
+                $rowAccounts = $rowAccounts->union($accountsById->only($debtAccountIds)->keyBy('id'));
             }
-            $preferredType = $reportDueType === 'malik_payi' ? Account::TYPE_OWNER : Account::TYPE_TENANT;
-            return collect([$group->firstWhere('type', $preferredType) ?? $group->first()]);
-        })->values();
-
-        $getDueMonth = fn ($due) => $due->period;
-        $selectedByAccount = $allDues->filter(fn ($due) => ! $due->is_opening && $getDueMonth($due) >= $selectedMonthStr && $getDueMonth($due) <= $monthEnd)->groupBy('account_id');
-        $pastByAccount = $allDues->filter(fn ($due) => $due->is_opening || $getDueMonth($due) < $selectedMonthStr)->groupBy('account_id');
-        if ($onlyPeriodResidents) {
-            $residentAccounts = collect();
-            foreach ($reportMonths as $residentMonth) {
-                $residentParsedMonth = Carbon::createFromFormat('!Y-m', $residentMonth);
-                $monthResidents = $accounts->groupBy('unit_id')->flatMap(function ($group) use ($residentParsedMonth, $selectedByAccount) {
-                    $parsedMonth = $residentParsedMonth;
-                    $periodAccounts = $this->accountsInReportMonth($group, $parsedMonth);
-                    $tenants = $periodAccounts->filter(function ($account) use ($parsedMonth) {
-                        if ($account->type !== Account::TYPE_TENANT) {
-                            return false;
-                        }
-                        $monthStart = $parsedMonth->copy()->startOfMonth();
-                        $monthEnd = $parsedMonth->copy()->endOfMonth();
-                        $assignments = $account->tenantAssignments->where('unit_id', $account->unit_id);
-                        if ($assignments->isNotEmpty()) {
-                            return $assignments->contains(fn ($assignment) =>
-                                $assignment->move_in_date?->lte($monthEnd)
-                                && (! $assignment->move_out_date || $assignment->move_out_date->gte($monthStart))
-                            );
-                        }
-                        return (int) $account->unit?->occupant_account_id === (int) $account->id;
-                    })->values();
-                    if ($tenants->isNotEmpty()) {
-                        return $tenants;
-                    }
-                    $selectedOwner = $periodAccounts->first(fn ($account) =>
-                        $account->type === Account::TYPE_OWNER && $selectedByAccount->has($account->id));
-                    $owner = $selectedOwner
-                        ?? $periodAccounts->first(fn ($account) => $account->type === Account::TYPE_OWNER
-                            && (int) $account->unit?->owner_account_id === (int) $account->id)
-                        ?? $periodAccounts->firstWhere('type', Account::TYPE_OWNER);
-                    return $owner ? collect([$owner]) : collect();
-                })->values();
-                $residentAccounts = $residentAccounts->concat($monthResidents);
+            foreach ($rowAccounts as $account) {
+                $key = (int) $account->unit_id === (int) $unit->id ? $account->id : $unit->id.':'.$account->id;
+                $rows->push(['unit' => $unit, 'account' => $account, 'key' => $key]);
             }
-            $residentIds = $residentAccounts->pluck('id')->flip();
-            $accounts = $accounts->filter(fn ($account) => $residentIds->has($account->id))->values();
         }
+
+        $accounts = $rows->pluck('account')->filter()->unique('id')->values();
         $accountData = [];
         $monthlyData = [];
-        foreach ($accounts as $account) {
-            $selected = $selectedByAccount[$account->id] ?? collect();
-            $past = $pastByAccount[$account->id] ?? collect();
+        foreach ($rows as ['unit' => $unit, 'account' => $account, 'key' => $rowKey]) {
+            if (! $account) {
+                continue;
+            }
+            $dues = $duesByUnit->get($unit->id)?->get($account->id) ?? collect();
+            [$past, $selected] = $dues->partition(fn (Due $due) => $due->is_opening || $due->period < $selectedMonthStr);
             $pastRemaining = (float) $past->sum('board_remaining_amount');
             $monthly = [];
             foreach ($reportMonths as $key) {
-                $dues = $selected->filter(fn ($due) => $getDueMonth($due) === $key);
+                $dues = $selected->filter(fn ($due) => $due->period === $key);
                 $amount = round((float) $dues->sum('amount'), 2);
                 $remaining = round((float) $dues->sum('board_remaining_amount'), 2);
                 $paid = round((float) $dues->sum('board_allocated_amount'), 2);
                 $monthly[$key] = ['amount' => $amount, 'remaining' => $remaining, 'paid' => $paid,
                     'status' => $amount <= 0 ? '—' : ($remaining <= 0 ? '✓ Ödendi' : ($paid > 0 ? 'Kısmi ödendi' : '✗ Ödenmedi'))];
             }
-            $monthlyData[$account->id] = $monthly;
+            $monthlyData[$rowKey] = $monthly;
             $outstandingCompensation = $past->concat($selected)->sum(fn (Due $due) => $boardBalances[$due->id]['remaining_compensation'] ?? 0) / 100;
-            $accountData[$account->id] = [
+            $accountData[$rowKey] = [
                 'compensation' => $outstandingCompensation,
                 'pastRemaining' => $pastRemaining,
                 'selectedAmount' => (float) $selected->sum('amount'),
@@ -1699,10 +1699,10 @@ class ReportController extends Controller
         $subtitle = $periodLabel.' - '.$apartment->name;
         $title = $reportTitle.' - '.$subtitle;
 
-        return compact('apartment', 'accounts', 'month', 'parsedMonth', 'selectedMonthStr', 'monthEnd', 'reportMonths', 'rangeLabel', 'monthlyData',
+        return compact('apartment', 'rows', 'accounts', 'month', 'parsedMonth', 'selectedMonthStr', 'monthEnd', 'reportMonths', 'rangeLabel', 'monthlyData',
             'reportDueType', 'reportLabel', 'accountData', 'balanceDate',
             'unknownDuesCount', 'trMonths', 'title', 'subtitle',
-            'hideAccountType', 'hideAccountNames', 'onlyPeriodResidents');
+            'hideAccountType', 'hideAccountNames', 'accountScope');
     }
 
     public function monthlyBoard(CurrentApartment $currentApartment, Request $request)
@@ -1723,7 +1723,6 @@ class ReportController extends Controller
         if ($type === 'pdf') {
             return $this->pdfResponse('reports.monthly-board-pdf', $data, $filename);
         }
-        $accounts = $data['accounts'];
         $accountData = $data['accountData'];
         $trMonths = $data['trMonths'];
         $title = $data['title'];
@@ -1731,7 +1730,7 @@ class ReportController extends Controller
         $hideAccountNames = $data['hideAccountNames'];
 
         $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet()->setTitle($data['reportDueType'] === 'malik_payi' ? 'Kat Maliki Borç Tablosu' : 'Daire Sakini Borç Tablosu');
+        $sheet = $spreadsheet->getActiveSheet()->setTitle($data['reportLabel']);
         $headers = ['Daire No'];
         if (! $hideAccountNames) $headers[] = 'Hesap Adı';
         $headers[] = 'Geçmiş Borç (₺)';
@@ -1750,12 +1749,17 @@ class ReportController extends Controller
         $sheet->fromArray($headers, null, 'A4');
         $this->applyHeaderStyle($sheet, 'A4:'.$last.'4');
         $row = 5;
-        foreach ($accounts as $account) {
-            $values = [$account->unit?->unit_no.($hideAccountType ? '' : ' ('.$account->type_label.')')];
+        foreach ($data['rows'] as ['unit' => $unit, 'account' => $account, 'key' => $rowKey]) {
+            if (! $account) {
+                $sheet->mergeCells('B'.$row.':'.$last.$row);
+                $sheet->fromArray([$unit->unit_no, 'Döneme uygun hesap bulunamadı'], null, 'A'.$row++);
+                continue;
+            }
+            $values = [$unit->unit_no.($hideAccountType ? '' : ' ('.$account->type_label.')')];
             if (! $hideAccountNames) $values[] = $account->name;
-            $item = $accountData[$account->id];
+            $item = $accountData[$rowKey];
             $values[] = $item['pastRemaining'];
-            foreach ($data['monthlyData'][$account->id] as $cell) {
+            foreach ($data['monthlyData'][$rowKey] as $cell) {
                 $values[] = $cell['amount'] > 0 ? number_format($cell['amount'], 2, ',', '.').' ₺ ('.$cell['status'].')' : '—';
             }
             $values[] = $item['remaining'];

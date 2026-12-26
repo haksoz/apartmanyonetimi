@@ -1,5 +1,5 @@
 @php
-    $warning = 'Giderler seçiliyse en az bir Aidatlar seçeneğini de işaretleyin.';
+    $warning = 'Giderler seçiliyse en az bir borçlandırma seçeneğini de işaretleyin.';
     $displayRelations = $fixedRelations ?? (! $usageValues['allow_expense'] ? [] : array_values(array_filter([
         $usageValues['allow_aidat'] ? 'aidat' : null,
         $usageValues['allow_malik_payi'] ? 'malik_payi' : null,
@@ -20,7 +20,7 @@
         </ul>
         <p data-usage-empty class="text-xs text-slate-500" @if ($hasUsage || $invalidExpenseUsage) hidden @endif>Kullanım alanı seçilmedi</p>
         <p data-usage-note class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm font-semibold text-sky-900" @if ($invalidExpenseUsage) hidden @endif>{{ ($fixedRelations ?? null) === null
-            ? 'Giderler seçildiğinde, gider türleri seçili Aidatlar seçeneklerine göre otomatik belirlenir.'
+            ? 'Giderler seçildiğinde, gider türleri seçili borçlandırma seçeneklerine göre otomatik belirlenir.'
             : 'Bu kategorinin gider türü sabittir.' }}</p>
         <p data-usage-warning class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900" @if (! $invalidExpenseUsage) hidden @endif>{{ $warning }}</p>
     </div>

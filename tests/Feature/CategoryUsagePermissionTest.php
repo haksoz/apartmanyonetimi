@@ -143,7 +143,7 @@ class CategoryUsagePermissionTest extends TestCase
         $category->refresh();
         $this->assertSame('Genel Aidat', $category->name);
         $this->assertTrue($category->is_active);
-        $this->assertSame(['Daire Sakini Borcu'], $category->usage_labels);
+        $this->assertSame(['Aidat ve Kullanım Borcu'], $category->usage_labels);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->actingAs($user)
@@ -181,7 +181,7 @@ class CategoryUsagePermissionTest extends TestCase
             $this->put(route('categories.update', $category), [])->assertSessionHas('status');
             $this->assertFalse($category->fresh()->allow_aidat);
             $offHtml = $this->get(route('categories.edit', $category))->assertOk()->getContent();
-            $this->assertMatchesRegularExpression('/<li data-usage-badge="aidat"\s+class="[^"]+">Daire Sakini Gideri<\/li>/', $offHtml);
+            $this->assertMatchesRegularExpression('/<li data-usage-badge="aidat"\s+class="[^"]+">Aidat ve Kullanım Gideri<\/li>/', $offHtml);
             $this->put(route('categories.update', $category), ['allow_aidat' => '1'])->assertSessionHas('status');
             $this->assertSame(['aidat'], $category->fresh()->expense_relations);
         } else {

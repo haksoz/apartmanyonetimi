@@ -107,7 +107,9 @@
                 <dd class="mt-1 leading-relaxed">Aktif planın aidatları her ay belirlediğiniz oluşturma gününde <strong>otomatik oluşturulur</strong>.</dd>
             </div>
         </dl>
-        <p class="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-600">Kategori · {{ $apartment->defaultAidatCategory?->name ?? 'Genel Aidat (tanımlı değil)' }}</p>
+        <p class="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-600">
+            Borç Türü: {{ \App\Enums\DueType::Aidat->label() }} · Kategori: {{ $apartment->defaultAidatCategory?->name ?? 'Genel Aidat (tanımlı değil)' }}
+        </p>
     </section>
 </div>
 <script>

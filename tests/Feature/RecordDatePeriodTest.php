@@ -47,6 +47,10 @@ class RecordDatePeriodTest extends TestCase
 
     public function test_backdated_due_ignores_posted_period_and_due_date_month(): void
     {
+        $consent = app(\App\Support\LegalConsent::class);
+        $consent->recordMembership(auth()->user(), request());
+        $consent->recordPrivacy(auth()->user(), request());
+        $this->owner->update(['account_opening_date' => '2026-09-01']);
         $payload = ['source_type' => 'individual', 'distribution_type' => 'individual',
             'account_id' => $this->owner->id, 'category_id' => $this->category->id, 'due_type' => 'malik_payi',
             'individual_amount' => 100, 'created_at_manual' => '2026-09-15', 'due_date' => '2026-10-31', 'period' => '2020-01'];

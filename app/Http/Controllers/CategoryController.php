@@ -96,7 +96,7 @@ class CategoryController extends Controller
         if ($expenseRelation === ExpenseRelation::MalikPayi->value
             && in_array($validated['name'], Category::OPERATING_EXPENSE_CATEGORIES, true)) {
             throw ValidationException::withMessages([
-                'name' => 'Bu ad Daire Sakini Gideri kategorisine ayrılmıştır. Başka bir kategori adı girin.',
+                'name' => 'Bu kategori adı '.ExpenseRelation::Aidat->label().' türüne ayrılmıştır. Başka bir kategori adı girin.',
             ]);
         }
         $permissions = $expenseRelation === null ? $this->permissions($request) : [

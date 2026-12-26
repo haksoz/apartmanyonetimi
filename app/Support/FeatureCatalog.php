@@ -17,7 +17,7 @@ class FeatureCatalog
         'report_due_matrix' => ['Raporlar', 'Aidat tahsilat matrisi', 'Tahakkuk ve tahsilat matrisini ekranda görüntüleme.', 'free'],
         'report_overdue' => ['Raporlar', 'Gecikme raporu', 'Gecikmiş borçları ekranda görüntüleme.', 'free'],
         'report_annual' => ['Raporlar', 'Yıllık faaliyet raporu', 'Yıllık faaliyet raporunu ekranda görüntüleme.', 'free'],
-        'report_budget' => ['Raporlar', 'Bütçe raporu', 'Bütçe raporunu ekranda görüntüleme.', 'free'],
+        'report_budget' => ['Raporlar', 'Yıllık Gider Dağılımı', 'Yıllık gider dağılımını ekranda görüntüleme.', 'free'],
         'report_pdf' => ['Raporlar', 'PDF dışa aktarma', 'Erişilebilir raporların PDF çıktısını alma.', 'paid'],
         'report_excel' => ['Raporlar', 'Excel dışa aktarma', 'Erişilebilir raporların Excel çıktısını alma.', 'paid'],
         'documents' => ['Belge işlemleri', 'Gider belgesi yükleme', 'Giderlere fatura ve belge ekleme. Önceden eklenen belgeler görüntülenebilir.', 'paid'],

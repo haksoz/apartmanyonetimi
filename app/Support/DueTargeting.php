@@ -67,7 +67,7 @@ class DueTargeting
             $this->reject('İlgili dönemde birden fazla kiracı var. Kiracılık tarihleri netleşmeden Aidat oluşturulamaz veya aktarılamaz.');
         }
         if ($account->type === Account::TYPE_OWNER && $tenants->isNotEmpty()) {
-            $this->reject('Bu dairede ilgili dönemde aktif kiracı bulunduğu için kat malikine Daire Sakini Borcu yazılamaz. Kiracı hesabından ilerleyin veya Kat Maliki Borcu seçin.');
+            $this->reject('Bu dairede ilgili dönemde aktif kiracı bulunduğu için kat malikine Aidat ve Kullanım Borcu yazılamaz. Kiracı hesabından ilerleyin veya Kat Maliki Borcu seçin.');
         }
         if ($account->type === Account::TYPE_TENANT && ! $tenants->contains('id', $account->id)) {
             $this->reject('Seçilen kiracının ilgili dönemde bu dairede geçerli kiracılık kaydı bulunmuyor.');

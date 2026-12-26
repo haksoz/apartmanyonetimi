@@ -93,7 +93,7 @@
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-slate-800 group-hover:text-teal-700">Borç Tahsilat Raporu</h2>
-                    <p class="mt-1 text-xs text-slate-500">Daire Sakini ve Kat Maliki borçlarının yıllık durumu</p>
+                    <p class="mt-1 text-xs text-slate-500">Aidat ve Kullanım Borçları ile Kat Maliki Borçlarının yıllık durumu</p>
                 </div>
             </div>
         </a>
@@ -123,7 +123,7 @@
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-slate-800 group-hover:text-rose-600">Genel Borç Listesi</h2>
-                    <p class="mt-1 text-xs text-slate-500">Daire Sakini ve Kat Maliki açık borçları</p>
+                    <p class="mt-1 text-xs text-slate-500">Açık Aidat ve Kullanım Borçları ile Kat Maliki Borçları</p>
                 </div>
             </div>
         </a>
@@ -143,7 +143,7 @@
             </div>
         </a>
 
-        {{-- Bütçe Raporu --}}
+        {{-- Yıllık Gider Dağılımı --}}
         <a href="{{ route('reports.budget') }}" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-amber-400 hover:shadow-md transition-all">
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0 w-11 h-11 rounded-xl bg-amber-50 flex items-center justify-center group-hover:bg-amber-100 transition">
@@ -153,7 +153,7 @@
                     </svg>
                 </div>
                 <div>
-                    <h2 class="text-sm font-semibold text-slate-800 group-hover:text-amber-600">Bütçe Raporu</h2>
+                    <h2 class="text-sm font-semibold text-slate-800 group-hover:text-amber-600">Yıllık Gider Dağılımı</h2>
                     <p class="mt-1 text-xs text-slate-500">Kategori bazlı gider gerçekleşme analizi</p>
                 </div>
             </div>

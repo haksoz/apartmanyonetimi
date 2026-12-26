@@ -3,9 +3,6 @@
 @section('content_width', 'max-w-none')
 
 @section('content')
-@if (($receipts->compensation ?? 0) > 0)
-    <p class="mb-3 text-sm">Ana para tahsilatı {{ number_format($receipts->principal, 2, ',', '.') }} TL · Tahsil edilen Gecikme Tazminatı {{ number_format($receipts->compensation, 2, ',', '.') }} TL</p>
-@endif
     @if(!isset($pdfMode))
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -15,7 +12,7 @@
                 <span class="text-slate-600">Yıllık Faaliyet Raporu</span>
             </div>
             <h1 class="text-2xl font-bold text-slate-950">Yıllık Faaliyet Raporu</h1>
-            <p class="mt-1 text-sm text-slate-500">{{ $apartment->name }} — {{ $year }}</p>
+            <p class="mt-1 text-sm text-slate-500">{{ $apartment->name }} · {{ \Carbon\Carbon::parse($from)->format('d.m.Y') }} – {{ \Carbon\Carbon::parse($cutoff)->format('d.m.Y') }}</p>
         </div>
         <div class="flex flex-wrap justify-end gap-2">
             <a href="{{ route('reports.annual-activity.export', ['type'=>'excel', 'year'=>$year, 'due_type'=>$filterDueType]) }}"
@@ -38,7 +35,7 @@
             <label class="block text-xs text-slate-500 mb-1">Borç Türü</label>
             <select name="due_type" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
                 <option value="all" @selected($filterDueType === 'all')>Tüm Borçlar</option>
-                <option value="aidat" @selected($filterDueType === 'aidat')>Daire Sakini Borçları</option>
+                <option value="aidat" @selected($filterDueType === 'aidat')>Aidat ve Kullanım Borçları</option>
                 <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Borçları</option>
             </select>
         </div>
@@ -54,34 +51,27 @@
     </form>
     @endif
 
-    {{-- Özet Kartlar --}}
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <div class="bg-white rounded-2xl border border-slate-200 p-5">
-            <p class="text-xs text-slate-500 mb-1">Tahakkuk — {{ $dueTypeLabel }}</p>
-            <p class="text-xl font-bold text-slate-800">{{ number_format($totalDues, 2, ',', '.') }} ₺</p>
-            <div class="mt-2 flex items-center justify-between text-xs">
-                <span class="text-emerald-600">Tahsil: {{ number_format($collectedDues, 2, ',', '.') }} ₺</span>
-                <span class="text-red-500">Kalan: {{ number_format($pendingDues, 2, ',', '.') }} ₺</span>
-            </div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5">
-            <p class="text-xs text-slate-500 mb-1">Toplam Gider</p>
-            <p class="text-xl font-bold text-slate-800">{{ number_format($totalExpenses, 2, ',', '.') }} ₺</p>
-            <div class="mt-2 flex items-center justify-between text-xs">
-                <span class="text-emerald-600">Ödenen: {{ number_format($paidExpenses, 2, ',', '.') }} ₺</span>
-                <span class="text-red-500">Bekleyen: {{ number_format($unpaidExpenses, 2, ',', '.') }} ₺</span>
-            </div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5">
-            <p class="text-xs text-slate-500 mb-1">Kasa</p>
-            <p class="text-xl font-bold {{ ($cashIn - $cashOut) >= 0 ? 'text-emerald-600' : 'text-red-500' }}">
-                {{ number_format($cashIn - $cashOut, 2, ',', '.') }} ₺
-            </p>
-            <div class="mt-2 flex items-center justify-between text-xs">
-                <span class="text-emerald-600">Gelir: {{ number_format($cashIn, 2, ',', '.') }} ₺</span>
-                <span class="text-red-500">Gider: {{ number_format($cashOut, 2, ',', '.') }} ₺</span>
-            </div>
-        </div>
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3 mb-4">
+        @foreach($summarySections as $section => $items)
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <h2 class="mb-3 text-sm font-semibold text-slate-900">{{ $section }}</h2>
+                <dl class="divide-y divide-slate-100 text-sm">
+                    @foreach($items as $label => $amount)
+                        <div class="flex items-start justify-between gap-3 py-2">
+                            <dt class="text-slate-600">{{ $label }}</dt>
+                            <dd class="shrink-0 whitespace-nowrap font-semibold tabular-nums text-slate-900">{{ number_format($amount, 2, ',', '.') }} ₺</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </section>
+        @endforeach
+    </div>
+    <div class="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+        <p>{{ $collectionNote }}</p>
+        <p class="mt-1">{{ $scopeNote }}</p>
+        @if($legacyPaymentNote)
+            <p class="mt-1">{{ $legacyPaymentNote }}</p>
+        @endif
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

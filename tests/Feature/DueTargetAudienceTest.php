@@ -58,6 +58,10 @@ class DueTargetAudienceTest extends TestCase
     public function test_individual_rule_is_derived_from_type_and_preserved_after_editing(string $type): void
     {
         [$apartment, $unit, $owner, $category] = $this->fixture();
+        $consent = app(\App\Support\LegalConsent::class);
+        $consent->recordMembership(auth()->user(), request());
+        $consent->recordPrivacy(auth()->user(), request());
+        $owner->update(['account_opening_date' => '2026-02-01']);
         if ($type === 'malik_payi') {
             $category = Category::create(['apartment_id' => $apartment->id, 'name' => 'Malik İşleri',
                 'is_active' => true, 'allow_malik_payi' => true]);
@@ -87,7 +91,7 @@ class DueTargetAudienceTest extends TestCase
         $this->get(route('dues.create'))->assertOk()->assertViewIs('dues.select-type')
             ->assertSee('Borç Türünü Seçin')
             ->assertSeeTextInOrder([
-                'Daire Sakini Borcu',
+                'Aidat ve Kullanım Borcu',
                 'Aidat, temizlik, elektrik, su, ısınma gibi kullanım ve işletme giderleri için borçlandırma.',
                 'Varsa kiracıya, yoksa kat malikine',
                 'Kat Maliki Borcu',

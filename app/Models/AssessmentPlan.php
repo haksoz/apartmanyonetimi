@@ -46,7 +46,7 @@ class AssessmentPlan extends Model
     {
         static::saving(function (AssessmentPlan $plan) {
             if ($plan->due_type && ! in_array($plan->due_type, self::debtTypes(), true)) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['due_type' => 'Taksitli Borç Planı yalnızca Daire Sakini Borcu veya Kat Maliki Borcu oluşturabilir.']);
+                throw \Illuminate\Validation\ValidationException::withMessages(['due_type' => 'Taksitli Borç Planı yalnızca Aidat ve Kullanım Borcu veya Kat Maliki Borcu oluşturabilir.']);
             }
             if ($plan->exists && $plan->isDirty('due_type')) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['due_type' => 'Kaydedilmiş planın borç türü değiştirilemez.']);

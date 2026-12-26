@@ -22,7 +22,7 @@
             <input id="category_name" name="category_name" maxlength="255" value="{{ old('category_name', old('name', '')) }}" @required($categoryMode === 'new') @disabled($categoryMode !== 'new') aria-describedby="work-category-help" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
             <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
                 <span class="text-slate-500">Kullanım:</span>
-                <span id="work-category-debt-permission" class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">{{ old('due_type', 'malik_payi') === 'aidat' ? 'Daire Sakini Borcu' : 'Kat Maliki Borcu' }}</span>
+                <span id="work-category-debt-permission" class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">{{ old('due_type', 'malik_payi') === 'aidat' ? 'Aidat ve Kullanım Borcu' : 'Kat Maliki Borcu' }}</span>
                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">Gider Girişi</span>
             </div>
             <p class="mt-2 text-xs text-slate-500">Gider Türü: <span id="work-category-expense-type">{{ (old('due_type', 'malik_payi') === 'aidat' ? \App\Enums\ExpenseRelation::Aidat : \App\Enums\ExpenseRelation::MalikPayi)->label() }}</span>.</p>
@@ -34,7 +34,7 @@
             <select id="category_id" name="category_id" @required($categoryMode === 'existing') @disabled($categoryMode !== 'existing') class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
                 <option value="">Kategori seçin</option>
                 @foreach ($categories as $category)
-                    <option value="{{ $category->id }}" data-usages="{{ collect(['aidat' => $category->allow_aidat, 'malik_payi' => $category->allow_malik_payi])->filter()->keys()->implode(',') }}" data-rule="{{ collect(['Daire Sakini Borcu' => $category->allow_aidat, 'Kat Maliki Borcu' => $category->allow_malik_payi, 'Gider Girişi' => $category->allow_expense])->filter()->keys()->implode(' · ') }}" @selected((string) old('category_id') === (string) $category->id)>{{ $category->name }}</option>
+                    <option value="{{ $category->id }}" data-usages="{{ collect(['aidat' => $category->allow_aidat, 'malik_payi' => $category->allow_malik_payi])->filter()->keys()->implode(',') }}" data-rule="{{ collect(['Aidat ve Kullanım Borcu' => $category->allow_aidat, 'Kat Maliki Borcu' => $category->allow_malik_payi, 'Gider Girişi' => $category->allow_expense])->filter()->keys()->implode(' · ') }}" @selected((string) old('category_id') === (string) $category->id)>{{ $category->name }}</option>
                 @endforeach
             </select>
             <p class="mt-2 text-xs text-slate-500">Seçilen borç türüne uygun aktif kategoriler listelenir.</p>
