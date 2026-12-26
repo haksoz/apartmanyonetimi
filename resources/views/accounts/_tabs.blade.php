@@ -45,7 +45,7 @@
 
 {{-- Mobil işlemler menüsü --}}
 <details class="lg:hidden relative group">
-    <summary class="inline-flex h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
+    <summary class="inline-flex h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
         İşlemler
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -53,14 +53,14 @@
     </summary>
     <div class="absolute right-0 top-full z-20 mt-2 flex w-44 flex-col gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-200">
         @if ($showTransfer)
-            <button type="button" onclick="document.getElementById('transfer-dues-modal').classList.remove('hidden')" class="flex w-full items-center justify-start rounded-xl border border-orange-200 px-3 py-2.5 text-left text-sm font-semibold text-orange-700 hover:bg-orange-50">
+            <button type="button" onclick="document.getElementById('transfer-dues-modal').classList.remove('hidden')" class="flex min-h-11 w-full items-center justify-start rounded-xl border border-orange-200 px-3 py-2.5 text-left text-sm font-semibold text-orange-700 hover:bg-orange-50">
                 Borç Devret
             </button>
         @endif
 
         @foreach ($tabs as $tab)
             <a href="{{ $tab['url'] }}" data-due-account-type="{{ $tab['key'] === 'due' ? $account->type : '' }}"
-               class="flex w-full items-center justify-start rounded-xl border border-slate-300 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 {{ $active === $tab['key'] ? 'ring-2 ring-offset-2 ring-slate-950' : '' }}">
+               class="flex min-h-11 w-full items-center justify-start rounded-xl border border-slate-300 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 {{ $active === $tab['key'] ? 'ring-2 ring-offset-2 ring-slate-950' : '' }}">
                 {{ $tab['label'] }}
             </a>
         @endforeach

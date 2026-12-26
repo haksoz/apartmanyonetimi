@@ -5,7 +5,7 @@
 
 @section('content')
 
-    <div class="mb-2 flex items-center justify-between gap-2 min-w-0 sm:mb-6 sm:gap-3">
+    <div class="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div class="min-w-0 flex-1">
             <h1 class="text-2xl font-bold text-slate-950">
                 <a href="{{ route('accounts.index') }}" class="hover:text-slate-600">Hesaplar</a>
@@ -24,7 +24,7 @@
                     <span class="ml-2 align-middle inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">Pasif</span>
                 @endif
             </h1>
-            <p class="mt-1 text-base font-semibold text-slate-800">{{ $account->name }} ({{ $account->type_label }})</p>
+            <p class="mt-1 break-words text-base font-semibold text-slate-800">{{ $account->name }} ({{ $account->type_label }})</p>
         </div>
 
         {{-- Hesap Sekmeleri --}}
@@ -33,7 +33,7 @@
                 $showTransfer = in_array($account->type, [App\Models\Account::TYPE_OWNER, App\Models\Account::TYPE_TENANT]) && ($account->dues->isNotEmpty() || $importedDues->isNotEmpty()) && $transferableAccounts->isNotEmpty();
             @endphp
             @include('accounts._tabs', ['account' => $account, 'active' => 'overview', 'withOverview' => false, 'showTransfer' => $showTransfer, 'compactHeader' => true])
-            <a href="{{ session('account_return.'.auth()->id().'.'.$account->id, route('accounts.index')) }}" class="inline-flex h-11 px-3 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-300 px-1 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:h-auto sm:w-auto sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+            <a href="{{ session('account_return.'.auth()->id().'.'.$account->id, route('accounts.index')) }}" class="inline-flex h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:h-auto sm:w-auto sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
                 <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h14" />
                 </svg>
@@ -59,7 +59,7 @@
         <div class="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-center ring-1 ring-inset ring-slate-200/60 sm:gap-3 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-left sm:ring-0">
             <div class="min-w-0 rounded-xl bg-white px-1 py-3 shadow-sm sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4 sm:shadow-none">
                 <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Borç</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($debit + $outstandingCompensation, 2, ',', '.') }} TL</div>
+                <div class="mt-1 break-words text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-red-600 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($debit + $outstandingCompensation, 2, ',', '.') }} TL</div>
                 @if ($debitCompensation > 0)
                     <div class="mt-2 space-y-0.5 text-xs tabular-nums text-slate-600">
                         <div>Ana Para <span class="whitespace-nowrap">{{ number_format($debit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
@@ -69,7 +69,7 @@
             </div>
             <div class="min-w-0 rounded-xl bg-emerald-50 px-1 py-3 sm:border sm:border-emerald-200 sm:p-4">
                 <div class="text-xs font-medium text-emerald-700 sm:text-sm">Alacak</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($credit, 2, ',', '.') }} TL</div>
+                <div class="mt-1 break-words text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-2xl">{{ number_format($credit, 2, ',', '.') }} TL</div>
                 @if ($collectedCompensation > 0)
                     <div class="mt-2 space-y-0.5 text-xs tabular-nums text-emerald-800">
                         <div>Ana Tahsilat <span class="whitespace-nowrap">{{ number_format($credit - $collectedCompensation, 2, ',', '.') }} TL</span></div>
@@ -79,7 +79,7 @@
             </div>
             <div class="min-w-0 rounded-xl px-1 py-3 sm:border sm:p-4 {{ $balance < 0 ? 'bg-red-50 sm:border-red-200' : ($balance > 0 ? 'bg-emerald-50 sm:border-emerald-200' : 'bg-white sm:border-slate-200 sm:bg-slate-50') }}">
                 <div class="text-xs font-medium text-slate-500 sm:text-sm sm:text-slate-600">Bakiye</div>
-                <div class="mt-1 whitespace-nowrap text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight tabular-nums sm:mt-2 sm:text-2xl {{ $balance < 0 ? 'text-red-600' : ($balance > 0 ? 'text-emerald-700' : 'text-slate-900') }}">
+                <div class="mt-1 break-words text-[clamp(0.65rem,3.5vw,1rem)] font-bold leading-tight tabular-nums sm:mt-2 sm:text-2xl {{ $balance < 0 ? 'text-red-600' : ($balance > 0 ? 'text-emerald-700' : 'text-slate-900') }}">
                     {{ number_format(abs($balance), 2, ',', '.') }} TL
                     <span class="text-[0.65rem] font-normal sm:text-xs">{{ $balance < 0 ? '(B)' : ($balance > 0 ? '(A)' : '') }}</span>
                 </div>
@@ -385,13 +385,14 @@
                             <div class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50"
                                  onclick="if (!event.target.closest('button')) window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
-                                    <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
-                                           @include('accounts._open-due-selection-data')
-                                           onclick="event.stopPropagation()">
+                                    <label class="-ml-2 inline-flex size-11 shrink-0 items-center justify-center" onclick="event.stopPropagation()">
+                                        <input type="checkbox" class="due-checkbox due-checkbox-mobile size-5 shrink-0 rounded" aria-label="Borcu seç: {{ $due->description ?: 'Aidat' }}"
+                                               @include('accounts._open-due-selection-data')>
+                                    </label>
                                     <div class="min-w-0">
                                         @include('accounts._open-due-dates')
-                                        <div class="text-sm text-slate-700 truncate">
-                                            {{ \Illuminate\Support\Str::limit($due->description ?: 'Aidat', 30) }}
+                                        <div class="break-words text-sm text-slate-700">
+                                            {{ $due->description ?: 'Aidat' }}
                                         </div>
                                     </div>
                                 </div>
@@ -399,7 +400,7 @@
                                     @include('accounts._open-due-balance')
                                     <div class="text-xs {{ $due->status === 'partial' ? 'text-amber-500' : 'text-amber-600' }}">{{ $statusLabel }}</div>
                                     <button type="button" @include('dues._payment_modal_trigger')
-                                            class="mt-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                            class="mt-1 min-h-11 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                         Tahsil Et
                                     </button>
                                 </div>
@@ -418,13 +419,14 @@
                             <div class="imported-due-row-mobile hidden flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-blue-100/40 bg-blue-50/40"
                                  onclick="if (!event.target.closest('button')) window.location.href='{{ route('dues.show', $due) }}'">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
-                                    <input type="checkbox" class="due-checkbox due-checkbox-mobile rounded shrink-0"
-                                           @include('accounts._open-due-selection-data')
-                                           onclick="event.stopPropagation()">
+                                    <label class="-ml-2 inline-flex size-11 shrink-0 items-center justify-center" onclick="event.stopPropagation()">
+                                        <input type="checkbox" class="due-checkbox due-checkbox-mobile size-5 shrink-0 rounded" aria-label="Borcu seç: {{ $due->description ?: 'Aidat' }}"
+                                               @include('accounts._open-due-selection-data')>
+                                    </label>
                                     <div class="min-w-0">
                                         @include('accounts._open-due-dates')
-                                        <div class="text-sm text-slate-700 truncate">
-                                            {{ \Illuminate\Support\Str::limit($due->description ?: 'Aidat', 30) }}
+                                        <div class="break-words text-sm text-slate-700">
+                                            {{ $due->description ?: 'Aidat' }}
                                             <span class="ml-1 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700">İçe Aktarma</span>
                                         </div>
                                     </div>
@@ -433,7 +435,7 @@
                                     @include('accounts._open-due-balance')
                                     <div class="text-xs text-amber-600">{{ $statusLabel }}</div>
                                     <button type="button" @include('dues._payment_modal_trigger')
-                                            class="mt-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                            class="mt-1 min-h-11 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                         Tahsil Et
                                     </button>
                                 </div>
@@ -694,14 +696,15 @@
                         <div class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50"
                              onclick="window.location.href='{{ route('payments.show', $payment) }}'">
                             <div class="flex items-center gap-3 min-w-0 flex-1">
-                                <input type="checkbox" class="payment-checkbox payment-checkbox-mobile rounded shrink-0"
-                                       data-payment-id="{{ $payment->id }}"
-                                       data-amount="{{ $payment->unallocated_amount }}"
-                                       onclick="event.stopPropagation()">
+                                <label class="-ml-2 inline-flex size-11 shrink-0 items-center justify-center" onclick="event.stopPropagation()">
+                                    <input type="checkbox" class="payment-checkbox payment-checkbox-mobile size-5 shrink-0 rounded" aria-label="Tahsilatı seç: {{ $payment->description ?: 'Ödeme' }}"
+                                           data-payment-id="{{ $payment->id }}"
+                                           data-amount="{{ $payment->unallocated_amount }}">
+                                </label>
                                 <div class="min-w-0">
                                     <div class="text-xs text-slate-500">{{ $payment->payment_date?->format('d.m.Y') ?? '-' }}</div>
-                                    <div class="text-sm text-slate-700 truncate">
-                                        {{ \Illuminate\Support\Str::limit($payment->description ?: 'Ödeme', 30) }}
+                                    <div class="break-words text-sm text-slate-700">
+                                        {{ $payment->description ?: 'Ödeme' }}
                                     </div>
                                 </div>
                             </div>
@@ -715,14 +718,15 @@
                         <div class="imported-payment-row-mobile hidden flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-blue-100/40 bg-blue-50/40"
                              onclick="window.location.href='{{ route('payments.show', $payment) }}'">
                             <div class="flex items-center gap-3 min-w-0 flex-1">
-                                <input type="checkbox" class="payment-checkbox payment-checkbox-mobile rounded shrink-0"
-                                       data-payment-id="{{ $payment->id }}"
-                                       data-amount="{{ $payment->unallocated_amount }}"
-                                       onclick="event.stopPropagation()">
+                                <label class="-ml-2 inline-flex size-11 shrink-0 items-center justify-center" onclick="event.stopPropagation()">
+                                    <input type="checkbox" class="payment-checkbox payment-checkbox-mobile size-5 shrink-0 rounded" aria-label="Tahsilatı seç: {{ $payment->description ?: 'Ödeme' }}"
+                                           data-payment-id="{{ $payment->id }}"
+                                           data-amount="{{ $payment->unallocated_amount }}">
+                                </label>
                                 <div class="min-w-0">
                                     <div class="text-xs text-slate-500">{{ $payment->payment_date?->format('d.m.Y') ?? '-' }}</div>
-                                    <div class="text-sm text-slate-700 truncate">
-                                        {{ \Illuminate\Support\Str::limit($payment->description ?: 'Ödeme', 30) }}
+                                    <div class="break-words text-sm text-slate-700">
+                                        {{ $payment->description ?: 'Ödeme' }}
                                         <span class="ml-1 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700">İçe Aktarma</span>
                                     </div>
                                 </div>
@@ -1866,8 +1870,8 @@
                              @if($detailUrl) onclick="window.location.href='{{ $detailUrl }}'" @endif>
                             <div class="min-w-0 flex-1">
                                 <div class="text-xs text-slate-500 mb-0.5">{{ $t->transaction_date->format('d.m.Y') }}</div>
-                                <div class="text-sm text-slate-700">
-                                    @include('accounts._transaction-description', ['transaction' => $t, 'compact' => true])
+                                <div class="break-words text-sm text-slate-700">
+                                    @include('accounts._transaction-description', ['transaction' => $t])
                                 </div>
                             </div>
                             <div class="shrink-0 text-sm">
