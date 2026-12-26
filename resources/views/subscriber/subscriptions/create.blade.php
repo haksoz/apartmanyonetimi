@@ -5,37 +5,53 @@
         $checkoutReturn = old('checkout_return', request('from')) === 'dashboard' ? 'dashboard' : 'subscriber';
         $checkoutCloseUrl = route($checkoutReturn === 'dashboard' ? 'dashboard' : 'subscriber.dashboard');
     @endphp
-    @include('subscriber.partials.checkout-script')
-    @if ($checkoutApartment)
+    @if (isset($checkoutUnavailable))
+        <main class="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h1 class="text-xl font-bold text-slate-950">Ödeme yöntemi bulunamadı</h1>
+                <p role="alert" class="mt-2 text-sm text-slate-700">{{ $checkoutUnavailable }}</p>
+                <a href="{{ $checkoutCloseUrl }}" class="mt-4 inline-flex rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Geri Dön</a>
+            </div>
+        </main>
+    @elseif ($checkoutApartment || ($multiApartment ?? false))
+        @include('subscriber.partials.checkout-script')
         @php
             $apartment = $checkoutApartment;
-            $monthly = $apartment->monthly_quote;
-            $yearly = $apartment->yearly_quote;
+            $monthly = $apartment?->monthly_quote ?? \App\Support\MultiApartmentManagement::quote('monthly');
+            $yearly = $apartment?->yearly_quote ?? \App\Support\MultiApartmentManagement::quote('yearly');
             $billingMode = old('billing_mode', $billingProfiles->isEmpty() ? 'new' : 'existing');
             $payModalId = 'subscription-checkout';
-            $reopenPayModal = true;
             $payStep = $errors->hasAny(['period', 'quote_signature', 'apartment_ids']) ? 'plan'
                 : ($errors->hasAny(['billing_mode', 'billing_profile_id', 'billing_label', 'billing_party_type', 'billing_legal_name', 'billing_address', 'billing_identity_number', 'billing_tax_office']) ? 'billing'
                 : ($errors->any() ? 'payment' : 'plan'));
         @endphp
-        @include('subscriber.partials.checkout-modal')
+        @section('title', ($multiApartment ?? false) ? 'AidatCep Çoklu Yönetim' : 'AidatCep Apartman Plus')
+        @include('subscriber.partials.checkout-page')
         <script>
             const checkout = document.querySelector('[data-pay-modal]');
             payLegalFill(checkout);
             payTrack(checkout, 'viewed');
             checkout.addEventListener('change', function (event) {
-                if (['period', 'payment_method', 'billing_mode', 'billing_profile_id', 'billing_party_type'].includes(event.target.name)) {
-                    payTrack(checkout, 'changed', null, event.target.name);
+                const field = event.target.matches('[data-billing-choice]')
+                    ? (checkout.querySelector('[name="billing_mode"]').value === 'new' ? 'billing_mode' : 'billing_profile_id')
+                    : event.target.name;
+                if (['period', 'payment_method', 'billing_mode', 'billing_profile_id', 'billing_party_type'].includes(field)) {
+                    payTrack(checkout, 'changed', null, field);
                 }
             });
-            checkout.querySelector('[data-pay-panel]:not([hidden]) input, [data-pay-panel]:not([hidden]) button')?.focus();
+            checkout.querySelectorAll('[data-pay-document]').forEach(dialog => {
+                dialog.addEventListener('cancel', event => {
+                    event.preventDefault();
+                    payStep(dialog.querySelector('[data-pay-back]'), 'back');
+                });
+            });
         </script>
     @else
-        <div class="fixed inset-0 flex items-center justify-center p-3 sm:p-5" style="background: rgb(15 23 42 / .18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);">
-            <main role="dialog" aria-modal="true" aria-labelledby="checkout-picker-title" class="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+        <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+            <main aria-labelledby="checkout-picker-title" class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5">
                 <div class="mb-4 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="" class="h-8 w-auto"><span class="text-xl font-bold"><span style="color:#336633">Aidat</span><span class="text-slate-400">Cep</span></span></div>
-                    <a href="{{ $checkoutCloseUrl }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Kapat</a>
+                    <a href="{{ $checkoutCloseUrl }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Satın Almayı İptal Et</a>
                 </div>
                 <h1 id="checkout-picker-title" class="text-lg font-bold">Abonelik ve Ödeme</h1>
                 <p class="mt-1 text-sm text-slate-500">İşlem yapmak istediğiniz apartmanı seçin. Her sipariş tek apartman içindir.</p>

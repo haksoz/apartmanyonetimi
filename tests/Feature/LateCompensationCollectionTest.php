@@ -1093,13 +1093,16 @@ class LateCompensationCollectionTest extends TestCase
     public function test_period_board_and_cash_receipts_use_their_own_cutoffs_after_replay(): void
     {
         [$apartment, $account, $cash] = $this->setUpCollection();
+        $consent = app(\App\Support\LegalConsent::class);
+        $consent->recordMembership(auth()->user(), request());
+        $consent->recordPrivacy(auth()->user(), request());
         $this->grantPaidFeatures($apartment);
         $apartment->update(['late_compensation_starts_on' => '2026-10-01']);
         $apartment->lateCompensationPolicies()->create([
             'effective_from' => '2026-10-01', 'is_active' => true, 'monthly_rate' => 15,
         ]);
         $unit = \App\Models\Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '1', 'owner_account_id' => $account->id]);
-        $account->update(['unit_id' => $unit->id]);
+        $account->update(['unit_id' => $unit->id, 'account_opening_date' => '2026-10-01']);
         $due = $this->debt($apartment, $account, true, '2026-10-26', '2026-10-01');
         $due->update(['unit_id' => $unit->id, 'created_at_manual' => '2026-10-01']);
         $this->post(route('dues.payment.store', $due), $this->input($cash, '550.00'))->assertSessionHasNoErrors();

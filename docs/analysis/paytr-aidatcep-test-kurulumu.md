@@ -1,5 +1,7 @@
 # aidatcep.com üzerinde sınırlı PayTR testi
 
+> Tarihsel kurulum kaydı. E-posta bazlı PayTR pilot erişimi kaldırıldı. Müşterinin yeni kart ödemesi izni artık müşteri detayındaki **Ödeme yöntemleri** bölümünden yönetilir. Test ödeme aktivasyonu yerel, test ve staging ortamlarıyla sınırlıdır.
+
 15 Kasım 2026. Kullanıcının belirttiği hesaplar:
 
 - aidatcep01@ko.com.tr

@@ -77,8 +77,7 @@
         $pastRemainingAll = 0;
         $selectedAmountAll = 0;
         $remainingAll = 0;
-        foreach ($accounts as $account) {
-            $data = $accountData[$account->id];
+        foreach ($accountData as $data) {
             $totalBorç   += $data['selectedAmount'];
             $totalÖdenen += $data['paid'];
             $pastRemainingAll += $data['pastRemaining'];
@@ -107,16 +106,23 @@
             </tr>
         </thead>
         <tbody>
-            @forelse($accounts as $account)
-                @php $data = $accountData[$account->id]; @endphp
+            @forelse($rows as ['unit' => $unit, 'account' => $account, 'key' => $rowKey])
+                @if(!$account)
+                    <tr>
+                        <td>{{ $unit->unit_no }}</td>
+                        <td colspan="{{ count($reportMonths) + ($hideAccountNames ? 2 : 3) }}" class="text-muted">Döneme uygun hesap bulunamadı</td>
+                    </tr>
+                    @continue
+                @endif
+                @php $data = $accountData[$rowKey]; @endphp
                 <tr>
-                    <td>{{ $account->unit?->unit_no }}@unless($hideAccountType) ({{ $account->type_label }})@endunless</td>
+                    <td>{{ $unit->unit_no }}@unless($hideAccountType) ({{ $account->type_label }})@endunless</td>
                     @unless($hideAccountNames)
                         <td>{{ $account->name }}</td>
                     @endunless
                     <td class="text-right">{{ $data['pastRemaining'] > 0 ? number_format($data['pastRemaining'], 2, ',', '.') . ' ₺' : '—' }}</td>
                     @foreach($reportMonths as $key)
-                        @php $cell = $monthlyData[$account->id][$key]; @endphp
+                        @php $cell = $monthlyData[$rowKey][$key]; @endphp
                         <td class="text-right">
                             @if($cell['amount'] > 0)
                                 <span class="monthly-board-amount">{{ number_format($cell['amount'], 2, ',', '.') }} ₺</span>

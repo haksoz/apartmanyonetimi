@@ -203,7 +203,8 @@
                 <div class="flex-1 overflow-y-auto sidebar-scroll -mx-4 px-4 min-h-0">
                     <nav class="space-y-1">
                     @php
-                        $subscriberNav = request()->routeIs('subscriber.*', 'profile.*');
+                        $portalNavigation = request()->routeIs('residence.*');
+                        $subscriberNav = request()->routeIs('subscriber.*', 'profile.*') || $portalNavigation;
                         $showBuildingMenu = ($navIsOwner ?? false) && ($currentApartment ?? null) && ! request()->routeIs('residence.home');
                     @endphp
                     @if(!request()->routeIs('admin.*') && (! $subscriberNav || request()->routeIs('profile.*')))
@@ -226,14 +227,6 @@
                                 </svg>
                                 <span class="sidebar-text">Admin Paneli</span>
                             </a>
-                            @if(auth()->user()->isSuperAdmin())
-                                <a href="{{ route('admin.admin-users.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.admin-users.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
-                                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
-                                    </svg>
-                                    <span class="sidebar-text">Admin Kullanıcıları</span>
-                                </a>
-                            @endif
                             <a href="{{ route('admin.customers.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.customers.*') ? 'bg-sky-50 text-sky-800' : '' }}">
                                 <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.592-2.641M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
@@ -270,10 +263,6 @@
                                 </svg>
                                 <span class="sidebar-text">Teklif Talepleri</span>
                             </a>
-                            <a href="{{ route('admin.apartment-quota-requests.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.apartment-quota-requests.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
-                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8m-8 4h5m7-9H4v14l4-3h12z"/></svg>
-                                <span class="sidebar-text">Apartman Hakkı Talepleri</span>
-                            </a>
                             <a href="{{ route('admin.commercial.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.commercial.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
                                 <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -288,6 +277,14 @@
                             </a>
 
                             <div class="sidebar-text pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Sistem</div>
+                            @if(auth()->user()->isSuperAdmin())
+                                <a href="{{ route('admin.admin-users.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.admin-users.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                                    </svg>
+                                    <span class="sidebar-text">Admin Kullanıcıları</span>
+                                </a>
+                            @endif
                             <a href="{{ route('admin.contracts.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('admin.contracts.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
                                 <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M7 3h7l5 5v13H5V3h2z"/></svg>
                                 <span class="sidebar-text">Sözleşmeler</span>
@@ -305,12 +302,18 @@
                                 </svg>
                                 <span class="sidebar-text">Tanımlamalar</span>
                             </a>
+                            <a href="{{ route('admin.rules') }}" class="nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100">
+                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 14l2 2 4-4"/>
+                                </svg>
+                                <span class="sidebar-text">Kurallar</span>
+                            </a>
                         @endif
                     @else
 
                     @if($subscriberNav)
                         <div class="sidebar-text pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Abone</div>
-                        <a href="{{ route('subscriber.dashboard') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('subscriber.dashboard') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                        <a href="{{ route('subscriber.dashboard') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('subscriber.dashboard') || $portalNavigation ? 'bg-emerald-50 text-emerald-700' : '' }}">
                             <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z"/>
@@ -395,10 +398,7 @@
                     </a>
                     @endif
 
-                    @if($showBuildingMenu && (auth()->user()->isAdmin()
-                        || \App\Support\FeatureGate::allows($currentApartment, 'auto_dues')
-                        || \App\Support\FeatureGate::allows($currentApartment, 'expense_plans')
-                        || \App\Support\FeatureGate::allows($currentApartment, 'assessment_plans')))
+                    @if($showBuildingMenu)
                     <a href="{{ route('financial-plans.index') }}" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium {{ request()->routeIs('financial-plans.*') || request()->routeIs('due-plans.*') || request()->routeIs('expense-plans.*') || request()->routeIs('assessment-plans.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
                         <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>

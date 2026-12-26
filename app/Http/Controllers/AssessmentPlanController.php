@@ -509,6 +509,10 @@ class AssessmentPlanController extends Controller
 
     private function authorizeFeature($apartment): void
     {
+        if (request()->isMethod('GET') && request()->routeIs('assessment-plans.show', 'assessment-plans.installment-detail')) {
+            return;
+        }
+
         if (! FeatureGate::allows($apartment, 'assessment_plans') && ! auth()->user()?->isAdmin()) {
             abort(403, 'Taksitli borç planlama özelliği bu apartman için aktif değil.');
         }

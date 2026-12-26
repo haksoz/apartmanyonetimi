@@ -45,11 +45,58 @@ class ReportDueTypeEnhancementsTest extends TestCase
 
         $aidat = $this->get(route('reports.due-collection', ['year' => 2026, 'due_type' => 'aidat']))->assertOk();
         $this->assertSame('partial', $aidat->viewData('matrix')[$this->resident->id][1]);
-        $this->assertSame('Daire Sakini Borçları Tahsilat Raporu', $aidat->viewData('reportTitle'));
+        $this->assertSame('Borç Tahsilat Raporu', $aidat->viewData('reportTitle'));
+        $aidat->assertSeeText('Aidat ve Kullanım Borçları · 2026');
 
         $malik = $this->get(route('reports.due-collection', ['year' => 2026, 'due_type' => 'malik_payi']))->assertOk();
         $this->assertSame('overdue', $malik->viewData('matrix')[$this->resident->id][1]);
-        $this->assertSame('Kat Maliki Borçları Tahsilat Raporu', $malik->viewData('reportTitle'));
+        $malik->assertSeeText('Kat Maliki Borçları · 2026');
+        $pdf = view('reports.due-collection-pdf', $malik->original->getData())->render();
+        $this->assertStringContainsString('<h2>Borç Tahsilat Raporu</h2>', $pdf);
+        $this->assertStringContainsString('<h3>Kat Maliki Borçları · 2026</h3>', $pdf);
+    }
+
+    public function test_overdue_report_starts_after_the_due_day_and_labels_excel(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-01-10 22:30:00', 'UTC'));
+        $this->grantPaidFeatures($this->apartment);
+        $yesterday = $this->due('malik_payi', 100, 100);
+        $today = $this->due('malik_payi', 200, 200);
+        $today->update(['due_date' => '2026-01-11']);
+        $this->due('aidat', 300, 300)->update(['due_date' => '2026-01-11']);
+
+        $screen = $this->get(route('reports.overdue', ['due_type' => 'malik_payi']))->assertOk();
+        $this->assertSame([$yesterday->id], $screen->viewData('dues')->modelKeys());
+        $this->assertSame(1, $screen->viewData('dues')->first()->days_overdue);
+        $empty = $this->get(route('reports.overdue', ['due_type' => 'aidat']))
+            ->assertOk()->assertSeeText('Gecikmiş borç bulunamadı');
+        $pdf = view('reports.overdue-pdf', $empty->original->getData())->render();
+        $this->assertStringContainsString('Gecikmiş borç bulunamadı', $pdf);
+
+        foreach (['malik_payi' => 'Kat Maliki Borçları', 'aidat' => 'Aidat ve Kullanım Borçları'] as $type => $label) {
+            $response = $this->get(route('reports.overdue.export', ['type' => 'excel', 'due_type' => $type]))
+                ->assertOk()->assertDownload();
+            $path = tempnam(sys_get_temp_dir(), 'overdue-report-');
+            ob_start();
+            try {
+                ($response->baseResponse->getCallback())();
+                file_put_contents($path, ob_get_contents());
+                $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+                $sheet = $book->getActiveSheet();
+                $this->assertSame($label, $sheet->getCell('A2')->getValue());
+                if ($type === 'malik_payi') {
+                    $this->assertEquals(1, $sheet->getCell('F4')->getValue());
+                    $this->assertEquals(100, $sheet->getCell('H4')->getValue());
+                    $this->assertNull($sheet->getCell('F5')->getValue());
+                } else {
+                    $this->assertSame('Gecikmiş borç bulunamadı', $sheet->getCell('A4')->getValue());
+                }
+                $book->disconnectWorksheets();
+            } finally {
+                ob_end_clean();
+                unlink($path);
+            }
+        }
     }
 
     public function test_overdue_and_annual_reports_filter_by_due_type(): void
@@ -70,6 +117,86 @@ class ReportDueTypeEnhancementsTest extends TestCase
         $this->assertSame(300.0, $annual->viewData('monthlyData')[1]['dues']);
         $this->assertSame(50.0, $annual->viewData('monthlyData')[2]['dues']);
         $this->assertSame(0.0, $annual->viewData('monthlyData')[10]['dues']);
+    }
+
+    public function test_annual_activity_reconciles_cash_and_reports_dated_partial_payments_in_all_formats(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2027-01-15 12:00:00'));
+        $this->grantPaidFeatures($this->apartment);
+        $cashBox = $this->apartment->cashBoxes()->create(['name' => 'Kasa']);
+        $bank = $this->apartment->cashBoxes()->create(['name' => 'Banka', 'bank_name' => 'Test Bankası']);
+        foreach ([
+            [$cashBox, '2025-12-27', 'income', 500, 'Önceki giriş'],
+            [$bank, '2025-12-29', 'expense', 80, 'Önceki çıkış'],
+            [$bank, '2026-01-01', 'income', 100, 'Açılış bakiyesi'],
+            [$cashBox, '2026-06-01', 'income', 50, 'Açılış bakiyesi'],
+            [$bank, '2026-06-20', 'income', 160, 'Dönem girişi'],
+            [$cashBox, '2026-12-31', 'expense', 190, 'Dönem çıkışı'],
+            [$cashBox, '2027-01-02', 'income', 999, 'Sonraki dönem'],
+        ] as [$box, $date, $type, $amount, $description]) {
+            $box->transactions()->create(['apartment_id' => $this->apartment->id, 'transaction_date' => $date,
+                'type' => $type, 'amount' => $amount, 'description' => $description, 'is_active' => true]);
+        }
+
+        $priorDue = $this->due('aidat', 200, 200, '2025-12');
+        $due = $this->due('aidat', 200, 200);
+        $expense = Expense::create(['apartment_id' => $this->apartment->id, 'account_id' => $this->supplier->id,
+            'category' => 'Bakım', 'amount' => 400, 'remaining_amount' => 400, 'expense_date' => '2026-02-01']);
+        Expense::create(['apartment_id' => $this->apartment->id, 'account_id' => $this->supplier->id,
+            'category' => 'Bakım', 'amount' => 50, 'is_paid' => true, 'expense_date' => '2026-03-01']);
+        $payment = fn (Account $account, string $date, int $amount) => Payment::create([
+            'apartment_id' => $this->apartment->id, 'account_id' => $account->id, 'payment_date' => $date,
+            'amount' => $amount, 'unallocated_amount' => $amount,
+        ]);
+        $payment($this->resident, '2026-02-15', 60)->allocateToDue($due, 60);
+        $payment($this->resident, '2027-01-05', 30)->allocateToDue($due, 30);
+        $payment($this->resident, '2026-02-16', 30)->allocateToDue($priorDue, 30);
+        $payment($this->resident, '2026-02-17', 20);
+        $payment($this->supplier, '2026-12-31', 100)->allocateToExpense($expense, 100);
+        $payment($this->supplier, '2027-01-10', 50)->allocateToExpense($expense->fresh(), 50);
+
+        $filters = ['year' => 2026];
+        $screen = $this->get(route('reports.annual-activity', $filters))->assertOk();
+        $summary = $screen->viewData('summarySections');
+        $this->assertEquals([
+            'Dönem başı devri' => 520, 'Dönem içi giriş' => 160, 'Dönem içi çıkış' => 190,
+            'Dönem içinde kaydedilen açılış bakiyesi' => 50, 'Dönem sonu kasa/banka mevcudu' => 540,
+        ], $summary['Kasa ve banka']);
+        $this->assertEquals([
+            'Dönem giderleri' => 450, 'Dönem giderlerinden ödenen' => 150, 'Dönem giderlerinden kalan' => 300,
+        ], $summary['Giderler']);
+        $this->assertEquals([
+            'Dönem tahakkuku' => 200, 'Dönem tahakkukundan tahsil edilen ana para' => 60,
+            'Dönem tahakkukundan kalan ana para' => 140, 'Dönemde alınan tahsilat' => 110,
+        ], $summary['Borç ve tahsilat']);
+
+        $filtered = $this->get(route('reports.annual-activity', $filters + ['due_type' => 'aidat']))->assertOk();
+        $this->assertEquals(90, $filtered->viewData('monthlyData')[2]['payments']);
+        $this->assertSame($summary['Kasa ve banka'], $filtered->viewData('summarySections')['Kasa ve banka']);
+        $this->assertSame($summary['Giderler'], $filtered->viewData('summarySections')['Giderler']);
+        $pdf = view('reports.annual-activity-pdf', $screen->original->getData())->render();
+
+        $export = $this->get(route('reports.annual-activity.export', ['type' => 'excel'] + $filters))->assertOk()->assertDownload();
+        $path = tempnam(sys_get_temp_dir(), 'annual-report-');
+        ob_start();
+        try {
+            ($export->baseResponse->getCallback())();
+            file_put_contents($path, ob_get_contents());
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $rows = collect($book->getActiveSheet()->toArray())->filter(fn ($row) => $row[0] !== null)->keyBy(0);
+            foreach ($summary as $section) {
+                foreach ($section as $label => $amount) {
+                    $screen->assertSeeText($label);
+                    $this->assertStringContainsString($label, $pdf);
+                    $this->assertEquals($amount, $rows[$label][1]);
+                }
+            }
+            $this->assertEquals(450, $rows['Bakım'][1]);
+            $book->disconnectWorksheets();
+        } finally {
+            ob_end_clean();
+            unlink($path);
+        }
     }
 
     public function test_income_expense_includes_opening_balance_breakdown_and_expense_first(): void
@@ -186,13 +313,66 @@ class ReportDueTypeEnhancementsTest extends TestCase
         $this->assertSame(450.0, $response->viewData('runningBalance'));
     }
 
+    public function test_annual_expense_distribution_exports_actual_amounts_and_category_shares(): void
+    {
+        $category = \App\Models\Category::create([
+            'apartment_id' => $this->apartment->id, 'name' => 'Bakım', 'allow_expense' => true,
+        ]);
+        foreach ([[$category->id, 300], [null, 100]] as [$categoryId, $amount]) {
+            Expense::create([
+                'apartment_id' => $this->apartment->id, 'account_id' => $this->supplier->id,
+                'category_id' => $categoryId, 'amount' => $amount, 'expense_date' => '2026-04-05',
+            ]);
+        }
+        $filters = ['year' => 2026];
+        $screen = $this->get(route('reports.budget', $filters))->assertOk()->assertSeeText('Yıllık Gider Dağılımı');
+        $this->assertEquals(400, $screen->viewData('totalActual'));
+        $pdf = view('reports.budget-pdf', $screen->original->getData())->render();
+        $this->assertStringContainsString('Yıllık Gider Dağılımı', $pdf);
+        $this->assertStringContainsString('75.0%', $pdf);
+
+        $export = $this->get(route('reports.budget.export', ['type' => 'excel'] + $filters))->assertOk()->assertDownload();
+        $path = tempnam(sys_get_temp_dir(), 'annual-expense-distribution-');
+        ob_start();
+        try {
+            ($export->baseResponse->getCallback())();
+            file_put_contents($path, ob_get_contents());
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $book->getActiveSheet();
+            $this->assertSame('Yıllık Gider Dağılımı', $sheet->getTitle());
+            $this->assertSame([['Kategori', 'Gerçekleşen Gider', 'Pay %']], $sheet->rangeToArray('A3:C3'));
+            $this->assertSame('C', $sheet->getHighestColumn());
+            $this->assertEquals([['Bakım', 300, 0.75], ['Diğer / Kategorisiz', 100, 0.25], ['TOPLAM', 400, 1]],
+                $sheet->rangeToArray('A4:C6', formatData: false));
+            $book->disconnectWorksheets();
+        } finally {
+            ob_end_clean();
+            unlink($path);
+        }
+    }
+
     public function test_updated_report_excel_exports_accept_the_same_filters(): void
     {
         $this->due('aidat', 100, 100);
         $this->due('malik_payi', 200, 200);
 
-        $this->get(route('reports.due-collection.export', ['type' => 'excel', 'year' => 2026, 'due_type' => 'malik_payi']))
+        $export = $this->get(route('reports.due-collection.export', ['type' => 'excel', 'year' => 2026, 'due_type' => 'malik_payi']))
             ->assertOk()->assertDownload();
+        $path = tempnam(sys_get_temp_dir(), 'collection-report-');
+        ob_start();
+        try {
+            ($export->baseResponse->getCallback())();
+            file_put_contents($path, ob_get_contents());
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $book->getActiveSheet();
+            $this->assertSame('Borç Tahsilat Raporu', $sheet->getCell('A1')->getValue());
+            $this->assertSame('Kat Maliki Borçları · 2026 · Rapor Apartmanı', $sheet->getCell('A2')->getValue());
+            $this->assertSame('Oca', $sheet->getCell('B3')->getValue());
+            $book->disconnectWorksheets();
+        } finally {
+            ob_end_clean();
+            unlink($path);
+        }
         $this->get(route('reports.overdue.export', ['type' => 'excel', 'due_type' => 'aidat']))
             ->assertOk()->assertDownload();
         $this->get(route('reports.annual-activity.export', ['type' => 'excel', 'year' => 2026, 'due_type' => 'malik_payi']))

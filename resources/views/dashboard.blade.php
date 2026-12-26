@@ -5,25 +5,31 @@
         <div class="min-w-0">
             <h1 class="mt-1 text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
             <p class="mt-1 text-sm text-slate-500">
-                Hoş geldiniz, {{ auth()->user()->name }}.
+                Hoş geldin {{ auth()->user()->name }}.
                 @if ($managesOtherApartments)
-                    Yönettiğiniz diğer apartmanlar için
+                    Yönettiğin diğer apartmanlar için
                     <a href="{{ route('subscriber.dashboard', ['reset' => 1]) }}" class="font-semibold text-slate-800 underline">Abone Paneli</a>
-                    üzerinden işlem yapabilirsiniz.
+                    üzerinden işlem yapabilirsin.
                 @endif
             </p>
             @include('partials.dashboard-subscription', ['summary' => $dashboardSubscription])
         </div>
     </div>
 
-    @if (in_array($dashboardSubscription['state'], ['free', 'expired'], true) && ! $dashboardSubscription['pending'])
-        <section aria-label="Ücretli kullanım avantajları" class="mb-5 rounded-2xl border border-emerald-100 bg-white p-4 sm:p-5">
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    @if ($dashboardSubscription['state'] === 'free' && ! $dashboardSubscription['pending'])
+        <section aria-labelledby="dashboard-plus-title" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 sm:px-5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0 flex-1">
-                    <h2 class="text-sm font-semibold text-emerald-800">AidatCep Ücretli Kullanım avantajlarından yararlanın.</h2>
-                    @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 grid list-disc gap-x-6 gap-y-1 pl-4 text-xs text-slate-600 sm:grid-cols-2'])
+                    <h2 id="dashboard-plus-title" class="flex items-center gap-2 text-base font-bold text-emerald-800">
+                        @include('partials.apartment-plus-icon')
+                        AidatCep Apartman Plus
+                    </h2>
+                    @include('partials.paid-usage-benefits', [
+                        'benefitKeys' => ['auto_dues', 'expense_distribution', 'report_pdf'],
+                        'benefitsClass' => 'mt-1 flex list-inside list-disc flex-wrap gap-x-5 gap-y-1 text-xs leading-relaxed text-emerald-950',
+                    ])
                 </div>
-                <a href="{{ $dashboardSubscription['purchase_url'] }}" class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ $dashboardSubscription['state'] === 'expired' ? 'Ücretli kullanımı yenile' : 'Ücretli Kullanıma Geç' }}</a>
+                <a href="{{ $dashboardSubscription['details_url'] }}" class="inline-flex min-h-10 shrink-0 items-center justify-center self-start rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto">Plus’ı incele ve satın al</a>
             </div>
         </section>
     @endif

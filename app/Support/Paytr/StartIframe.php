@@ -24,7 +24,12 @@ class StartIframe
 
     public function start(UserSubscription $order, string $ip): SubscriptionPaymentAttempt
     {
-        if (! app(Access::class)->canStart($order->user)) {
+        $payer = $order->user()->firstOrFail();
+        if ($order->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT
+            && ! in_array('kredi_kartı', \App\Support\MultiApartmentManagement::paymentMethods($payer), true)) {
+            $this->reject('AidatCep Çoklu Yönetim ödemesi şu anda kullanılamıyor.');
+        }
+        if (! app(Access::class)->canStart($payer)) {
             $this->reject('Kartla ödeme şu anda kapalı.');
         }
         $this->settings->assertReady();
@@ -41,8 +46,8 @@ class StartIframe
             }
             $previous = $order->paymentAttempts()->where('provider', 'paytr')->latest('id')->first();
             $attempt = $this->attempts->open($order);
-            if (config('paytr.test_accounts_only') && ! $attempt->is_test) {
-                $this->reject('Bu aşamada yalnızca test ödemesi başlatılabilir. Lütfen destek alın.');
+            if (! app(Access::class)->matchesPaymentMode($attempt->is_test)) {
+                $this->reject('Ödeme denemesinin ortamı değişti. Lütfen destek alın.');
             }
             if ($attempt->provider !== 'paytr' || $attempt->currency !== 'TRY'
                 || $attempt->amount_minor !== PaymentAmount::minor($order->price) || $attempt->amount_minor <= 0) {
@@ -52,7 +57,7 @@ class StartIframe
             if ($attempt->submitted_at !== null) {
                 return [$attempt, null]; // Never repeat an external request, including after timeout.
             }
-            if ($attempt->is_test && ! app(Access::class)->canSettleTest($order->user)) {
+            if ($attempt->is_test && ! app(Access::class)->canSettleTest()) {
                 $this->reject('Test ödemeleri yalnızca etkinleştirilmiş izole test ortamında kullanılabilir.');
             }
             $payer = $attempt->payer_snapshot ?? $previous?->payer_snapshot;
@@ -66,24 +71,35 @@ class StartIframe
                 $this->reject('Ödeme iletişim bilgilerini kontrol edin. Telefonu başında 0 olmadan 10 hane, e-postayı geçerli biçimde girin.');
             }
             $items = $order->items()->get();
+            $multiApartment = $order->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT;
             if ($items->isEmpty() || $items->contains(fn ($item) => $item->status !== 'pending' || $item->currency !== 'TRY')
                 || $items->sum(fn ($item) => PaymentAmount::minor($item->amount)) !== $attempt->amount_minor
                 || $order->paymentAttempts()->whereKeyNot($attempt->id)->whereIn('status', ['pending', 'unknown', 'succeeded'])->exists()) {
                 $this->reject('Sipariş kalemleri veya ödeme durumu değişti. Lütfen destek alın.');
             }
-            $apartmentIds = $items->pluck('apartment_id')->filter()->unique();
-            $subscriptionIds = $items->pluck('apartment_subscription_id')->filter()->unique();
-            if ($apartmentIds->isEmpty() || $subscriptionIds->isEmpty()
-                || \App\Models\Apartment::whereIn('id', $apartmentIds)->where('is_active', true)->count() !== $apartmentIds->count()
-                || \App\Models\Subscription::whereIn('id', $subscriptionIds)->where('status', 'active')->count() !== $subscriptionIds->count()) {
-                $this->reject('Apartmanın aboneliği ödeme için uygun değil. Lütfen destek alın.');
+            if ($multiApartment) {
+                if ($items->count() !== 1 || $items->first()->apartment_id !== null
+                    || ! $order->subscription_id || (int) $items->first()->apartment_subscription_id !== (int) $order->subscription_id
+                    || ! \App\Models\Subscription::whereKey($order->subscription_id)->where('user_id', $order->user_id)
+                        ->where('product_code', UserSubscription::PRODUCT_MULTI_APARTMENT)->exists()) {
+                    $this->reject('AidatCep Çoklu Yönetim sipariş kalemi geçersiz.');
+                }
+            } else {
+                $apartmentIds = $items->pluck('apartment_id')->filter()->unique();
+                $subscriptionIds = $items->pluck('apartment_subscription_id')->filter()->unique();
+                if ($apartmentIds->isEmpty() || $subscriptionIds->isEmpty()
+                    || \App\Models\Apartment::whereIn('id', $apartmentIds)->where('is_active', true)->count() !== $apartmentIds->count()
+                    || \App\Models\Subscription::whereIn('id', $subscriptionIds)->where('status', 'active')->count() !== $subscriptionIds->count()) {
+                    $this->reject('Apartmanın aboneliği ödeme için uygun değil. Lütfen destek alın.');
+                }
+                $managed = \App\Models\Apartment::whereIn('id', $apartmentIds)
+                    ->whereHas('members', fn ($query) => $query->where('users.id', $order->user_id)
+                        ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true))->count();
+                if ($managed !== $apartmentIds->count()) {
+                    $this->reject('Bu apartmanın yönetimi devredilmiş. Yeni ödeme başlatılamaz.');
+                }
             }
-            $managed = \App\Models\Apartment::whereIn('id', $apartmentIds)
-                ->whereHas('members', fn ($query) => $query->where('users.id', $order->user_id)
-                    ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true))->count();
-            if ($managed !== $apartmentIds->count()) {
-                $this->reject('Bu apartmanın yönetimi devredilmiş. Yeni ödeme başlatılamaz.');
-            }
+
             $basket = $items->map(fn ($item) => [$item->apartment_name.' · AidatCep '.($order->period === 'yearly' ? 'Yıllık' : 'Aylık'), (string) $item->amount, 1])->all();
             $origin = $this->settings->publicOrigin();
             $payload = [

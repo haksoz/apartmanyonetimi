@@ -6,7 +6,7 @@
     @php
         $profileEditing = $errors->hasAny(['name', 'email', 'phone', 'address']) || session()->hasOldInput('email');
         $quotaEditing = $errors->has('max_apartments') || session()->hasOldInput('max_apartments');
-        $paymentEditing = $errors->has('bank_transfer_allowed') || session()->hasOldInput('bank_transfer_allowed');
+        $paymentEditing = $errors->hasAny(['card_payment_allowed', 'bank_transfer_allowed']) || session()->hasOldInput('bank_transfer_allowed');
         $membershipLabel = function ($role) {
             return match ($role) {
                 'owner' => 'Yönetici',
@@ -113,7 +113,7 @@
                 </label>
                 <label class="block text-sm text-slate-700">
                     Telefon
-                    <input type="tel" name="phone" required inputmode="numeric" pattern="[1-9][0-9]{9}" maxlength="10" data-saved-value="{{ $customer->phone }}" value="{{ old('phone', $customer->phone) }}" placeholder="5551234567" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
+                    <input type="tel" name="phone" required pattern="(?:\+90)?[1-9][0-9]{9}" maxlength="13" data-saved-value="{{ $customer->phone }}" value="{{ old('phone', $customer->phone) }}" placeholder="5551234567" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
                     @error('phone')<span class="mt-1 block text-sm text-red-600">{{ $message }}</span>@enderror
                 </label>
                 <label class="block text-sm text-slate-700">
@@ -135,37 +135,11 @@
     </section>
 
     <div class="mt-6 grid gap-6 {{ $isManagementCustomer ? 'lg:grid-cols-2' : '' }}">
-        <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-6">
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold text-slate-900">{{ $isManagementCustomer ? 'Aktif apartman limiti' : 'Apartman oluşturma hakkı' }}</h2>
-                <button type="button" data-edit-target="customer-quota-form" aria-controls="customer-quota-form-fields" aria-expanded="{{ $quotaEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-quota-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $quotaEditing])>{{ $isManagementCustomer ? 'Düzelt' : 'Limit tanımla' }}</button>
-            </div>
-            @if ($isManagementCustomer)
-            <p class="mt-1 text-sm text-slate-500">Yalnızca kabul edilmiş yönetici üyelikleri sayılır. Daire üyeliği ve pasif apartmanlar bu sayıya girmez. Boş bırakılırsa yeni apartman oluşturulamaz. Mevcut apartman erişimleri korunur.</p>
-            @else
-                <p class="mt-1 text-sm text-slate-600">Bu kullanıcı portalda bağlı daire hesaplarını takip edebilir. Apartman oluşturma limiti tanımladığınızda yönetim müşterisine dönüşür.</p>
-            @endif
-            <form id="customer-quota-form" data-customer-editor method="POST" action="{{ route('admin.customers.quota.update', $customer) }}" class="mt-4">
-                <fieldset id="customer-quota-form-fields" data-edit-fields @disabled(! $quotaEditing) class="min-w-0 flex flex-wrap items-end gap-3">
-                    @csrf
-                    @method('PATCH')
-                    @if ($isManagementCustomer)
-                    <div class="text-sm">
-                        <div class="text-slate-500">Aktif apartman</div>
-                        <div class="mt-1 text-2xl font-bold text-slate-900">{{ $activeApartmentCount }}</div>
-                    </div>
-                    @endif
-                    <label class="block text-sm text-slate-700">
-                        Limit
-                        <input type="number" name="max_apartments" data-saved-value="{{ $apartmentLimit ?? '' }}" min="1" max="1000" value="{{ old('max_apartments', $apartmentLimit) }}" class="mt-1 w-32 rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-900">
-                        @error('max_apartments')<span class="mt-1 block text-sm text-red-600">{{ $message }}</span>@enderror
-                    </label>
-                    <div data-edit-actions @class(['flex flex-wrap gap-2', 'hidden' => ! $quotaEditing])>
-                        <button type="button" onclick="setCustomerEditing('customer-quota-form', false, true)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Vazgeç</button>
-                        <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Limiti kaydet</button>
-                    </div>
-                </fieldset>
-            </form>
+        <section class="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 class="text-lg font-semibold text-slate-900">Apartman portföyü</h2>
+            <p class="mt-3 text-2xl font-bold">{{ $activeApartmentCount }} apartman</p>
+            <p class="mt-2 text-sm text-slate-600">Sayısal kapasite limiti yoktur. Tek apartman ücretsiz Temel kullanabilir. Birden fazla apartmanda her apartmanın geçerli Plus hakkı gerekir; süresi sona erenler de portföyde sayılır.</p>
+            <p class="mt-2 text-sm font-semibold {{ app(\App\Support\ManagementCapacity::class)->restricted($customer) ? 'text-amber-800' : 'text-emerald-800' }}">{{ app(\App\Support\UserApartmentQuota::class)->canCreate($customer) ? 'Yeni apartman edinimine uygun' : 'Yeni edinim için süresi biten tüm apartmanlar yenilenmeli' }}</p>
         </section>
 
         @if ($isManagementCustomer)
@@ -174,11 +148,17 @@
                 <h2 class="text-lg font-semibold text-slate-900">Ödeme yöntemleri</h2>
                 <button type="button" data-edit-target="customer-payment-form" aria-controls="customer-payment-form-fields" aria-expanded="{{ $paymentEditing ? 'true' : 'false' }}" onclick="setCustomerEditing('customer-payment-form', true)" @class(['rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50', 'hidden' => $paymentEditing])>Düzelt</button>
             </div>
-            <p class="mt-2 text-sm text-slate-500">Müşteriler varsayılan olarak kredi kartıyla ödeme yapar. Gerektiğinde bu müşteriye Havale / EFT seçeneğini ayrıca açabilirsiniz.</p>
+            <p class="mt-2 text-sm text-slate-500">Bu müşterinin yeni ödemelerde kullanabileceği yöntemleri seçin.</p>
             <form id="customer-payment-form" data-customer-editor method="POST" action="{{ route('admin.customers.payment-settings.update', $customer) }}" class="mt-4">
                 <fieldset id="customer-payment-form-fields" data-edit-fields @disabled(! $paymentEditing) class="min-w-0 space-y-3">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="card_payment_allowed" value="0">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="card_payment_allowed" data-saved-checked="{{ $customer->card_payment_allowed ? '1' : '0' }}" value="1" class="mt-1" @checked(old('card_payment_allowed', $customer->card_payment_allowed))>
+                        <span>Kredi kartı ile ödeme izni</span>
+                    </label>
+                    @error('card_payment_allowed')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
                     <input type="hidden" name="bank_transfer_allowed" value="0">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="bank_transfer_allowed" data-saved-checked="{{ $customer->bank_transfer_allowed ? '1' : '0' }}" value="1" class="mt-1" @checked(old('bank_transfer_allowed', $customer->bank_transfer_allowed))>
@@ -196,6 +176,8 @@
     </div>
 
     @if ($isManagementCustomer)
+
+
     <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-xl border border-slate-200 bg-white p-5">
             <div class="text-sm text-slate-500">Apartmanlar</div>

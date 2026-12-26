@@ -22,6 +22,10 @@ class SubscriptionItem extends Model
 
     public const PLAN_PAID = 'paid';
 
+    public const PLAN_TRIAL = 'trial';
+
+    public const PLAN_TRANSITION = 'transition';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_ACTIVE = 'active';
@@ -68,35 +72,42 @@ class SubscriptionItem extends Model
         'ended_at' => 'datetime',
     ];
 
+    public function scopePlusPeriod(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_ACTIVE)->whereNull('ended_at')
+            ->where(function (Builder $query) {
+                $query->where(fn ($q) => $q->where('plan', self::PLAN_PAID)
+                    ->whereHas('subscription', fn ($order) => $order->where('is_active', true)->where('status', UserSubscription::STATUS_ACTIVE)))
+                    ->orWhere(fn ($q) => $q->whereIn('plan', [self::PLAN_TRIAL, self::PLAN_TRANSITION])->whereNull('subscription_id'));
+            });
+    }
+
     public function scopeCovering(Builder $query): Builder
     {
-        return $query
-            ->where('plan', self::PLAN_PAID)
-            ->where('status', self::STATUS_ACTIVE)
-            ->where('started_at', '<=', now())
-            ->where(function (Builder $query) {
-                $query->whereNull('expires_at')->orWhere('expires_at', '>=', now());
-            })
-            ->whereHas('subscription', function (Builder $query) {
-                $query->where('is_active', true)
-                    ->where('status', UserSubscription::STATUS_ACTIVE);
-            });
+        return $query->plusPeriod()->whereNotNull('started_at')->where('started_at', '<=', now())
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+    }
+
+    public function isPlusPeriod(): bool
+    {
+        if ($this->status !== self::STATUS_ACTIVE || $this->ended_at !== null) return false;
+        if (in_array($this->plan, [self::PLAN_TRIAL, self::PLAN_TRANSITION], true)) return $this->subscription_id === null;
+        $order = $this->subscription;
+        return $this->plan === self::PLAN_PAID && $order !== null && ! $order->trashed() && $order->is_active && $order->status === UserSubscription::STATUS_ACTIVE;
     }
 
     public function isCovering(): bool
     {
-        $subscription = $this->relationLoaded('subscription')
-            ? $this->subscription
-            : $this->subscription()->first();
+        return $this->isPlusPeriod() && $this->started_at !== null && $this->started_at->lte(now())
+            && ($this->expires_at === null || $this->expires_at->gt(now()));
+    }
 
-        return $this->plan === self::PLAN_PAID
-            && $this->status === self::STATUS_ACTIVE
-            && $this->started_at !== null
-            && ! $this->started_at->gt(now())
-            && ($this->expires_at === null || $this->expires_at->gte(now()))
-            && $subscription !== null
-            && $subscription->is_active
-            && $subscription->status === UserSubscription::STATUS_ACTIVE;
+    public function usageLabel(): string
+    {
+        return match ($this->plan) {
+            self::PLAN_TRIAL => 'Plus deneme', self::PLAN_TRANSITION => 'Plus geçiş süresi',
+            self::PLAN_PAID => 'Ücretli Plus', default => 'AidatCep Temel',
+        };
     }
 
     public function subscription(): BelongsTo

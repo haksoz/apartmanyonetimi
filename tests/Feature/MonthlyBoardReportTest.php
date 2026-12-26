@@ -65,6 +65,7 @@ class MonthlyBoardReportTest extends TestCase
             'type' => Account::TYPE_OWNER,
             'name' => 'Ali Malik',
             'is_active' => true,
+            'account_opening_date' => '2025-12-01',
         ]);
         $tenant = Account::create([
             'apartment_id' => $apartment->id,
@@ -72,6 +73,7 @@ class MonthlyBoardReportTest extends TestCase
             'type' => Account::TYPE_TENANT,
             'name' => 'Ayşe Kiracı',
             'is_active' => true,
+            'account_opening_date' => '2025-12-01',
         ]);
         $ownerUnit->update(['owner_account_id' => $owner->id, 'occupant_account_id' => $owner->id]);
         $tenantUnit->update(['occupant_account_id' => $tenant->id]);
@@ -99,7 +101,7 @@ class MonthlyBoardReportTest extends TestCase
             ->assertSeeInOrder(['2', '(Kiracı)', 'Ayşe Kiracı'])
             ->assertSee('(Kat Maliki)')
             ->assertSee('(Kiracı)')
-            ->assertSee('DAİRE SAKİNİ BORÇ TABLOSU - OCAK 2026 - Akbey Apartmanı')
+            ->assertSee('AİDAT VE KULLANIM BORÇLARI - OCAK 2026 - Akbey Apartmanı')
             ->assertDontSee('Geçmiş borçlar ve seçilen ayın ödeme durumu bugün itibarıyla gösterilir.');
 
         $default = $this->get(route('reports.monthly-board', ['month' => '2026-01', 'view_mode' => 'movements']))
@@ -112,7 +114,7 @@ class MonthlyBoardReportTest extends TestCase
         $this->assertCount(2, $hidden->viewData('accounts'));
     }
 
-    public function test_monthly_board_uses_residence_dates_and_keeps_deleted_accounts_only_for_relevant_debts(): void
+    public function test_monthly_board_includes_ended_accounts_during_their_period_and_past_debt_afterwards(): void
     {
         $user = User::factory()->create();
         $apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Monthly report', 'unit_count' => 5]);
@@ -128,8 +130,10 @@ class MonthlyBoardReportTest extends TestCase
                 'is_active' => true,
             ], $attributes));
         };
-        $owner = $create(['name' => 'Existing owner', 'type' => Account::TYPE_OWNER]);
+        $owner = $create(['name' => 'Existing owner', 'type' => Account::TYPE_OWNER, 'account_opening_date' => '2026-01-01']);
+        $owner->unit->update(['owner_account_id' => $owner->id]);
         $future = $create(['name' => 'June tenant', 'account_opening_date' => '2026-06-15']);
+        $future->unit->update(['occupant_account_id' => $future->id]);
         $assignmentOnly = $create(['name' => 'Assignment tenant']);
         $assignmentOnly->tenantAssignments()->create([
             'apartment_id' => $apartment->id, 'unit_id' => $assignmentOnly->unit_id, 'move_in_date' => '2026-06-01',
@@ -149,10 +153,10 @@ class MonthlyBoardReportTest extends TestCase
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $response = $this->get(route('reports.monthly-board', [
             'month' => '2026-02', 'due_type' => 'aidat', 'view_mode' => 'movements', 'hide_account_names' => 0, 'only_period_residents' => 0,
-        ]))->assertOk()->assertSee('Existing owner')->assertSee('Deleted debtor')
-            ->assertDontSee('June tenant')->assertDontSee('Assignment tenant')->assertDontSee('Former tenant');
-        $this->assertEqualsCanonicalizing([$owner->id, $debtor->id], $response->viewData('accounts')->pluck('id')->all());
-        $this->assertEquals(['pastRemaining' => 50, 'selectedAmount' => 100, 'paid' => 0, 'remaining' => 150],
+        ]))->assertOk()->assertSee('Existing owner')->assertSee('Deleted debtor')->assertSee('Former tenant')
+            ->assertDontSee('June tenant')->assertDontSee('Assignment tenant');
+        $this->assertEqualsCanonicalizing([$owner->id, $debtor->id, $former->id], $response->viewData('accounts')->pluck('id')->all());
+        $this->assertEquals(['compensation' => 0, 'pastRemaining' => 50, 'selectedAmount' => 100, 'paid' => 0, 'remaining' => 150],
             $response->viewData('accountData')[$debtor->id]);
         $this->get(route('reports.monthly-board', [
             'month' => '2026-06', 'due_type' => 'aidat', 'view_mode' => 'movements', 'hide_account_names' => 0, 'only_period_residents' => 0,
@@ -162,7 +166,7 @@ class MonthlyBoardReportTest extends TestCase
         ]))->assertOk()->assertDownload();
     }
 
-    public function test_only_period_residents_hides_other_debtor_rows_only_for_aidat_table(): void
+    public function test_account_scope_keeps_period_accounts_and_optionally_adds_past_debtors(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-10-15 12:00:00'));
         $user = User::factory()->create();
@@ -171,36 +175,43 @@ class MonthlyBoardReportTest extends TestCase
         $this->grantPaidFeatures($apartment);
         $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '1']);
         $owner = Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
-            'type' => Account::TYPE_OWNER, 'name' => 'Eski Borçlu Malik', 'is_active' => true]);
+            'type' => Account::TYPE_OWNER, 'name' => 'Eski Borçlu Malik', 'is_active' => false,
+            'account_opening_date' => '2026-01-01', 'account_end_date' => '2026-09-30']);
         $tenant = Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
             'type' => Account::TYPE_TENANT, 'name' => 'Ekim Kiracısı', 'is_active' => true]);
-        $unit->update(['owner_account_id' => $owner->id, 'occupant_account_id' => $tenant->id]);
+        $newOwner = Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
+            'type' => Account::TYPE_OWNER, 'name' => '01. Daire Kat Maliki', 'is_active' => true,
+            'account_opening_date' => '2026-10-01']);
+        $unit->update(['owner_account_id' => $newOwner->id, 'occupant_account_id' => $tenant->id]);
         $tenant->tenantAssignments()->create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
             'move_in_date' => '2026-10-01']);
         Due::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id, 'account_id' => $owner->id,
             'due_type' => 'aidat', 'period' => '2026-09', 'due_date' => '2026-09-01',
             'amount' => 100, 'remaining_amount' => 100, 'status' => 'unpaid']);
-        Due::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id, 'account_id' => $tenant->id,
-            'due_type' => 'aidat', 'period' => '2026-10', 'due_date' => '2026-10-01',
+        Due::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id, 'account_id' => $owner->id,
+            'due_type' => 'malik_payi', 'period' => '2026-09', 'due_date' => '2026-09-01',
             'amount' => 200, 'remaining_amount' => 200, 'status' => 'unpaid']);
 
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $default = $this->get(route('reports.monthly-board', ['month' => '2026-10', 'due_type' => 'aidat',
             'view_mode' => 'current', 'hide_account_names' => 0]))->assertOk()
-            ->assertSee('Sadece Dönem Sakinleri')->assertDontSee('Eski Borçlu Malik')->assertSee('Ekim Kiracısı');
-        $this->assertTrue($default->viewData('onlyPeriodResidents'));
+            ->assertSee('Hesap kapsamı')->assertDontSee('Sadece Dönem Sakinleri')
+            ->assertDontSee('Eski Borçlu Malik')->assertSee('Ekim Kiracısı');
+        $this->assertSame('period', $default->viewData('accountScope'));
         $this->assertSame([$tenant->id], $default->viewData('accounts')->pluck('id')->all());
 
         $allDebtors = $this->get(route('reports.monthly-board', ['month' => '2026-10', 'due_type' => 'aidat',
-            'view_mode' => 'current', 'hide_account_names' => 0, 'only_period_residents' => 0]))->assertOk()
+            'view_mode' => 'current', 'hide_account_names' => 0, 'account_scope' => 'with_past_debt']))->assertOk()
             ->assertSee('Eski Borçlu Malik')->assertSee('Ekim Kiracısı')
-            ->assertSee('only_period_residents=0', false);
-        $this->assertFalse($allDebtors->viewData('onlyPeriodResidents'));
-        $this->assertCount(2, $allDebtors->viewData('accounts'));
+            ->assertSee('account_scope=with_past_debt', false);
+        $this->assertSame([$tenant->id, $owner->id], $allDebtors->viewData('accounts')->pluck('id')->all());
 
         $malik = $this->get(route('reports.monthly-board', ['month' => '2026-10', 'due_type' => 'malik_payi',
-            'view_mode' => 'current', 'only_period_residents' => 1]))->assertOk()->assertDontSee('Sadece Dönem Sakinleri');
-        $this->assertFalse($malik->viewData('onlyPeriodResidents'));
+            'account_scope' => 'period']))->assertOk()->assertSee('Hesap kapsamı')->assertDontSee('Ekim Kiracısı');
+        $this->assertSame([$newOwner->id], $malik->viewData('accounts')->pluck('id')->all());
+        $allOwners = $this->get(route('reports.monthly-board', ['month' => '2026-10', 'due_type' => 'malik_payi',
+            'account_scope' => 'with_past_debt']))->assertOk()->assertDontSee('Ekim Kiracısı');
+        $this->assertSame([$newOwner->id, $owner->id], $allOwners->viewData('accounts')->pluck('id')->all());
         $this->travelBack();
     }
 

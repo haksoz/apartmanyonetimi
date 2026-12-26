@@ -21,12 +21,15 @@
             <p id="due-picker-selection" class="text-sm font-semibold text-emerald-700"></p>
             <button type="button" id="due-picker-back" class="text-xs font-semibold text-slate-600 hover:text-slate-950">Geri</button>
         </div>
-        <p id="due-picker-method-recipient" class="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900"></p>
+        <p id="due-picker-method-recipient" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950"></p>
         <div class="space-y-2">
             @foreach (['fixed' => ['Sabit Tutar', 'Her daireye aynı tutarı uygula'], 'manual' => ['Tutardan Hesapla', 'Toplam tutarı dairelere dağıt'], 'expenses' => ['Giderden Hesapla', 'Dönem giderlerini dairelere dağıt']] as $method => [$title, $description])
-                <button type="button" data-due-picker-method="{{ $method }}" class="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                    <span class="block text-sm font-semibold">{{ $title }}</span>
-                    <span class="mt-1 block text-xs text-slate-500">{{ $description }}</span>
+                <button type="button" data-due-picker-method="{{ $method }}" class="group flex w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-left shadow-sm transition hover:border-emerald-500 hover:bg-emerald-50 active:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                    <span>
+                        <span class="block text-sm font-bold text-slate-900">{{ $title }}</span>
+                        <span class="mt-1 block text-xs text-slate-600">{{ $description }}</span>
+                    </span>
+                    <svg class="h-5 w-5 shrink-0 text-slate-400 group-hover:text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
                 </button>
             @endforeach
         </div>

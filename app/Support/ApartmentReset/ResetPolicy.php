@@ -98,6 +98,8 @@ class ResetPolicy
 
     private function outsidePaidBand(SubscriptionItem $item, int $unitCount): bool
     {
+        if (in_array($item->plan, [SubscriptionItem::PLAN_TRIAL, SubscriptionItem::PLAN_TRANSITION], true)) return false;
+
         if ($item->band_max_units === null && $unitCount > (int) $item->unit_count) {
             return true;
         }

@@ -20,7 +20,7 @@ class ApartmentWizardTest extends TestCase
     private function createOwnerWithApartment(): array
     {
         $package = Package::factory()->create(['apartment_limit' => 5]);
-        $user = User::factory()->withSubscription($package)->create();
+        $user = User::factory()->withMembershipDocuments()->withSubscription($package)->create();
         $apartment = Apartment::factory()->forUser($user)->create();
         $user->apartments()->attach($apartment->id, ['role' => 'owner', 'is_active' => true]);
 
@@ -156,6 +156,44 @@ class ApartmentWizardTest extends TestCase
         ]);
     }
 
+    public function test_units_accept_manual_comma_and_dot_decimals_and_preserve_optional_empty_values(): void
+    {
+        [$user, $apartment] = $this->createOwnerWithApartment();
+        \App\Models\CashBox::create(['apartment_id' => $apartment->id, 'name' => 'Ana Kasa', 'is_active' => true]);
+        $payload = [];
+        $expected = [];
+        foreach ([['125,50', '0,1250', '125.50', '0.1250'], ['80.25', '1.2345', '80.25', '1.2345'], ['', '', null, null], ['0', '0', '0.00', '0.0000']] as $index => $values) {
+            $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => (string) ($index + 1)]);
+            $payload[$unit->id] = ['square_meters' => $values[0], 'share_coefficient' => $values[1]];
+            $expected[$unit->id] = array_slice($values, 2);
+        }
+        $this->actingAs($user)->get(route('apartments.wizard.units', $apartment))->assertOk()
+            ->assertSee('type="text" inputmode="decimal"', false)
+            ->assertDontSee('type="number"', false);
+        $this->post(route('apartments.wizard.units.store', $apartment), ['units' => $payload])
+            ->assertSessionHasNoErrors()->assertRedirect(route('apartments.wizard.categories', $apartment));
+        foreach ($expected as $id => [$squareMeters, $shareCoefficient]) {
+            $unit = Unit::findOrFail($id);
+            $this->assertSame($squareMeters, $unit->square_meters);
+            $this->assertSame($shareCoefficient, $unit->share_coefficient);
+        }
+    }
+
+    public function test_units_reject_invalid_decimal_values_without_changing_saved_values(): void
+    {
+        [$user, $apartment] = $this->createOwnerWithApartment();
+        \App\Models\CashBox::create(['apartment_id' => $apartment->id, 'name' => 'Ana Kasa', 'is_active' => true]);
+        $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '1', 'square_meters' => 100, 'share_coefficient' => 1]);
+        foreach (['1,2,3', '-0,5', 'abc', ['unexpected']] as $invalid) {
+            $this->actingAs($user)->post(route('apartments.wizard.units.store', $apartment), [
+                'units' => [$unit->id => ['square_meters' => $invalid, 'share_coefficient' => $invalid]],
+            ])->assertSessionHasErrors(['units.'.$unit->id.'.square_meters', 'units.'.$unit->id.'.share_coefficient']);
+            $this->assertSame('100.00', $unit->fresh()->square_meters);
+            $this->assertSame('1.0000', $unit->fresh()->share_coefficient);
+            $this->assertNull($apartment->fresh()->setup_units_completed_at);
+        }
+    }
+
     public function test_categories_step_redirects_to_units_when_units_not_completed(): void
     {
         [$user, $apartment] = $this->createOwnerWithApartment();
@@ -229,8 +267,8 @@ class ApartmentWizardTest extends TestCase
         $this->actingAs($user)
             ->get(route('apartments.wizard.categories', $apartment))
             ->assertOk()
-            ->assertSee('Aidatlar (Daire Sakini Borçlandırma)')
-            ->assertSee('Aidatlar (Kat Maliki Borçlandırma)')
+            ->assertSee('Aidat ve Kullanım Borcu')
+            ->assertSee('Kat Maliki Borcu')
             ->assertDontSee('name="allow_masraf_yansitma"', false)
             ->assertDontSee('name="allow_ceza"', false)
             ->assertDontSee('name="allow_faiz"', false)

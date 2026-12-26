@@ -15,6 +15,8 @@ class AdminOrderController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = (string) $request->query('status', '');
         $payment = (string) $request->query('payment', '');
+        $product = $request->query('product');
+        $product = is_string($product) && isset(UserSubscription::PRODUCT_LABELS[$product]) ? $product : '';
 
         $statuses = [
             UserSubscription::STATUS_PENDING,
@@ -25,6 +27,7 @@ class AdminOrderController extends Controller
         $orders = UserSubscription::query()->tap([\App\Support\AdminTestData::class, 'apply'])
             ->when($status === 'deleted', fn ($query) => $query->onlyTrashed())
             ->commercial()
+            ->when($product !== '', fn ($query) => $query->where('product_code', $product))
             ->when(! in_array($status, ['abandoned', 'deleted'], true), fn ($query) => $query->visibleInOrderList())
             ->with([
                 'user',
@@ -81,7 +84,7 @@ class AdminOrderController extends Controller
             $order->can_invoice = ! $order->invoice && app(\App\Support\OrderInvoicing::class)->eligible($order);
         }
 
-        return view('admin.orders.index', compact('orders', 'search', 'status', 'payment'));
+        return view('admin.orders.index', compact('orders', 'search', 'status', 'payment', 'product'));
     }
 
     public function show(UserSubscription $order)

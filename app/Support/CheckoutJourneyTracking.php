@@ -11,18 +11,39 @@ use Illuminate\Support\Str;
 
 class CheckoutJourneyTracking
 {
-    public function begin(User $user, Apartment $apartment, mixed $uuid = null): CheckoutJourney
+    public function begin(User $user, ?Apartment $apartment, mixed $uuid = null): CheckoutJourney
     {
         if (is_string($uuid) && Str::isUuid($uuid)) {
-            $existing = CheckoutJourney::where('uuid', $uuid)->where('user_id', $user->id)->where('apartment_id', $apartment->id)->first();
-            if ($existing && ! $existing->order_id && ! $existing->closed_at) {
+            $existing = CheckoutJourney::where('uuid', $uuid)->where('user_id', $user->id)->where('apartment_id', $apartment?->id)->first();
+            if ($existing && ! $existing->order_id && ! $existing->closed_at
+                && ($apartment || $this->isMultiApartment($existing))) {
                 return $existing;
             }
         }
-        $journey = CheckoutJourney::create(['uuid' => (string) Str::uuid(), 'user_id' => $user->id, 'apartment_id' => $apartment->id, 'stage' => 'plan', 'last_seen_at' => now()]);
-        $this->event($journey, 'started', 'server');
+        $journey = CheckoutJourney::create(['uuid' => (string) Str::uuid(), 'user_id' => $user->id, 'apartment_id' => $apartment?->id, 'stage' => 'plan', 'last_seen_at' => now()]);
+        $this->event($journey, 'started', 'server', $apartment ? [] : ['product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT]);
 
         return $journey;
+    }
+
+    public function isMultiApartment(CheckoutJourney $journey): bool
+    {
+        // A deleted apartment can also leave a null foreign key.
+        return $journey->apartment_id === null && $journey->events()->where('type', 'started')
+            ->where('source', 'server')->where('details->product_code', UserSubscription::PRODUCT_MULTI_APARTMENT)->exists();
+    }
+
+    public function canEdit(CheckoutJourney $journey, User $user): bool
+    {
+        if ($this->isMultiApartment($journey)) {
+            return MultiApartmentManagement::availableTo($user);
+        }
+
+        $apartment = $journey->apartment;
+
+        return $apartment && $apartment->is_active && ! $apartment->trashed()
+            && $apartment->members()->whereKey($user->id)
+                ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true)->exists();
     }
 
     public function event(CheckoutJourney $journey, string $type, string $source, array $details = []): void

@@ -6,7 +6,6 @@ use App\Models\Apartment;
 use App\Models\ManagementOffer;
 use App\Models\User;
 use App\Support\CurrentApartment;
-use App\Support\LegalConsent;
 use App\Support\ManagementTransfer;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
@@ -14,38 +13,35 @@ use Illuminate\Support\Facades\DB;
 
 class ManagementOfferController extends Controller
 {
-    public function show(ManagementOffer $offer, LegalConsent $consent)
+    public function show(ManagementOffer $offer)
     {
         $this->authorizeOffer($offer);
 
         return view('management-offers.show', [
             'offer' => $offer->load(['apartment', 'offerer']),
-            'needsResidentData' => $consent->needsResidentData(auth()->user(), $offer->apartment),
         ]);
     }
 
-    public function accept(Request $request, ManagementOffer $offer, LegalConsent $consent, UserApartmentQuota $quota)
+    public function accept(Request $request, ManagementOffer $offer, UserApartmentQuota $quota)
     {
         $this->authorizeOffer($offer);
 
         $user = $request->user();
         $apartment = $offer->apartment;
 
-        if ($consent->needsResidentData($user, $apartment)) {
-            $request->validate([
-                'accept_resident_data' => ['accepted'],
-                'accept_privacy' => ['accepted'],
-            ], [
-                'accept_resident_data.accepted' => 'Devam etmek için kat maliki ve kiracı verileri bildirimini kabul edin.',
-                'accept_privacy.accepted' => 'Devam etmek için gizlilik ve KVKK aydınlatmasını kabul edin.',
-            ]);
-        }
+        $acquisition = app(\App\Support\PortfolioAcquisition::class);
+        $draft = [];
+        $preview = $acquisition->preview($user, $draft, $apartment);
+        if ($quota->hasRoomForManagement($user) && ($response = $acquisition->response($request, $preview, $draft, $offer))) return $response;
 
         $blocked = false;
 
-        DB::transaction(function () use ($offer, $user, $apartment, $quota, $consent, $request, &$blocked) {
+        DB::transaction(function () use ($offer, $user, $apartment, $quota, $request, $acquisition, &$blocked) {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            $apartment = Apartment::whereKey($offer->apartment_id)->lockForUpdate()->firstOrFail();
+            $ids = app(\App\Support\ManagementCapacity::class)->owned($user)->pluck('apartments.id')->push($offer->apartment_id)->unique()->sort();
+            $lockedApartments = Apartment::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $apartment = $lockedApartments->firstWhere('id', $offer->apartment_id);
+            abort_unless($apartment, 404);
             abort_unless($apartment->is_active, 403);
             $locked = ManagementOffer::query()->whereKey($offer->id)->lockForUpdate()->first();
 
@@ -57,6 +53,8 @@ class ManagementOfferController extends Controller
             $sender = $locked->offerer;
             abort_unless($membership && $membership->pivot->is_active, 403);
             abort_unless($sender && ($sender->isAdmin() || $apartment->managers()->whereKey($sender->id)->exists()), 403);
+            abort_unless(app(\App\Support\ManagementCapacity::class)->allows($sender, $apartment), 403,
+                'Bu apartmanın yönetim devri için önce Plus aboneliği yenilenmelidir.');
 
             if (! $quota->hasRoomForManagement($user)) {
                 $locked->update([
@@ -68,11 +66,10 @@ class ManagementOfferController extends Controller
                 return;
             }
 
-            if ($consent->needsResidentData($user, $apartment)) {
-                $consent->recordResidentData($user, $apartment, $request);
-            }
-
+            $preview = $acquisition->preview($user, [], $apartment);
+            $acquisition->assertConfirmed($request, $preview);
             app(ManagementTransfer::class)->complete($apartment, $user, $locked);
+            $acquisition->apply($user, $apartment, $preview);
         });
 
         if ($blocked) {

@@ -8,14 +8,13 @@ class SubscriberMenu
 {
     public function showsCommerce(User $user): bool
     {
-        if ($user->managesBuilding()) {
-            return true;
-        }
+        $managesApartments = $user->apartments()
+            ->wherePivot('role', 'owner')->wherePivot('is_active', true)->exists();
 
-        if ($user->subscriptions()->commercial()->exists()) {
-            return true;
-        }
+        $hasResidence = $user->accounts()->whereIn('type', [
+            \App\Models\Account::TYPE_OWNER, \App\Models\Account::TYPE_TENANT,
+        ])->exists();
 
-        return $user->billingProfiles()->exists();
+        return $managesApartments || ! $hasResidence;
     }
 }

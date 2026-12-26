@@ -14,6 +14,7 @@ class Apartment extends Model
     use HasFactory;
     use SoftDeletes;
     protected $fillable = [
+        'plus_first_used_at',
         'user_id',
         'name',
         'address',
@@ -57,6 +58,7 @@ class Apartment extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
+        'plus_first_used_at' => 'datetime',
         'late_compensation_starts_on' => 'date',
         'custom_monthly_price' => 'decimal:2',
         'custom_yearly_price' => 'decimal:2',

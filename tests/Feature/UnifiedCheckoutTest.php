@@ -56,7 +56,7 @@ class UnifiedCheckoutTest extends TestCase
         $this->from($summaryUrl)->post(route('subscriber.subscriptions.payment-info', $order), ['reference_code' => 'HVL-SUMMARY'])
             ->assertRedirect($summaryUrl)->assertSessionHasNoErrors();
         $this->get($summaryUrl)->assertOk()->assertSee('Onay bekliyor')->assertSee('HVL-SUMMARY')->assertDontSee('>Ödeme Gir<', false);
-        $this->actingAs(User::factory()->withBankTransfer()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->withBankTransfer()->create());
         $this->get($summaryUrl)->assertForbidden();
         $this->get(route('subscriber.subscriptions.receipt', $order))->assertForbidden();
     }
@@ -78,14 +78,16 @@ class UnifiedCheckoutTest extends TestCase
     public function test_account_restriction_hides_card_option_and_blocks_forged_checkout(): void
     {
         [$user, $apartment, $payload] = $this->customer();
-        config(['payments.card_enabled' => true, 'paytr.test_accounts_only' => true, 'paytr.allow_test_settlement' => true,
-            'paytr.test_account_emails' => ['aidatcep01@ko.com.tr']]);
+        config(['payments.card_enabled' => true, 'paytr.allow_test_settlement' => true]);
+        $user->card_payment_allowed = false;
+        $user->save();
         $url = route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]);
         $this->get($url)->assertOk()->assertDontSee('value="kredi_kartı"', false);
         $payload['payment_method'] = 'kredi_kartı';
         $this->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('payment_method');
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $user->update(['email' => 'aidatcep01@ko.com.tr']);
+        $user->card_payment_allowed = true;
+        $user->save();
         $this->get($url)->assertOk()->assertSee('value="kredi_kartı"', false);
     }
 
@@ -119,13 +121,63 @@ class UnifiedCheckoutTest extends TestCase
         $this->postJson($url, $attributes)->assertOk()->assertJsonPath('profile.id', $id);
         $this->assertDatabaseCount('billing_profiles', 1);
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->assertDatabaseCount('legal_acceptances', 0);
+        $this->assertSame(0, LegalAcceptance::whereNotNull('user_subscription_id')->count());
         $this->assertDatabaseCount('subscription_payment_attempts', 0);
         [$other] = $this->customer();
         $other->billingProfiles()->delete();
         $otherId = $this->postJson($url, $attributes)->assertOk()->json('profile.id');
         $this->assertNotEquals($id, $otherId);
         $this->assertDatabaseCount('billing_profiles', 2);
+    }
+
+    public function test_new_checkout_requires_explicit_billing_profile_selection_for_both_products(): void
+    {
+        config(['payments.card_enabled' => true, 'paytr.test_mode' => true, 'paytr.allow_test_settlement' => true]);
+        [, $apartment, $payload] = $this->customer();
+        $profileId = $payload['billing_profile_id'];
+        \App\Models\Subscription::where('apartment_id', $apartment->id)->update(['billing_profile_id' => $profileId]);
+
+        $products = [
+            ['apartment_id' => $apartment->id],
+            ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT],
+        ];
+        foreach ($products as $query) {
+            $this->get(route('subscriber.subscriptions.create', $query))
+                ->assertOk()
+                ->assertViewHas('selectedBillingProfileId', fn ($value) => $value === null);
+        }
+        foreach ($products as $query) {
+            $this->withSession(['_old_input' => ['billing_mode' => 'existing', 'billing_profile_id' => $profileId]])
+                ->get(route('subscriber.subscriptions.create', $query))
+                ->assertOk()
+                ->assertViewHas('selectedBillingProfileId', $profileId);
+        }
+    }
+
+    public function test_billing_picker_combines_saved_profiles_and_new_profile_in_one_list_for_both_products(): void
+    {
+        [$user, $apartment, $payload] = $this->customer();
+        foreach ([['apartment_id' => $apartment->id], ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT]] as $query) {
+            $page = $this->withSession(['_old_input' => []])->get(route('subscriber.subscriptions.create', $query))->assertOk()
+                ->assertSee('data-billing-choice', false)->assertSee('+ Yeni profil oluştur')
+                ->assertSee('type="hidden" name="billing_mode" value="existing"', false)
+                ->assertDontSee('type="radio" name="billing_mode"', false);
+            if (isset($query['product'])) {
+                file_put_contents(storage_path('framework/testing/billing-picker-preview.html'), $page->getContent());
+            }
+            $this->withSession(['_old_input' => ['billing_mode' => 'new', 'billing_label' => 'Yeni taslak']])
+                ->get(route('subscriber.subscriptions.create', $query))->assertOk()
+                ->assertSee('type="hidden" name="billing_mode" value="new"', false)
+                ->assertSee('value="new" selected', false)->assertSee('value="Yeni taslak"', false);
+            $this->withSession(['_old_input' => ['billing_mode' => 'existing', 'billing_profile_id' => $payload['billing_profile_id']]])
+                ->get(route('subscriber.subscriptions.create', $query))->assertOk()
+                ->assertSee('type="hidden" name="billing_profile_id" value="'.$payload['billing_profile_id'].'"', false);
+        }
+        $user->billingProfiles()->delete();
+        $this->withSession(['_old_input' => []])->get(route('subscriber.subscriptions.create', ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT]))
+            ->assertOk()->assertSee('Kayıtlı fatura profiliniz yok.')
+            ->assertSee('type="hidden" name="billing_mode" value="new"', false);
+        $this->assertDatabaseCount('user_subscriptions', 0);
     }
 
     public function test_invalid_billing_profile_is_not_saved_before_payment_step(): void
@@ -140,7 +192,7 @@ class UnifiedCheckoutTest extends TestCase
 
     private function customer(): array
     {
-        $user = User::factory()->withBankTransfer()->withPaymentContact()->create();
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->withPaymentContact()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['unit_count' => 10, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         app(SubscriptionCheckout::class)->openFree($user, $apartment);
@@ -153,7 +205,7 @@ class UnifiedCheckoutTest extends TestCase
         return [$user, $apartment, $payload];
     }
 
-    public function test_all_entry_points_use_one_popup_and_get_requests_create_no_order(): void
+    public function test_all_entry_points_use_one_checkout_page_and_get_requests_create_no_order(): void
     {
         [$user, $apartment] = $this->customer();
         $this->get(route('subscriber.dashboard'))->assertOk()
@@ -163,7 +215,10 @@ class UnifiedCheckoutTest extends TestCase
             ->assertOk()->assertSee('id="subscription-checkout"', false)
             ->assertSee('name="checkout_token"', false)->assertSee('name="quote_signature"', false)
             ->assertSee('type="hidden" name="payment_method" value="havale"', false)
-            ->assertSee('Ödemeye Geç')->assertDontSee('id="sidebar"', false);
+            ->assertSee('Siparişi Oluştur')->assertSee('Satın Almayı İptal Et')
+            ->assertSee('Sipariş Özeti')->assertSee('Fatura Bilgilerine Geç')->assertSee('Ödeme Adımına Geç')
+            ->assertSee('data-pay-document="distance"', false)->assertSee('data-pay-document="pre"', false)
+            ->assertSee('<main id="subscription-checkout"', false)->assertDontSee('id="sidebar"', false);
         $this->get(route('subscriber.subscriptions.create', ['type' => 'renew']))
             ->assertOk()->assertSee('id="subscription-checkout"', false);
         $this->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id, 'from' => 'dashboard']))
@@ -182,7 +237,7 @@ class UnifiedCheckoutTest extends TestCase
         $this->post(route('subscriber.subscriptions.store'), $payload)
             ->assertRedirect(route('subscriber.subscriptions.receipt', $order));
         $this->assertDatabaseCount('user_subscriptions', 1);
-        $this->assertDatabaseCount('legal_acceptances', 2);
+        $this->assertSame(2, LegalAcceptance::whereNotNull('user_subscription_id')->count());
         $this->assertDatabaseCount('subscription_payment_attempts', 1);
         $attempt = SubscriptionPaymentAttempt::sole();
         $this->assertSame(PaymentAmount::minor($order->price), $attempt->amount_minor);
@@ -209,7 +264,7 @@ class UnifiedCheckoutTest extends TestCase
         $this->from(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('quote_signature');
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->assertDatabaseCount('legal_acceptances', 0);
+        $this->assertSame(0, LegalAcceptance::whereNotNull('user_subscription_id')->count());
         $this->assertDatabaseCount('subscription_payment_attempts', 0);
     }
 
@@ -240,7 +295,7 @@ class UnifiedCheckoutTest extends TestCase
         \App\Models\LegalDocumentVersion::publish(LegalConsent::DISTANCE_SALES, 'checkout-new', 'Güncel sözleşme', 'Yeni sözleşme metni');
         $this->post(route('subscriber.subscriptions.store'), $payload)->assertSessionHasErrors('quote_signature');
         $this->assertDatabaseCount('user_subscriptions', 0);
-        $this->assertDatabaseCount('legal_acceptances', 0);
+        $this->assertSame(0, LegalAcceptance::whereNotNull('user_subscription_id')->count());
     }
 
     public function test_finalization_and_activation_are_idempotent_even_after_payment_soft_delete(): void
@@ -294,7 +349,7 @@ class UnifiedCheckoutTest extends TestCase
             ->assertRedirect(route('subscriber.subscriptions.receipt', $order));
         $this->assertDatabaseCount('user_subscriptions', 1);
         $this->assertDatabaseCount('subscription_payment_attempts', 1);
-        $this->assertDatabaseCount('legal_acceptances', 2);
+        $this->assertSame(2, LegalAcceptance::whereNotNull('user_subscription_id')->count());
     }
 
     public function test_checkout_contact_is_read_only_and_comes_from_profile_instead_of_old_form_values(): void
@@ -304,7 +359,8 @@ class UnifiedCheckoutTest extends TestCase
         $user->update(['address' => 'Müşteri iletişim adresi']);
         $this->withSession(['_old_input' => ['payer_address' => 'FORGED-ADDRESS']])
             ->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))->assertOk()
-            ->assertSee('PayTR Ödeme İletişim Bilgileri')->assertSee('müşteri profilinizden alınır')
+            ->assertSee('Ödeme İletişim Bilgileri')
+            ->assertSee('Bu bilgiler PayTR ödemesi için hesap profilinizden alınır. Faturanız, Fatura adımında seçtiğiniz profile göre düzenlenir.')
             ->assertSee('Müşteri iletişim adresi')->assertDontSee('Güncellemek için')
             ->assertDontSee('FORGED-ADDRESS')->assertDontSee('Fatura adresini kullan')
             ->assertDontSee('name="payer_name"', false)->assertDontSee('name="payer_email"', false)

@@ -39,7 +39,8 @@ class SubscriptionIdentityTest extends TestCase
         $this->assertSame('ABN-26-999999', $custom->subscription_no);
         $this->assertNotSame($first->uuid, $second->uuid);
         $this->assertNotNull($first->uuid);
-        $this->assertFalse(Schema::hasColumn('subscriptions', 'user_id'));
+        $this->assertTrue(Schema::hasColumn('subscriptions', 'user_id'));
+        $this->assertNull($first->user_id); // The payer is still stored only on the apartment's order.
 
         UserSubscription::factory()->create();
         $this->assertSame(3, Subscription::query()->count());

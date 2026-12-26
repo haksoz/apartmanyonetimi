@@ -16,6 +16,8 @@ class LandingController extends Controller
     {
         return view('microsite.pricing', [
             'priceBands' => $this->activePriceBands(),
+            'multiQuotes' => ['monthly' => \App\Support\MultiApartmentManagement::quote('monthly'), 'yearly' => \App\Support\MultiApartmentManagement::quote('yearly')],
+            'multiSalesOpen' => \App\Support\MultiApartmentManagement::salesEnabled() && app()->environment(['local', 'testing', 'staging']),
         ]);
     }
 

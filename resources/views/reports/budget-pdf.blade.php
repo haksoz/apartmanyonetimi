@@ -1,9 +1,9 @@
 @extends('layouts.report-pdf')
 
-@section('title', 'Bütçe Raporu — ' . $apartment->name)
+@section('title', 'Yıllık Gider Dağılımı — ' . $apartment->name)
 
 @section('content')
-    <h2>BÜTÇE RAPORU — {{ $apartment->name }} — {{ $year }}</h2>
+    <h2>Yıllık Gider Dağılımı — {{ $apartment->name }} — {{ $year }}</h2>
     <div class="meta">{{ now()->format('d.m.Y') }} tarihli çıktı</div>
     <p class="note">Bu rapor gerçekleşen giderleri gösterir. Toplam {{ number_format($totalActual, 2, ',', '.') }} ₺ · {{ $rows->count() }} kategori</p>
 
@@ -11,7 +11,7 @@
         <thead>
             <tr>
                 <th>Kategori</th>
-                <th class="text-right">Gerçekleşen (₺)</th>
+                <th class="text-right">Gerçekleşen Gider</th>
                 <th class="text-right">Pay %</th>
             </tr>
         </thead>

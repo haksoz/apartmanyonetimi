@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Subscriber;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutJourney;
 use App\Support\CheckoutJourneyTracking;
+use App\Support\MultiApartmentManagement;
 use App\Support\PriceQuote;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +40,8 @@ class CheckoutJourneyController extends Controller
                 if ($data['type'] === 'renewed') return response()->json(['message' => 'Bu süreç kapanmış. Yeni bir işlem başlatın.'], 409);
                 return response()->noContent();
             }
-            abort_unless($journey->apartment && $journey->apartment->is_active && ! $journey->apartment->trashed()
-                && $journey->apartment->members()->where('users.id', $request->user()->id)
-                    ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true)->exists(), 403);
+            abort_unless($tracking->canEdit($journey, $request->user()), 403);
+            $multiApartment = $journey->apartment_id === null;
             if (in_array($data['type'], ['timed_out', 'timeout_prompt'], true)) {
                 $renewalId = $journey->events()->where('type', 'renewed')->latest('id')->value('id') ?? 0;
                 if ($journey->isFormTimedOut() && ! $journey->events()->where('type', $data['type'])->where('id', '>', $renewalId)->where('created_at', '>=', $journey->last_seen_at)->exists()) {
@@ -69,7 +69,8 @@ class CheckoutJourneyController extends Controller
             $details = $data;
             unset($details['type']);
             if (! empty($data['payment_method'])) {
-                $methods = app(\App\Support\CheckoutPaymentMethods::class)->forUser($request->user());
+                $methods = $multiApartment ? MultiApartmentManagement::paymentMethods($request->user())
+                    : app(\App\Support\CheckoutPaymentMethods::class)->forUser($request->user());
                 $details['payment_method_automatic'] = count($methods) === 1 && $methods[0] === $data['payment_method'];
             }
             if ($profile) {
@@ -83,7 +84,8 @@ class CheckoutJourneyController extends Controller
                 }
             }
             if (! empty($data['period'])) {
-                $quote = app(PriceQuote::class)->forUnits((int) $journey->apartment->unit_count, $data['period'], $journey->apartment);
+                $quote = $multiApartment ? MultiApartmentManagement::quote($data['period'])
+                    : app(PriceQuote::class)->forUnits((int) $journey->apartment->unit_count, $data['period'], $journey->apartment);
                 $attributes['quoted_amount'] = $quote['amount'] ?? null;
                 $details['amount'] = $attributes['quoted_amount'];
             }

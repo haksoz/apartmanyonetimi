@@ -46,16 +46,26 @@ class FinalizeSubscriptionPayment
                 $reject('another_unresolved_attempt');
             }
             $items = $order->items()->get();
+            $multiApartment = $order->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT;
             if ($items->isEmpty() || $items->contains(fn ($item) => $item->status !== 'pending' || $item->currency !== 'TRY'
-                    || ! $item->apartment_id || ! $item->apartment_subscription_id)
+                    || (! $multiApartment && (! $item->apartment_id || ! $item->apartment_subscription_id)))
                 || $items->sum(fn ($item) => PaymentAmount::minor($item->amount)) !== $attempt->amount_minor) {
                 $reject('order_items_mismatch');
             }
-            $apartmentIds = $items->pluck('apartment_id')->unique();
-            $subscriptionIds = $items->pluck('apartment_subscription_id')->unique();
-            if (\App\Models\Apartment::whereIn('id', $apartmentIds)->where('is_active', true)->count() !== $apartmentIds->count()
-                || \App\Models\Subscription::whereIn('id', $subscriptionIds)->where('status', \App\Models\Subscription::STATUS_ACTIVE)->count() !== $subscriptionIds->count()) {
-                $reject('apartment_subscription_unavailable');
+            if ($multiApartment) {
+                if ($items->count() !== 1 || $items->first()->apartment_id !== null
+                    || ! $order->subscription_id || (int) $items->first()->apartment_subscription_id !== (int) $order->subscription_id
+                    || ! \App\Models\Subscription::whereKey($order->subscription_id)
+                        ->where('user_id', $order->user_id)->where('product_code', UserSubscription::PRODUCT_MULTI_APARTMENT)->exists()) {
+                    $reject('account_order_items_mismatch');
+                }
+            } else {
+                $apartmentIds = $items->pluck('apartment_id')->unique();
+                $subscriptionIds = $items->pluck('apartment_subscription_id')->unique();
+                if (\App\Models\Apartment::whereIn('id', $apartmentIds)->where('is_active', true)->count() !== $apartmentIds->count()
+                    || \App\Models\Subscription::whereIn('id', $subscriptionIds)->where('status', \App\Models\Subscription::STATUS_ACTIVE)->count() !== $subscriptionIds->count()) {
+                    $reject('apartment_subscription_unavailable');
+                }
             }
 
             if (! $order->order_number) {
@@ -112,8 +122,10 @@ class FinalizeSubscriptionPayment
             } else {
                 UserSubscription::where('user_id', $order->user_id)->where('is_active', true)->whereKeyNot($order->id)
                     ->whereDoesntHave('items')->update(['is_active' => false, 'status' => UserSubscription::STATUS_CANCELLED, 'ended_at' => now()]);
-                $order->update(['status' => UserSubscription::STATUS_ACTIVE, 'is_active' => true, 'started_at' => now(),
-                    'expires_at' => $order->period === 'yearly' ? now()->addYear() : now()->addMonth()]);
+                $start = now();
+                $localStart = $start->copy()->timezone('Europe/Istanbul');
+                $order->update(['status' => UserSubscription::STATUS_ACTIVE, 'is_active' => true, 'started_at' => $start,
+                    'expires_at' => SubscriptionPeriod::endOfDay($order->period === 'yearly' ? $localStart->addYear() : $localStart->addMonth())]);
             }
             $payment = $order->payments()->create([
                 'payment_attempt_id' => $attempt?->id,

@@ -20,7 +20,7 @@
             @error('payment_info')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
             <div class="flex justify-end gap-2">
                 <button type="button" onclick="document.getElementById('payment-info-modal-{{ $subscription->id }}').classList.add('hidden')" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Vazgeç</button>
-                <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Kaydet</button>
+                <button type="submit" class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">Kaydet</button>
             </div>
         </form>
     </div>

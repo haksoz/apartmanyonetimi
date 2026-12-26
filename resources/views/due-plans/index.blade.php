@@ -3,6 +3,9 @@
 @section('content_width', 'max-w-none')
 
 @section('content')
+    @if (! \App\Support\FeatureGate::allows($apartment, 'auto_dues'))
+        <p class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Görüntüleme modu: mevcut kayıtları inceleyebilirsiniz. Plan değişikliği ve yeni üretim için AidatCep Apartman Plus gerekir.</p>
+    @endif
     <div class="mb-6 flex min-w-0 flex-row items-start justify-between gap-3 sm:items-center">
         <div class="min-w-0 flex-1">
             <h1 class="text-2xl font-bold text-slate-950">
@@ -14,7 +17,7 @@
             @endif
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-            @if (! $editing && ! $planLocked)
+            @if (\App\Support\FeatureGate::allows($apartment, 'auto_dues') && ! $editing && ! $planLocked)
                 <a href="{{ route('due-plans.index', [...$plan->pageParameters(), 'edit' => 1]) }}" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Düzenle</a>
             @endif
             <a href="{{ route('financial-plans.index') }}" aria-label="“Aidat ve Gider Planla” sayfasına geri dön" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-4 sm:text-sm">
@@ -54,7 +57,7 @@
         @include('due-plans._details')
     @endif
 
-    @if ($shouldPromptGenerate ?? false)
+    @if (\App\Support\FeatureGate::allows($apartment, 'auto_dues') && ($shouldPromptGenerate ?? false))
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <h2 class="text-lg font-bold text-slate-900 mb-2">Aidat Oluştur</h2>

@@ -39,7 +39,7 @@ class AidatCepAccountUserTest extends TestCase
     public function test_the_same_email_links_the_existing_user_without_changing_their_name(): void
     {
         [$manager, $apartment, $first] = $this->ownerAccount(['email' => 'kisi@example.com', 'name' => 'Hesap Adi', 'phone' => '5551']);
-        $existing = User::factory()->create([
+        $existing = User::factory()->withMembershipDocuments()->create([
             'name' => 'Gercek Ad',
             'email' => 'kisi@example.com',
             'phone' => '5559',
@@ -93,7 +93,7 @@ class AidatCepAccountUserTest extends TestCase
             'name' => 'Yanlis Hesap',
             'unit_no' => '9',
         ]);
-        $existing = User::factory()->create([
+        $existing = User::factory()->withMembershipDocuments()->create([
             'email' => 'baska@example.com',
             'role' => 'user',
             'activated_at' => now(),
@@ -352,7 +352,7 @@ class AidatCepAccountUserTest extends TestCase
         $this->actingAs($manager)->withSession([CurrentApartment::SESSION_KEY => $apartment->id])
             ->post(route('accounts.user.store', $account));
         $token = basename(parse_url(session('invite_url'), PHP_URL_PATH));
-        $existing = User::factory()->create([
+        $existing = User::factory()->withMembershipDocuments()->create([
             'email' => $account->email, 'password' => 'mevcut-parola', 'activated_at' => now(), 'role' => 'user',
         ]);
         $this->post(route('logout'));
@@ -408,7 +408,7 @@ class AidatCepAccountUserTest extends TestCase
      */
     private function ownerAccount(array $overrides = []): array
     {
-        $manager = User::factory()->create(['role' => 'manager']);
+        $manager = User::factory()->withMembershipDocuments()->create(['role' => 'manager']);
         $apartment = Apartment::factory()->forUser($manager)->create([
             'name' => 'Aidat Apartmani',
             'unit_count' => 10,

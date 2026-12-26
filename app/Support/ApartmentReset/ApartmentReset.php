@@ -9,7 +9,7 @@ use App\Models\Category;
 use App\Models\Subscription;
 use App\Models\Unit;
 use App\Models\User;
-use App\Support\LegalConsent;
+use App\Support\ApartmentManagementHistory;
 use App\Support\SubscriptionCheckout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +24,6 @@ class ApartmentReset
         private ApartmentOperationalData $data,
         private ApartmentResetArchive $archive,
         private SubscriptionCheckout $checkout,
-        private LegalConsent $consent,
     ) {}
 
     public function policy(): ResetPolicy
@@ -163,6 +162,7 @@ class ApartmentReset
         $apartment = DB::transaction(function () use ($actor, $source, $unitCount, $profile) {
             $apartment = Apartment::create([
                 'user_id' => $actor->id,
+                'plus_first_used_at' => $source->plus_first_used_at ?? (app(\App\Support\ApartmentPlus::class)->hasUsed($source) ? now() : null),
                 'name' => $profile['name'] ?? $source->name,
                 'address' => $profile['address'] ?? $source->address,
                 'province' => $profile['province'] ?? $source->province,
@@ -172,7 +172,7 @@ class ApartmentReset
             ]);
 
             $apartment->members()->attach($actor->id, ['role' => 'owner', 'is_active' => true]);
-            app(\App\Support\ApartmentManagementHistory::class)->startInitial($apartment, $actor);
+            app(ApartmentManagementHistory::class)->startInitial($apartment, $actor);
             $source->update(['is_active' => false]);
             Subscription::query()
                 ->where('apartment_id', $source->id)
@@ -206,8 +206,6 @@ class ApartmentReset
 
             return $apartment;
         });
-
-        $this->consent->recordResidentData($actor, $apartment, $request);
 
         return $apartment;
     }

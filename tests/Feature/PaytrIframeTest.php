@@ -33,7 +33,7 @@ class PaytrIframeTest extends TestCase
 
     private function order(): UserSubscription
     {
-        $user = User::factory()->withPaymentContact()->create();
+        $user = User::factory()->withMembershipDocuments()->withPaymentContact()->create();
         $apartment = Apartment::factory()->forUser($user)->create(['unit_count' => 10, 'setup_completed_at' => now()]);
         $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
         $checkout = app(SubscriptionCheckout::class);
@@ -153,11 +153,9 @@ class PaytrIframeTest extends TestCase
         $this->assertNull($order->paymentAttempts()->sole()->submitted_at);
     }
 
-    public function test_test_account_mode_cannot_launch_a_preexisting_live_attempt(): void
+    public function test_test_mode_cannot_launch_a_preexisting_live_attempt(): void
     {
         $order = $this->order();
-        $order->user->update(['email' => 'aidatcep01@ko.com.tr']);
-        config(['paytr.test_accounts_only' => true, 'paytr.test_account_emails' => ['aidatcep01@ko.com.tr']]);
         $order->paymentAttempts()->sole()->update(['is_test' => false]);
         try {
             $this->start($order);
@@ -167,6 +165,17 @@ class PaytrIframeTest extends TestCase
         }
         Http::assertNothingSent();
         $this->get(route('subscriber.subscriptions.card-status', $order))->assertJsonPath('can_start', false);
+    }
+
+    public function test_revoked_card_permission_blocks_starting_an_existing_unsubmitted_order(): void
+    {
+        $order = $this->order();
+        $order->load('user');
+        User::whereKey($order->user_id)->update(['card_payment_allowed' => false]);
+        $this->post(route('subscriber.subscriptions.card.start', $order))
+            ->assertSessionHasErrors('card_payment');
+        Http::assertNothingSent();
+        $this->assertNull($order->paymentAttempts()->sole()->submitted_at);
     }
 
     public function test_timeout_remains_unknown_and_never_reissues_http_or_new_attempt(): void
@@ -319,7 +328,7 @@ class PaytrIframeTest extends TestCase
         $this->get(route('subscriber.subscriptions.card', $order))->assertRedirect(route('subscriber.subscriptions.card-result', $order));
         $this->assertUnpaid($order);
         Http::assertNothingSent();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->create());
         // Ownership is also checked independently of the commerce menu middleware.
         $this->get(route('subscriber.subscriptions.card-result', $order))->assertForbidden();
         $this->get(route('subscriber.subscriptions.card-status', $order))->assertForbidden();
@@ -383,6 +392,130 @@ class PaytrIframeTest extends TestCase
         return ['merchant_oid' => $attempt->merchant_oid, 'status' => $status, 'total_amount' => $total,
             'payment_amount' => (string) $attempt->amount_minor, 'currency' => 'TL', 'payment_type' => 'card', 'test_mode' => '1',
             'hash' => base64_encode(hash_hmac('sha256', $attempt->merchant_oid.'iframe-test-salt'.$status.$total, 'iframe-test-key', true))];
+    }
+
+    public function test_multi_apartment_can_be_bought_before_any_building_and_opens_capacity_only_after_verified_payment(): void
+    {
+        $user = User::factory()->withMembershipDocuments()->withApartmentQuota(1)->withPaymentContact()
+            ->create(['role' => 'user', 'address' => null]);
+        $quota = app(\App\Support\UserApartmentQuota::class);
+        $billing = $this->billingSelection($user, ['legal_name' => 'Test Üye', 'identity_number' => '12345678901', 'address' => 'Fatura adresi']);
+        $this->actingAs($user)->get(route('subscriber.dashboard'))->assertOk()->assertSee('Aylık seç')->assertSee('Yıllık seç');
+        $screen = $this->get(route('subscriber.subscriptions.create', [
+            'product' => UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => 'yearly',
+        ]))->assertOk();
+        $journey = $screen->viewData('checkoutJourney');
+        $this->assertNull($journey->apartment_id);
+        $this->postJson(route('subscriber.checkout-journeys.events', $journey->uuid), [
+            'type' => 'changed', 'stage' => 'plan', 'period' => 'yearly',
+        ])->assertNoContent();
+        $this->patchJson(route('subscriber.checkout-contact.update'), [
+            'checkout_journey' => $journey->uuid, 'address' => 'Sonradan tamamlanan adres',
+        ])->assertOk();
+        $this->assertSame('Sonradan tamamlanan adres', $user->fresh()->address);
+        Http::fake([StartIframe::ENDPOINT => Http::response(['status' => 'success', 'token' => 'new-member-multi-token'])]);
+        $this->withServerVariables(['REMOTE_ADDR' => '8.8.8.8'])->post(route('subscriber.subscriptions.store'), $billing + [
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT, 'period' => 'yearly',
+            'payment_method' => 'kredi_kartı', 'checkout_token' => (string) \Illuminate\Support\Str::uuid(),
+            'checkout_journey' => $journey->uuid, 'quote_signature' => $screen->viewData('quoteSignature'), 'accept_sales' => 1,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $order = $user->subscriptions()->sole();
+        $this->assertNull($order->items()->sole()->apartment_id);
+        $this->assertSame(1, $quota->definedLimit($user));
+        $this->assertDatabaseCount('apartments', 0);
+        $attempt = $order->paymentAttempts()->sole();
+        $this->assertSame(500000, $attempt->amount_minor);
+        $notification = $this->callbackPayload($attempt, 'success');
+        $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
+        $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
+        $this->assertSame(5, $quota->definedLimit($user));
+        $this->assertSame('user', $user->fresh()->role);
+        $this->assertSame(1, $order->payments()->count());
+        $this->assertDatabaseCount('apartments', 0);
+        $this->get(route('subscriber.dashboard'))->assertOk()->assertSee('0 / 5')
+            ->assertSee('Aktif abonelik')->assertSee(route('apartments.create'), false);
+        $this->get(route('apartments.create'))->assertOk();
+    }
+
+    public function test_multi_apartment_checkout_uses_shared_paytr_and_renews_account_quota(): void
+    {
+        $user = User::factory()->withMembershipDocuments()->withApartmentQuota(1)->withPaymentContact()->create();
+        $apartment = Apartment::factory()->forUser($user)->create(['is_active' => true, 'setup_completed_at' => now()]);
+        $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
+        $profile = $user->billingProfiles()->create(['label' => 'Ev', 'party_type' => 'individual', 'legal_name' => 'Ad Soyad', 'identity_number' => '12345678901', 'address' => 'Adres', 'is_active' => true]);
+        $product = UserSubscription::PRODUCT_MULTI_APARTMENT;
+        $quota = app(\App\Support\UserApartmentQuota::class);
+        $admin = User::factory()->admin()->create();
+        $customerDetail = route('admin.customers.show', $user);
+        Http::fake([StartIframe::ENDPOINT => Http::response(['status' => 'success', 'token' => 'valid-multi-token'])]);
+
+        $this->actingAs($user)->get(route('subscriber.dashboard'))->assertOk()->assertSee('Aylık seç')->assertSee('Yıllık seç');
+        $previous = null;
+        foreach (['monthly' => 50000, 'yearly' => 500000] as $period => $amountMinor) {
+            $checkout = route('subscriber.subscriptions.create', ['product' => $product, 'period' => $period]);
+            $screen = $this->get($checkout)->assertOk()->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği');
+            $payload = [
+                'product_code' => $product,
+                'period' => $period,
+                'payment_method' => 'kredi_kartı',
+                'checkout_token' => (string) \Illuminate\Support\Str::uuid(),
+                'checkout_journey' => $screen->viewData('checkoutJourney')->uuid,
+                'quote_signature' => $screen->viewData('quoteSignature'),
+                'accept_sales' => '1',
+                'billing_mode' => 'existing',
+                'billing_profile_id' => $profile->id,
+            ];
+            $response = $this->withServerVariables(['REMOTE_ADDR' => '8.8.8.8'])
+                ->post(route('subscriber.subscriptions.store'), $payload);
+            $response->assertSessionHasNoErrors();
+            $order = UserSubscription::where('product_code', $product)->where('period', $period)->sole();
+            $response->assertRedirect(route('subscriber.subscriptions.card', $order));
+            $attempt = $order->paymentAttempts()->sole();
+            $this->assertSame($amountMinor, $attempt->amount_minor);
+            $this->assertNull($order->items()->sole()->apartment_id);
+            $this->assertSame($previous === null ? 1 : 5, $quota->definedLimit($user));
+            if ($previous === null) {
+                $this->actingAs($admin)->get($customerDetail)->assertOk()
+                    ->assertSee('customer-multi-apartment-title', false)
+                    ->assertSee('Ödeme bekleniyor');
+                $this->actingAs($user);
+            }
+
+            $notification = $this->callbackPayload($attempt, 'success');
+            $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
+            $this->post(route('payments.paytr.callback'), $notification)->assertOk()->assertContent('OK');
+            $order->refresh();
+            $this->assertSame(UserSubscription::STATUS_ACTIVE, $order->status);
+            $this->assertSame(1, $order->payments()->count());
+            $this->get(route('subscriber.subscriptions.receipt', $order))->assertOk()->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği');
+            if ($previous !== null) {
+                $this->assertTrue($previous->expires_at->equalTo($order->started_at));
+            }
+            $previous = $order;
+        }
+
+        $this->assertSame(5, $quota->definedLimit($user));
+        $this->assertSame('free', $apartment->fresh()->billing_plan);
+        $this->get(route('subscriber.subscriptions.index'))->assertOk()->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği');
+        $this->get(route('subscriber.dashboard'))->assertOk()->assertSee('1 / 5')->assertSee('Abonelik bitişi');
+        foreach (Apartment::factory()->count(4)->forUser($user)->create(['is_active' => true]) as $additional) {
+            $additional->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
+        }
+        $this->assertSame(5, $quota->currentCount($user));
+        $this->assertFalse($quota->canCreate($user));
+        $this->assertFalse($quota->hasRoomForManagement($user));
+        $this->actingAs($admin)
+            ->get($customerDetail)->assertOk()
+            ->assertSee('Abonelik dahil geçerli limit')
+            ->assertSee('5 / 5')
+            ->assertSee('Sonraki dönem')
+            ->assertSee('Yenileme siparişi')
+            ->assertSee('data-saved-value="1"', false);
+        $this->travelTo($previous->expires_at->copy()->addSecond());
+        $this->assertSame(1, $quota->definedLimit($user));
+        $this->assertSame(5, $quota->currentCount($user));
+        $this->get($customerDetail)->assertOk()->assertSee('Sona erdi')->assertSee('5 / 1')
+            ->assertDontSee('Yenileme siparişi');
     }
 
     public function test_confirmed_exit_hides_checkout_keeps_admin_history_and_restarts_at_plan(): void
@@ -527,7 +660,7 @@ class PaytrIframeTest extends TestCase
         $this->start($order);
         $this->postJson(route('subscriber.subscriptions.card-timer', $order), ['type' => 'paid'])->assertUnprocessable();
         $this->postJson(route('subscriber.subscriptions.card-abandon', $order), ['reason' => 'paid'])->assertUnprocessable();
-        $this->actingAs(User::factory()->withPaymentContact()->create());
+        $this->actingAs(User::factory()->withMembershipDocuments()->withPaymentContact()->create());
         $this->postJson(route('subscriber.subscriptions.card-timer', $order), ['type' => 'card_timeout_renewed'])->assertForbidden();
         $this->actingAs($order->user);
         $this->travel(31)->minutes();

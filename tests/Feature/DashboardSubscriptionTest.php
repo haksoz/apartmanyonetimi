@@ -138,9 +138,30 @@ class DashboardSubscriptionTest extends TestCase
         $user = User::factory()->create();
         $apartment = $this->apartment($user);
         $this->paid($user, $apartment, 15);
-        $this->dashboard($user, $apartment)->assertSee('AidatCep Ücretli Kullanım')->assertSee('30.11.2026')
+        $this->dashboard($user, $apartment)->assertSee('AidatCep Apartman Plus')->assertSee('30.11.2026')
             ->assertSee('15 gün kaldı')->assertSee('Abonelik detayları')->assertDontSee('Süreyi uzat')
-            ->assertDontSee('Ücretli Kullanıma Geç');
+            ->assertDontSee('Plus’a Geç');
+    }
+
+    public function test_active_plus_trial_shows_a_trial_badge_and_end_date(): void
+    {
+        $user = User::factory()->create();
+        $apartment = $this->apartment($user);
+        $apartment->subscriptionItems()->create([
+            'apartment_name' => $apartment->name,
+            'unit_count' => 10,
+            'band_label' => 'Test',
+            'band_min_units' => 1,
+            'amount' => 0,
+            'currency' => 'TRY',
+            'plan' => SubscriptionItem::PLAN_TRIAL,
+            'status' => SubscriptionItem::STATUS_ACTIVE,
+            'started_at' => now(),
+            'expires_at' => now()->addDays(15),
+        ]);
+
+        $this->dashboard($user, $apartment)->assertSeeText('Ücretsiz deneme')
+            ->assertSeeText('Deneme bitişi: 30.11.2026');
     }
 
     public function test_actual_apartment_count_determines_auto_entry_rather_than_quota(): void
@@ -222,27 +243,31 @@ class DashboardSubscriptionTest extends TestCase
 
     public function test_free_and_expired_summaries_offer_upgrade_or_renewal(): void
     {
+        foreach (['auto_dues', 'expense_distribution', 'report_pdf', 'documents'] as $key) {
+            \App\Models\Feature::updateOrCreate(['key' => $key], ['name' => $key, 'access' => \App\Models\Feature::ACCESS_PAID]);
+        }
         $user = User::factory()->create();
         $free = $this->apartment($user);
-        $this->dashboard($user, $free)->assertSeeText("AidatCep'i Ücretsiz Kullanıyorsunuz.")
+        $this->dashboard($user, $free)->assertSeeText("AidatCep Temel kullanıyorsunuz.")
             ->assertDontSeeText('Abonelik detayları')
             ->assertDontSee('tracking-wide text-slate-400">Özet</p>', false)
-            ->assertSee('AidatCep Ücretli Kullanım avantajlarından yararlanın.')
-            ->assertSee('Aidatların otomatik oluşturulması')
-            ->assertSee('Giderin dairelere dağıtılması')
-            ->assertSee('Metrekare ve paya göre dağıtım')
-            ->assertSee('Gider belgesi yükleme ve rapor dışa aktarma')
-            ->assertSee('Ücretli Kullanıma Geç')
-            ->assertSee(e(route('subscriber.subscriptions.create', ['apartment_id' => $free->id, 'from' => 'dashboard'])), false);
+            ->assertSee('AidatCep Apartman Plus')
+            ->assertSeeText('Otomatik aidat oluşturma')
+            ->assertSeeText('Gideri dairelere dağıtma')
+            ->assertSeeText('PDF dışa aktarma')
+            ->assertDontSeeText('Gider belgesi yükleme')
+            ->assertSeeText('Plus’ı incele ve satın al')
+            ->assertSee(route('subscriber.apartments.show', $free), false);
+        $this->get(route('subscriber.apartments.show', $free))->assertOk()
+            ->assertSeeText('Gider belgesi yükleme')
+            ->assertSeeText('Aylık abonelik')
+            ->assertSeeText('Plus satın al');
+        $user = User::factory()->create();
         $expired = $this->apartment($user);
         $this->paid($user, $expired, -1);
-        $this->dashboard($user, $expired)->assertSee('Ücretli kullanım süreniz doldu')->assertSee('Ücretli kullanımı yenile')
-            ->assertSee('AidatCep Ücretsiz Kullanım')->assertSee('Aktif')
-            ->assertSee('AidatCep Ücretli Kullanım avantajlarından yararlanın.')
-            ->assertSee('Aidatların otomatik oluşturulması')
-            ->assertSee('Giderin dairelere dağıtılması')
-            ->assertSee('Metrekare ve paya göre dağıtım')
-            ->assertSee('Gider belgesi yükleme ve rapor dışa aktarma');
+        $this->dashboard($user, $expired)->assertSee('Ücretli kullanım süreniz doldu')->assertSee('Abonelik detayları')
+            ->assertSee('AidatCep Temel')->assertSee('Aktif')
+            ->assertSee(route('subscriber.apartments.show', $expired), false);
     }
 
     public function test_unfinished_card_payment_does_not_replace_dashboard_upgrade_action_with_pending_order(): void
@@ -256,13 +281,13 @@ class DashboardSubscriptionTest extends TestCase
             'amount_minor' => 15000, 'currency' => 'TRY', 'is_test' => true, 'status' => 'pending',
             'submitted_at' => now(), 'iframe_token' => 'test-token', 'token_expires_at' => now()->addMinutes(20)]);
         $this->dashboard($user, $apartment)->assertDontSee('Kart ödemeniz henüz tamamlanmadı.')
-            ->assertSee('Ücretli Kullanıma Geç')->assertDontSee(route('subscriber.subscriptions.card-result', $order), false)
+            ->assertSee('Plus’ı incele ve satın al')->assertDontSee(route('subscriber.subscriptions.card-result', $order), false)
             ->assertDontSee('onay bekliyor')->assertDontSee('Yenileme siparişiniz');
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertFalse($order->fresh()->is_active);
         $this->assertDatabaseCount('subscription_payments', 0);
         $attempt->update(['status' => 'unknown', 'iframe_token' => null]);
-        $this->dashboard($user, $apartment)->assertSee('Ücretli Kullanıma Geç')
+        $this->dashboard($user, $apartment)->assertSee('Plus’ı incele ve satın al')
             ->assertDontSee('Ödemeye devam et')->assertDontSee('onay bekliyor');
     }
 
@@ -288,7 +313,7 @@ class DashboardSubscriptionTest extends TestCase
     }
     public function test_partial_aidat_notice_links_to_exact_plan_without_creating_debts(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withPaymentContact()->create();
         $apartment = $this->apartment($user);
         \App\Models\Category::createDefaultsFor($apartment->id);
         $apartment->refresh();

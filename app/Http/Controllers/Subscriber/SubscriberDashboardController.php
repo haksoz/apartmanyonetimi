@@ -4,13 +4,12 @@ namespace App\Http\Controllers\Subscriber;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
-use App\Models\ApartmentQuotaRequest;
-use App\Models\QuoteRequest;
 use App\Models\AccountPortalAccessEvent;
+use App\Models\QuoteRequest;
 use App\Support\BuildingPlaces;
 use App\Support\CurrentApartment;
-use App\Support\PriceQuote;
 use App\Support\LegalConsent;
+use App\Support\PriceQuote;
 use App\Support\SubscriberApartmentOverview;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
@@ -39,22 +38,29 @@ class SubscriberDashboardController extends Controller
             ->orderBy('id')
             ->get();
 
+        foreach ($residenceAccounts as $account) {
+            if ($account->portalIsSuspended()) {
+                continue;
+            }
+
+            $totals = \App\Support\ResidentAccountVisibility::transactions($account->transactions(), $account)
+                ->selectRaw('type, SUM(amount) as total')->groupBy('type')->pluck('total', 'type');
+            $account->setAttribute('status_debit', (float) ($totals['debit'] ?? 0));
+            $account->setAttribute('status_credit', (float) ($totals['credit'] ?? 0));
+            $account->setAttribute('status_balance', (float) ($totals['credit'] ?? 0) - (float) ($totals['debit'] ?? 0));
+        }
+
         $quota = app(UserApartmentQuota::class);
         $apartmentLimit = $quota->definedLimit($user);
-        $apartmentCount = $apartmentLimit === null ? null : $quota->currentCount($user);
+        $apartmentCount = $quota->currentCount($user);
         $canCreateApartment = $quota->canCreate($user);
         $showApartmentCreate = $managedApartments->isNotEmpty()
             || ($residenceAccounts->isEmpty() && $canCreateApartment);
-        $latestQuotaRequest = $managedApartments->isNotEmpty()
-            ? ApartmentQuotaRequest::query()->where('user_id', $user->id)->latest('id')->first()
-            : null;
-
         $pendingQuoteRequests = QuoteRequest::where('user_id', $user->id)
             ->whereIn('status', [QuoteRequest::STATUS_PENDING, QuoteRequest::STATUS_CONTACTED])
             ->latest('id')->get();
 
         $hasPendingLegalConsent = ! $request->session()->has('impersonate_admin_id')
-            && ! $user->isAdminPanelUser()
             && ($consent->needsMembership($user) || $consent->needsPrivacy($user));
 
         return view('subscriber.dashboard', [
@@ -69,7 +75,7 @@ class SubscriberDashboardController extends Controller
             'apartmentCount' => $apartmentCount,
             'canCreateApartment' => $canCreateApartment,
             'showApartmentCreate' => $showApartmentCreate,
-            'latestQuotaRequest' => $latestQuotaRequest,
+
         ]);
     }
 }

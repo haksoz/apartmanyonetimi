@@ -1,4 +1,4 @@
-@if ($plan->is_active && ! in_array($inst->period, $plan->skipped_periods ?? [], true))
+@if (\App\Support\FeatureGate::allows($apartment, 'assessment_plans') && $plan->is_active && ! in_array($inst->period, $plan->skipped_periods ?? [], true))
     @if ($inst->status === 'pending' || ($inst->status === 'generated' && $inst->has_missing_dues))
         <form method="POST" action="{{ route('assessment-plans.regenerate-installment', [$plan, $inst]) }}" class="inline-flex">
             @csrf

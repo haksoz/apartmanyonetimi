@@ -58,14 +58,17 @@ class LandingPageTest extends TestCase
         $home->assertDontSee('1.234,50');
         $home->assertDontSee('12.345,00');
         $home->assertDontSee($band->label);
-        $home->assertSee('Tüm apartmanlarda');
+        $home->assertSee('Bir apartmanınızla ücretsiz başlayın.');
+        $home->assertSee('AidatCep Apartman Plus');
+        $home->assertSee(route('pricing').'#coklu-apartman-yonetimi', false);
+        $home->assertSee('her apartman için aktif Plus gerekir');
+        $home->assertDontSee('AidatCep Çoklu Yönetim');
         $home->assertDontSee('101–150');
         $home->assertDontSee('151 ve üzeri');
         $home->assertDontSee('sakin yönetimi');
         $home->assertDontSee('2 ay');
-        $home->assertDontSee('deneme');
-        $home->assertDontSee('Kredi kartı');
-        $home->assertDontSee('kredi kartı');
+        $home->assertSee('PayTR ile kredi kartı ödemesi');
+        $home->assertSee(route('pricing').'#kartla-odeme', false);
         $home->assertDontSee('TL/ay');
         $home->assertDontSee('300 TL');
         $home->assertDontSee('900 TL');
@@ -80,7 +83,15 @@ class LandingPageTest extends TestCase
         $pricing->assertSee('101+ daire');
         $pricing->assertSee('Fiyat henüz tanımlanmadı');
         $pricing->assertSee($quote->label);
-        $pricing->assertSee('Tüm daire sayıları için');
+        $pricing->assertSee('Daire sayısı sınırı olmadan kullanım');
+        $pricing->assertSee('İkinci apartmandan itibaren ilk apartmanınız dahil her apartman için aktif Plus gerekir.');
+        $pricing->assertSee('bir aylık ücretsiz Plus denemesi');
+        $pricing->assertSee('üç günlük ücretsiz geçiş süresi');
+        $pricing->assertDontSee('AidatCep Çoklu Yönetim');
+        $pricing->assertSee('Siparişinizde kredi kartı seçeneği açıksa');
+        $pricing->assertSee('Hesabıma Giriş Yap');
+        $pricing->assertDontSee('havale/EFT');
+        $pricing->assertDontSee('Dekont');
         $pricing->assertDontSee('101–150 daire ücretsiz açılamaz');
         $pricing->assertDontSee('99.999', false);
         $pricing->assertDontSee('88.888', false);
@@ -105,7 +116,15 @@ class LandingPageTest extends TestCase
         $this->get(route('faq'))
             ->assertOk()
             ->assertSee('Daire Sakini sisteme nasıl eklenir?')
-            ->assertSee('Tüm apartmanlarda')
+            ->assertSee('Üyelik ücretsizdir.')
+            ->assertSee('ilk apartmanınız dahil her apartmanın aktif Plus hakkı olması gerekir')
+            ->assertSee('İkinci apartmanı eklediğimde ne zaman ödeme yaparım?')
+            ->assertSee('yalnızca Plus süresi dolan apartmanın yönetimi kısıtlanır')
+            ->assertSee(route('pricing').'#coklu-apartman-yonetimi', false)
+            ->assertDontSee('AidatCep Çoklu Yönetim')
+            ->assertSee('Kredi kartıyla nasıl ödeme yaparım?')
+            ->assertSee(route('pricing').'#kartla-odeme', false)
+            ->assertDontSee('havale/EFT')
             ->assertDontSee('Sakinler sisteme');
     }
 
@@ -129,7 +148,6 @@ class LandingPageTest extends TestCase
     {
         $routes = [
             'legal.membership',
-            'legal.resident-data',
             'legal.distance-sales',
             'legal.pre-information',
             'legal.privacy',

@@ -1,0 +1,125 @@
+AİDATCEP ÖN BİLGİLENDİRME FORMU
+
+1. Formun amacı
+
+Bu form, AidatCep üzerinden aşağıda belirtilen ücretli hizmeti satın almadan önce ürünün kapsamı, bedeli, kullanım süresi, ödeme koşulları ve başvuru yolları hakkında bilgi verir. Siparişe ilişkin Mesafeli Satış ve Ücretli Hizmet Sözleşmesi ile birlikte değerlendirilir.
+
+Tüketici haklarına ilişkin açıklamalar, Alıcı'nın tüketici sıfatıyla hareket ettiği işlemler için geçerlidir. Bir apartman yönetimi veya başka bir kişi ya da kuruluş adına sipariş veren kişi, işlem yapmaya yetkili olmalıdır.
+
+2. Hizmet sağlayıcı ve iletişim
+
+Ticaret unvanı: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
+Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
+Vergi dairesi: Yakacık Vergi Dairesi Müdürlüğü
+Vergi numarası: 4980863169
+MERSİS numarası: 0498086316900015
+İnternet adresi: https://aidatcep.com
+E-posta: info@aidatcep.com
+Telefon: +90 (216) 377 4000
+
+Hizmet, yukarıda belirtilen şirket tarafından sunulur. Talep, şikâyet, cayma ve fesih bildirimleri için aynı adres ve e-posta kullanılabilir.
+
+3. Alıcı ve faturalandırma bilgileri
+
+Ad soyad / Unvan: {{billing_legal_name}}
+T.C. kimlik numarası / Vergi numarası: {{billing_identity_number}}
+Vergi dairesi: {{billing_tax_office}}
+Fatura adresi: {{billing_address}}
+Fatura e-posta adresi, varsa: {{billing_email}}
+Fatura telefonu, varsa: {{billing_phone}}
+
+Fatura, sipariş sırasında seçilen fatura profilindeki bilgilerle düzenlenir. Sipariş onayından önce bu bilgileri kontrol ediniz.
+
+4. Satın alınan ürün ve temel özellikleri
+
+Ürün adı: {{product_name}}
+Sağlanan kullanım hakkı: {{service_scope}}
+Hizmete ilişkin ayrıntılar:
+{{service_details}}
+
+Seçilen hizmet dönemi: {{period}}
+Hizmet başlangıcı: {{service_start}}
+Hizmet bitişi: {{service_end}}
+Sipariş numarası: {{order_number}}
+
+Sipariş numarası ve kesin hizmet tarihleri henüz oluşmamışsa, sipariş ve ödeme işlemleri sonrasında sipariş detayında gösterilir.
+
+AidatCep, internet üzerinden kullanılan bir apartman yönetimi yazılımıdır. Fiziksel ürün gönderimi yapılmaz.
+
+AidatCep Apartman Plus, hizmet ayrıntılarında belirtilen apartmanda seçilen dönem boyunca otomatik aidat oluşturma, metrekare ve pay katsayısına göre dağıtım, gider dağıtımı, gider belgesi yükleme ve rapor dışa aktarma gibi gelişmiş özelliklerin kullanılmasını sağlar. Ücret, ilgili apartmanın daire sayısına ve seçilen döneme göre belirlenir.
+
+Aynı hesapta birden fazla apartman yönetiliyorsa ilk apartman dâhil her apartman için geçerli Plus hakkı gerekir. Bu sipariş yalnızca hizmet ayrıntılarında belirtilen apartmanı kapsar. Diğer apartmanların ücretli Plus abonelikleri ayrı siparişlerle satın alınır.
+
+5. Toplam bedel ve ödeme
+
+Seçilen dönemin vergiler dahil toplam bedeli: {{price}}
+Seçilen ödeme yöntemi: {{payment_method}}
+
+Gösterilen bedel, seçilen hizmet döneminin tamamına ilişkindir. Fiziksel teslimat, kargo, depozito veya mali teminat bedeli alınmaz. Onayınız olmadan ek ücretli hizmet eklenmez.
+
+AidatCep sipariş işlemi için ayrıca uzaktan iletişim kullanım ücreti almaz. Kendi internet veya telefon operatörünüzün olağan bağlantı ücretleri ile bankanızın size uygulayabileceği transfer ücretleri kendi sözleşmelerinize tabidir.
+
+Siparişte kullanılabilir ödeme yöntemleri satın alma ekranında gösterilir. Kartlı ödeme, ödeme hizmeti sağlayıcısının güvenli altyapısı üzerinden yapılır. Havale/EFT seçildiğinde ödeme alınarak doğrulandıktan sonra hizmet etkinleştirilir; dekont iletilmesi tek başına ödeme onayı değildir.
+
+Siparişin onaylanması, gösterilen toplam bedeli ödeme yükümlülüğü doğurur. Başarısız veya sonucu belirsiz ödeme işlemlerinde tekrar ödeme yapmadan önce sipariş durumunu kontrol ediniz.
+
+6. Hizmetin başlaması, süresi ve sona ermesi
+
+Ödeme doğrulandığında ilgili apartmana ait henüz sona ermemiş bir Plus dönemi varsa satın alınan dönem, mevcut Plus kullanım hakkının bitişini takip eder. Ücretsiz deneme ve geçiş süreleri de bu hesaba dâhildir. Henüz sona ermemiş bir Plus dönemi yoksa satın alınan dönem, ödemenin doğrulandığı tarihte başlar. Kesinleşen tarihler sipariş detayında gösterilir.
+
+Bu sipariş otomatik yenileme veya düzenli otomatik tahsilat talimatı oluşturmaz. Sonraki dönem için ayrıca sipariş vermeniz gerekir.
+
+Geçerli Plus hakkı sona erdiğinde, tek apartman yönetiyorsanız Temel özellikleri ücretsiz kullanmaya devam edebilirsiniz. Birden fazla apartman yönetiyorsanız Plus hakkı sona eren apartmanın yönetim erişimi kısıtlanır. Geçerli Plus hakkı bulunan apartmanların yönetimi devam eder. Plus hakkı sona eren apartmanlar yenilenene kadar yeni apartman ekleme ve yönetim devralma işlemleri kısıtlanır. Bu erişim kısıtlaması, hesabınızı veya apartman kayıtlarınızı silmez.
+
+Kanuni fesih ve iade hakları saklıdır. Ödeme bekleyen siparişin teknik iptali, ödeme ve işlem durumuna bağlıdır; bu durum kanuni başvuru hakkını sınırlandırmaz. Fesih talepleri info@aidatcep.com adresine iletilebilir.
+
+7. Teknik kullanım koşulları
+
+Hizmet, internet bağlantısı ve güncel bir internet tarayıcısı üzerinden AidatCep hesabına giriş yapılarak kullanılır. Satın alınan haklar ilgili hesap ve ürün kapsamıyla sınırlıdır; hesap güvenliği, kullanıcı yetkileri ve apartman bazında Plus erişim koşulları uygulanır. Bu satın alma bağımsız veya çevrimdışı çalışan bir yazılım lisansı sağlamaz.
+
+8. Cayma hakkı ve bildirim yöntemi
+
+Tüketici işlemlerinde, geçerli bir yasal istisna bulunmadıkça, sözleşmenin kurulduğu tarihten başlayarak 14 gün içinde gerekçesiz ve cezasız cayabilirsiniz.
+
+Bildirimi süre dolmadan info@aidatcep.com adresine e-posta ile veya 2. bölümdeki açık adrese yazılı olarak gönderebilirsiniz. Hangi siparişten caymak istediğinizin anlaşılması yeterlidir; belirli bir form kullanma zorunluluğu yoktur. Aşağıdaki örnekten yararlanabilirsiniz.
+
+Bu formun veya satış sözleşmesinin onaylanması tek başına cayma hakkından vazgeçme anlamına gelmez. Cayma süresi bitmeden onayınızla ifasına başlanan hizmetlerde yasal istisna gündeme gelebilir. Böyle bir istisnaya dayanılması için uygun bilgilendirme ve gerekli onay ayrıca sağlanmalıdır; mevcut belge onayı bu ayrı işlemin yerine geçmez.
+
+Cayma konusunda usulüne uygun bilgilendirme yapılmamasının sonuçlarında ilgili mevzuat uygulanır.
+
+9. İade ve diğer kanuni haklar
+
+Geçerli cayma bildirimi ulaştıktan sonra tahsil edilen bedel en geç 14 gün içinde, kullanılan ödeme aracına uygun ve size masraf yüklemeyen yöntemle iade edilir. Fiziksel mal bulunmadığından taşıyıcı veya mal iade işlemi yoktur.
+
+Ayıplı hizmet nedeniyle yeniden ifa, bedel indirimi veya sözleşmeden dönme dahil kanuni haklarınız saklıdır. Aboneliğin feshine ilişkin emredici haklar yalnızca ödenmiş dönem devam ediyor gerekçesiyle reddedilemez.
+
+10. Talep, şikâyet ve uyuşmazlıklar
+
+Sipariş numaranız ve talebinizle info@aidatcep.com adresine başvurabilirsiniz. Başvuru, sipariş ve ödeme kayıtları incelenerek değerlendirilir; gerekli bilgiler uygun iletişim kanalıyla istenir ve sonuç bildirilir.
+
+Tüketici uyuşmazlıklarında yürürlükteki görev ve parasal sınırlar kapsamında tüketici hakem heyetine veya dava şartı arabuluculuk hükümleri uygulanarak tüketici mahkemesine başvurulabilir. Tüketici işlemi niteliğinde olmayan uyuşmazlıklarda genel kurallar geçerlidir.
+
+11. Bilgilendirme ve kayıtlar
+
+Bu form sipariş onayından önce incelemeniz için sunulur. Bilgilendirmeyi aldığınıza ilişkin teyit, pazarlama izni veya kişisel veri işlenmesine ilişkin genel açık rıza değildir.
+
+Teyit edilen metin ve sürümü ilgili siparişe bağlı saklanır; sipariş detayından erişilebilir. Mevzuata uygun kalıcı nüsha sunma yükümlülükleri saklıdır.
+
+EK — İSTEĞE BAĞLI CAYMA BİLDİRİMİ ÖRNEĞİ
+
+Muhatap: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
+E-posta: info@aidatcep.com
+Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
+
+AidatCep üzerinden satın aldığım aşağıdaki hizmete ilişkin sözleşmeden cayma kararımı bildiriyorum.
+
+Sipariş numarası:
+Satın alınan hizmet:
+Sözleşme / sipariş tarihi:
+Ad soyad:
+Adres:
+İletişim bilgisi:
+Bildirim tarihi:
+İmza (yalnızca kâğıt üzerinden gönderiliyorsa):
+
+Bu bölüm yalnızca cayma bildirimi yapmak istediğinizde doldurulur; sipariş verirken doldurulması gerekmez.

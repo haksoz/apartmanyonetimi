@@ -3,18 +3,22 @@
 @section('title', 'Yıllık Faaliyet Raporu — ' . $apartment->name)
 
 @section('content')
-@if (($receipts->compensation ?? 0) > 0)
-    <p class="mb-3 text-sm">Ana para tahsilatı {{ number_format($receipts->principal, 2, ',', '.') }} TL · Tahsil edilen Gecikme Tazminatı {{ number_format($receipts->compensation, 2, ',', '.') }} TL</p>
-@endif
     <h2>YILLIK FAALİYET RAPORU — {{ $apartment->name }} — {{ $year }}</h2>
-    <div class="meta">{{ now()->format('d.m.Y') }} tarihli çıktı · {{ $dueTypeLabel }}</div>
-    <p class="note">
-        Tahakkuk {{ number_format($totalDues, 2, ',', '.') }} ₺
-        · Tahsil {{ number_format($collectedDues, 2, ',', '.') }} ₺
-        · Kalan {{ number_format($pendingDues, 2, ',', '.') }} ₺
-        · Gider {{ number_format($totalExpenses, 2, ',', '.') }} ₺
-        · Kasa {{ number_format($cashIn - $cashOut, 2, ',', '.') }} ₺
-    </p>
+    <div class="meta">{{ \Carbon\Carbon::parse($from)->format('d.m.Y') }} – {{ \Carbon\Carbon::parse($cutoff)->format('d.m.Y') }} · {{ $dueTypeLabel }}</div>
+    @foreach($summarySections as $section => $items)
+        <h3>{{ $section }}</h3>
+        <table class="compact">
+            <tbody>
+                @foreach($items as $label => $amount)
+                    <tr>
+                        <td>{{ $label }}</td>
+                        <td class="text-right">{{ number_format($amount, 2, ',', '.') }} ₺</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endforeach
+    <p class="note">{{ $collectionNote }} {{ $scopeNote }} {{ $legacyPaymentNote }}</p>
 
     <h3>Aylık Döküm</h3>
     <table>

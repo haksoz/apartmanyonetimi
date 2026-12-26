@@ -172,8 +172,25 @@ class ApartmentWizardController extends Controller
             return redirect()->route('apartments.wizard.cash-box', $apartment);
         }
 
+        $units = $request->input('units');
+        if (is_array($units)) {
+            foreach ($units as &$data) {
+                if (! is_array($data)) {
+                    continue;
+                }
+                foreach (['square_meters', 'share_coefficient'] as $field) {
+                    if (is_string($data[$field] ?? null)) {
+                        $data[$field] = str_replace(',', '.', $data[$field]);
+                    }
+                }
+            }
+            unset($data);
+            $request->merge(['units' => $units]);
+        }
+
         $validated = $request->validate([
             'units' => ['required', 'array'],
+            'units.*' => ['array'],
             'units.*.square_meters' => ['nullable', 'numeric', 'min:0'],
             'units.*.share_coefficient' => ['nullable', 'numeric', 'min:0'],
         ]);

@@ -9,8 +9,9 @@ use App\Models\Category;
 use App\Models\QuoteRequest;
 use App\Models\Unit;
 use App\Support\ApartmentCommercial;
+use App\Support\ApartmentManagementHistory;
 use App\Support\CurrentApartment;
-use App\Support\LegalConsent;
+use App\Support\SubscriptionCheckout;
 use App\Support\UserApartmentQuota;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,9 @@ class SubscriberApartmentCreateController extends Controller
         ]);
 
         $user = auth()->user();
+        if (! app(UserApartmentQuota::class)->canCreate($user)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['name' => UserApartmentQuota::LIMIT_MESSAGE]);
+        }
         $decision = app(ApartmentCommercial::class)->assess((int) $validated['unit_count']);
 
         if ($decision['quote']) {
@@ -44,10 +48,14 @@ class SubscriberApartmentCreateController extends Controller
             return redirect()->route('subscriber.dashboard')->with('status', ApartmentCommercial::QUOTE_MESSAGE);
         }
 
-        app(LegalConsent::class)->requireForApartment($request, false);
+        $acquisition = app(\App\Support\PortfolioAcquisition::class);
+        $preview = $acquisition->preview($user, $validated);
+        if (! $acquisition->creationAlreadyCovered($preview) && ($response = $acquisition->response($request, $preview, $validated))) return $response;
 
-        $apartment = DB::transaction(function () use ($validated, $user, $decision) {
-            app(\App\Support\UserApartmentQuota::class)->assertCanCreate($user);
+        $apartment = DB::transaction(function () use ($validated, $user, $decision, $request, $acquisition) {
+            app(UserApartmentQuota::class)->assertCanCreate($user);
+            $preview = $acquisition->preview($user, $validated);
+            if (! $acquisition->creationAlreadyCovered($preview)) $acquisition->assertConfirmed($request, $preview);
 
             $apartment = Apartment::create([
                 'user_id' => $user->id,
@@ -61,8 +69,9 @@ class SubscriberApartmentCreateController extends Controller
             ]);
 
             $apartment->members()->attach($user->id, ['role' => 'owner', 'is_active' => true]);
-            app(\App\Support\ApartmentManagementHistory::class)->startInitial($apartment, $user);
-            app(\App\Support\SubscriptionCheckout::class)->openFree($user, $apartment);
+            app(ApartmentManagementHistory::class)->startInitial($apartment, $user);
+            app(SubscriptionCheckout::class)->openFree($user, $apartment);
+            $acquisition->apply($user, $apartment, $preview);
             Category::createDefaultsFor($apartment->id);
 
             for ($i = 1; $i <= $validated['unit_count']; $i++) {
@@ -92,7 +101,6 @@ class SubscriberApartmentCreateController extends Controller
 
         // Set the newly created apartment as current
         $currentApartment->setFor($user, $apartment->id);
-        app(LegalConsent::class)->recordResidentData($user, $apartment, $request);
 
         return redirect()->route('apartments.wizard.manager', $apartment)
             ->with('status', 'Apartman oluşturuldu.');

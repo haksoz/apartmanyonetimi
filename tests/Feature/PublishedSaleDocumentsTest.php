@@ -8,6 +8,7 @@ use App\Models\LegalAcceptance;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
 use App\Models\UserSubscription;
+use App\Support\FinalizeSubscriptionPayment;
 use App\Support\LegalConsent;
 use App\Support\SubscriptionCheckout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,6 +21,7 @@ class PublishedSaleDocumentsTest extends TestCase
 
     public function test_version_one_of_the_sale_documents_is_what_the_order_accepts(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-16 12:00', 'Europe/Istanbul'));
         $distance = $this->publish(LegalConsent::DISTANCE_SALES, 'Mesafeli Satış Sözleşmesi', 'distance-sales-v1.txt');
         $pre = $this->publish(LegalConsent::PRE_INFORMATION, 'Ön Bilgilendirme Formu', 'pre-information-v1.txt');
 
@@ -42,11 +44,15 @@ class PublishedSaleDocumentsTest extends TestCase
         $this->actingAs($ahmet)
             ->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
             ->assertOk()
+            ->assertSeeText('Abonelik Süresi')
+            ->assertSee('data-period-range-monthly="16.12.2026 – 16.01.2027"', false)
+            ->assertSee('data-period-range-yearly="16.12.2026 – 16.12.2027"', false)
             ->assertSee('AİDATCEP MESAFELİ SATIŞ SÖZLEŞMESİ')
             ->assertSee('AİDATCEP ÖN BİLGİLENDİRME FORMU')
             ->assertDontSee('Bu kabul sırasında belge metni saklanmamış.');
 
         $order = $this->place($ahmet, $apartment);
+        $this->assertSame(UserSubscription::PRODUCT_APARTMENT, $order->product_code);
 
         $distanceAcceptance = $this->acceptance($order, LegalConsent::DISTANCE_SALES);
         $preAcceptance = $this->acceptance($order, LegalConsent::PRE_INFORMATION);
@@ -83,6 +89,19 @@ class PublishedSaleDocumentsTest extends TestCase
 
         $this->assertSame($distance->body, $distance->fresh()->body);
         $this->assertNotNull(LegalDocumentVersion::query()->find($pre->id));
+
+        LegalDocumentVersion::publish(LegalConsent::PRE_INFORMATION, '2', 'Ön Bilgilendirme Formu',
+            file_get_contents(base_path('tests/Fixtures/legal/pre-information-v2.txt')));
+        app(FinalizeSubscriptionPayment::class)->manual($order, 'havale');
+        $start = $order->fresh()->expires_at->format('d.m.Y').' tarihinden itibaren, ödeme onayıyla';
+
+        $this->get(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]))
+            ->assertOk()
+            ->assertSeeText('Yeni abonelik dönemi')
+            ->assertSee('data-period-range-monthly="17.12.2027 – 16.01.2028"', false)
+            ->assertSee('data-period-range-yearly="17.12.2027 – 16.12.2028"', false)
+            ->assertSee('data-legal-token="service_start">'.$start, false)
+            ->assertSee('Belirtilen abonelik başlangıcından itibaren seçilen hizmet dönemi');
     }
 
     private function publish(string $key, string $title, string $file): LegalDocumentVersion
@@ -106,7 +125,7 @@ class PublishedSaleDocumentsTest extends TestCase
      */
     private function apartmentFor(string $name): array
     {
-        $user = User::factory()->withBankTransfer()->create(['name' => $name]);
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['name' => $name]);
         $apartment = Apartment::factory()->forUser($user)->create([
             'name' => 'A Apartmanı',
             'unit_count' => 10,

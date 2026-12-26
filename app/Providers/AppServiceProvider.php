@@ -4,16 +4,21 @@ namespace App\Providers;
 
 use App\Models\AccountPortalOffer;
 use App\Models\ManagementOffer;
+use App\Models\SubscriptionPaymentAttempt;
+use App\Models\SubscriptionPaymentNotification;
+use App\Models\UserSubscription;
+use App\Observers\CheckoutAuditObserver;
 use App\Support\ApartmentReset\ApartmentResetArchive;
-use App\Support\LegalConsent;
 use App\Support\ApartmentReset\UnavailableApartmentResetArchive;
 use App\Support\BuildingPlaces;
 use App\Support\CurrentApartment;
+use App\Support\HeaderNotifications;
+use App\Support\LegalConsent;
 use App\Support\SubscriberMenu;
 use App\Support\UserApartmentQuota;
-use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,9 +35,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \App\Models\UserSubscription::observe(\App\Observers\CheckoutAuditObserver::class);
-        \App\Models\SubscriptionPaymentAttempt::observe(\App\Observers\CheckoutAuditObserver::class);
-        \App\Models\SubscriptionPaymentNotification::observe(\App\Observers\CheckoutAuditObserver::class);
+        UserSubscription::observe(CheckoutAuditObserver::class);
+        SubscriptionPaymentAttempt::observe(CheckoutAuditObserver::class);
+        SubscriptionPaymentNotification::observe(CheckoutAuditObserver::class);
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
@@ -84,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
                 }
                 $showSubscriberCommerce = app(SubscriberMenu::class)->showsCommerce($user);
                 if ($view->name() === 'layouts.app') {
-                    $headerNotifications = app(\App\Support\HeaderNotifications::class)
+                    $headerNotifications = app(HeaderNotifications::class)
                         ->forUser($user, $currentApartment, $navIsOwner);
                 }
 
@@ -112,7 +117,7 @@ class AppServiceProvider extends ServiceProvider
                         ->first();
                 }
 
-                if (! $user->isAdminPanelUser() && ! session()->has('impersonate_admin_id')) {
+                if (! session()->has('impersonate_admin_id')) {
                     $consent = app(LegalConsent::class);
                     $needsMembershipConsent = $consent->needsMembership($user);
                     $needsPrivacyConsent = $consent->needsPrivacy($user);

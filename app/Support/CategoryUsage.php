@@ -8,8 +8,8 @@ use Illuminate\Validation\ValidationException;
 class CategoryUsage
 {
     public const LABELS = [
-        'allow_aidat' => 'Aidatlar (Daire Sakini Borçlandırma)',
-        'allow_malik_payi' => 'Aidatlar (Kat Maliki Borçlandırma)',
+        'allow_aidat' => Category::USAGE_PERMISSIONS['allow_aidat'],
+        'allow_malik_payi' => Category::USAGE_PERMISSIONS['allow_malik_payi'],
         'allow_expense' => 'Giderler',
     ];
 
@@ -18,7 +18,7 @@ class CategoryUsage
         $permissions = collect(array_keys(Category::USAGE_PERMISSIONS))
             ->mapWithKeys(fn ($key) => [$key => (bool) ($input[$key] ?? false)])->all();
         if ($permissions['allow_expense'] && ! $permissions['allow_aidat'] && ! $permissions['allow_malik_payi']) {
-            throw ValidationException::withMessages(['allow_expense' => 'Gider girişi için en az bir borçlandırma kullanım alanı seçilmelidir.']);
+            throw ValidationException::withMessages(['allow_expense' => 'Gider girişi için en az bir borçlandırma seçeneği işaretlenmelidir.']);
         }
         $relations = [];
         if ($permissions['allow_expense']) {

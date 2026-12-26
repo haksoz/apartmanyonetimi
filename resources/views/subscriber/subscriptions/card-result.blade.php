@@ -23,7 +23,7 @@
         <button class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Ödemeye Geç</button>
     </form>
     <div class="mt-5 flex flex-wrap gap-4 text-sm font-semibold">
-        <a id="card-payment-new-checkout" href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $subscription->items()->value('apartment_id'), 'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber']) }}" class="text-emerald-700 underline" target="_top" @if (! $paymentState['can_restart']) hidden @endif>Yeniden başla</a>
+        <a id="card-payment-new-checkout" href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $subscription->items()->value('apartment_id'), 'product' => $subscription->product_code, 'period' => $subscription->period, 'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber']) }}" class="text-emerald-700 underline" target="_top" @if (! $paymentState['can_restart']) hidden @endif>Yeniden başla</a>
         @if (!in_array($paymentState['state'], ['abandoned', 'superseded', 'screen_failed', 'screen_unavailable'], true))
         <a href="{{ route('subscriber.subscriptions.receipt', $subscription) }}" class="text-emerald-700 underline" target="_top">Sipariş detayı</a>
         @else
@@ -55,6 +55,10 @@
                     if (!response.ok) { stopWaiting(); return; }
                     const result = await response.json();
                     state = result.state;
+                    if (state === 'paid') {
+                        window.location.replace(@json(route('subscriber.subscriptions.receipt', ['subscription' => $subscription, 'from' => session('subscription_return.'.$subscription->id) === 'dashboard' ? 'dashboard' : 'subscriber'])));
+                        return;
+                    }
                     document.getElementById('card-payment-reference').textContent = result.reference || '';
                     document.getElementById('apartment-setup-title').textContent = result.title;
                     document.title = result.title + ' — AidatCep';

@@ -3,6 +3,9 @@
 @section('content_width', 'max-w-none')
 
 @section('content')
+    @if (! \App\Support\FeatureGate::allows($apartment, 'assessment_plans'))
+        <p class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Görüntüleme modu: mevcut kayıtları inceleyebilirsiniz. Plan değişikliği ve yeni üretim için AidatCep Apartman Plus gerekir.</p>
+    @endif
     @php
         $canEdit = $plan->hasPendingInstallments();
         $editing = $canEdit && (request()->boolean('edit') || $errors->any());

@@ -26,8 +26,8 @@ class SubscriberPanelTest extends TestCase
         $this->actingAs($user)->get(route('subscriber.dashboard'))
             ->assertOk()
             ->assertSee('id="first-apartment-setup"', false)
-            ->assertSee('İlk apartmanınızı oluşturun')
-            ->assertSee('Kurulumda sizi neler bekliyor?')
+            ->assertSee('Henüz bir apartmanınız bulunmuyor.')
+            ->assertSee('Apartman Yönetim Hakkınız')
             ->assertSeeText('1 apartman')
             ->assertSee(route('subscriber.apartments.create'), false);
     }
@@ -116,7 +116,7 @@ class SubscriberPanelTest extends TestCase
 
     public function test_existing_managed_apartment_does_not_get_the_first_apartment_prompt(): void
     {
-        $user = User::factory()->withApartmentQuota(2)->create();
+        $user = User::factory()->withApartmentQuota(1)->create();
         $apartment = Apartment::factory()->forUser($user)->create([
             'is_active' => true,
             'setup_completed_at' => now(),
@@ -125,12 +125,16 @@ class SubscriberPanelTest extends TestCase
 
         $this->actingAs($user)->get(route('subscriber.dashboard'))
             ->assertOk()
-            ->assertDontSee('id="first-apartment-setup"', false);
+            ->assertDontSee('id="first-apartment-setup"', false)
+            ->assertSee(route('pricing').'#coklu-apartman-yonetimi', false)
+            ->assertSee('500 TL')
+            ->assertSee('5.000 TL')
+            ->assertDontSee('id="apartment-quota-request-dialog"', false);
     }
 
     public function test_resumable_setup_is_listed_first_with_the_next_step_and_apartment_code(): void
     {
-        $user = User::factory()->withApartmentQuota(3)->create();
+        $user = User::factory()->withMembershipDocuments()->withApartmentQuota(3)->create();
         $ready = Apartment::factory()->forUser($user)->create(['name' => 'A Blok', 'setup_completed_at' => now()]);
         $unfinished = Apartment::factory()->forUser($user)->create([
             'name' => 'Z Blok',
@@ -145,7 +149,10 @@ class SubscriberPanelTest extends TestCase
         $this->actingAs($user)->get(route('subscriber.dashboard'))
             ->assertOk()
             ->assertSeeInOrder(['Z Blok', 'W74G', '3/5 — Kasa oluşturma', 'Kuruluma Devam Et', 'A Blok', 'Apartmanı Yönet'])
-            ->assertSee('1 apartman daha oluşturabilirsiniz.')
+            ->assertSee('1 apartman daha ekleyebilirsiniz.')
+            ->assertSee('2 / 3')
+            ->assertDontSee('Taslak fiyatlar')
+            ->assertSee('Abonelik seçeneklerini incele')
             ->assertSee(route('subscriber.apartments.show', $ready), false);
 
         $this->get(route('subscriber.apartments.show', $unfinished))
@@ -182,7 +189,8 @@ class SubscriberPanelTest extends TestCase
             ->assertDontSee('Yönettiğim apartman')
             ->assertDontSee('Yeni Apartman Oluştur')
             ->assertDontSee('id="first-apartment-setup"', false)
-            ->assertDontSee('sidebar-text">Siparişlerim', false)
+            ->assertSee('sidebar-text">Siparişlerim', false)
+            ->assertSee('sidebar-text">Fatura bilgilerim', false)
             ->assertSee('sidebar-text">Abone Paneli', false)
             ->assertSee('sidebar-text">Hesabım', false);
     }
@@ -193,7 +201,7 @@ class SubscriberPanelTest extends TestCase
 
         $this->actingAs($member)
             ->get(route('subscriber.subscriptions.index'))
-            ->assertForbidden();
+            ->assertOk();
 
         UserSubscription::factory()->create([
             'user_id' => $member->id,
@@ -229,6 +237,44 @@ class SubscriberPanelTest extends TestCase
             ->get(route('subscriber.billing-profiles.index'))
             ->assertOk()
             ->assertSee('Eski Fatura');
+    }
+
+    public function test_members_without_buildings_orders_or_profiles_see_and_can_open_both_commerce_pages(): void
+    {
+        foreach (['user', 'manager'] as $role) {
+            $member = User::factory()->withMembershipDocuments()->create(['role' => $role]);
+            $this->actingAs($member)->get(route('subscriber.dashboard'))->assertOk()
+                ->assertSee('sidebar-text">Siparişlerim', false)
+                ->assertSee('sidebar-text">Fatura bilgilerim', false);
+            $this->get(route('subscriber.subscriptions.index'))->assertOk()
+                ->assertSee('Henüz bir siparişiniz bulunmuyor.');
+            $this->get(route('subscriber.billing-profiles.index'))->assertOk()
+                ->assertSee('Henüz kayıtlı fatura profiliniz yok.');
+            $this->get(route('subscriber.billing-profiles.create'))->assertOk();
+            $this->post(route('subscriber.billing-profiles.store'), [
+                'label' => 'Üyelik fatura profili', 'party_type' => BillingProfile::TYPE_INDIVIDUAL,
+                'legal_name' => 'Test Üye', 'identity_number' => '12345678901', 'address' => 'Test adresi',
+            ])->assertSessionHasNoErrors()->assertRedirect(route('subscriber.billing-profiles.index'));
+            $this->assertSame(1, $member->billingProfiles()->count());
+            $this->assertSame(0, $member->apartments()->count());
+        }
+    }
+
+    public function test_open_commerce_menu_does_not_expose_other_members_records_or_guest_access(): void
+    {
+        $owner = User::factory()->withMembershipDocuments()->create();
+        $profile = $owner->billingProfiles()->create(['label' => 'Gizli Profil', 'party_type' => 'individual',
+            'legal_name' => 'Başka Üye', 'identity_number' => '12345678901', 'address' => 'Test adresi', 'is_active' => true]);
+        $order = UserSubscription::factory()->create(['user_id' => $owner->id, 'order_number' => 'SIP-PRIVATE-999']);
+        $this->get(route('subscriber.subscriptions.index'))->assertRedirect(route('login'));
+        $this->get(route('subscriber.billing-profiles.index'))->assertRedirect(route('login'));
+        $stranger = User::factory()->withMembershipDocuments()->create(['role' => 'user']);
+        $this->actingAs($stranger)->get(route('subscriber.subscriptions.index'))->assertOk()->assertDontSee($order->order_number);
+        $this->get(route('subscriber.subscriptions.receipt', $order))->assertForbidden();
+        $this->get(route('subscriber.billing-profiles.index'))->assertOk()->assertDontSee($profile->label);
+        $this->get(route('subscriber.billing-profiles.edit', $profile))->assertNotFound();
+        $this->patch(route('subscriber.billing-profiles.active', $profile))->assertNotFound();
+        $this->assertTrue($profile->fresh()->is_active);
     }
 
     private function residence(User $member, string $building, string $unitNo): void

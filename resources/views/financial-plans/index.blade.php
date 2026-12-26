@@ -8,10 +8,14 @@
             <h1 class="text-2xl font-bold text-slate-900">Aidat ve Gider Planla</h1>
             <p class="mt-1 text-sm text-slate-500">Aidat, gider ve taksitli borç planlarınızı oluşturun ve takip edin.</p>
         </div>
+        @if ($canAidat || $canExpense || $canAssessment)
         <a id="open-plan-type-picker" href="{{ route('financial-plans.create') }}" aria-haspopup="dialog"
            class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
             Yeni Plan Oluştur
         </a>
+        @else
+            <p class="text-sm text-slate-600">Plan oluşturma ve üretim işlemleri için AidatCep Apartman Plus gerekir. Mevcut planlarınızı inceleyebilirsiniz.</p>
+        @endif
     </div>
 
     @if (session('status'))
@@ -139,7 +143,7 @@
             const content = dialog.querySelector('[data-picker-content]');
             const loading = dialog.querySelector('[data-picker-loading]');
             const error = dialog.querySelector('[data-picker-error]');
-            if (typeof dialog.showModal !== 'function') return;
+            if (!trigger || typeof dialog.showModal !== 'function') return;
 
             trigger.addEventListener('click', async event => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

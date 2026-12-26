@@ -72,7 +72,7 @@ class SubscriptionOrderTest extends TestCase
             ->assertOk()
             ->assertSee('Süreli Apartman')
             ->assertSee('Ücretli')
-            ->assertSee('Paketinizin bitmesine')
+            ->assertSee('Aboneliğinizin bitmesine')
             ->assertSee($expiry->format('d.m.Y'))
             ->assertDontSee('Aylık satın al');
     }

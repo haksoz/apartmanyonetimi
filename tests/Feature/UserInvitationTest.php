@@ -77,10 +77,10 @@ class UserInvitationTest extends TestCase
             ->assertSee('Daveti kabul etmek için ödeme yapmanız gerekmez.')
             ->assertSeeInOrder(['Hesabınızı açın', 'davet@example.com', 'kullanıcısı için bir parola belirleyin.'])
             ->assertDontSee('Davet edilen e-posta')
-            ->assertSee('data-consent-open="membership-dialog"', false)
-            ->assertSee('data-consent-open="privacy-dialog"', false)
-            ->assertSee('Üyelik sözleşmesini okudum, kabul ediyorum.')
-            ->assertSee('Gizlilik ve KVKK aydınlatmasını okudum, kabul ediyorum.');
+            ->assertSee('data-consent-document="membership-dialog"', false)
+            ->assertSee('data-consent-document="privacy-dialog"', false)
+            ->assertSee('Üyelik Sözleşmesi’ni okudum ve kabul ediyorum.')
+            ->assertSee('Gizlilik ve KVKK Aydınlatma Metni’ni okudum.');
 
         $this->post(route('invite.accept', $token), [
             'password' => 'yeni-parola',
@@ -163,7 +163,7 @@ class UserInvitationTest extends TestCase
 
     public function test_a_member_cannot_open_subscriptions_or_create_an_apartment(): void
     {
-        $member = User::factory()->withBankTransfer()->create(['role' => 'user']);
+        $member = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['role' => 'user']);
         $apartment = Apartment::factory()->create(['is_active' => true, 'unit_count' => 8]);
         $apartment->members()->attach($member->id, ['role' => 'member', 'is_active' => true]);
 
@@ -181,7 +181,7 @@ class UserInvitationTest extends TestCase
                 'accept_privacy' => '1',
             ])->assertForbidden();
 
-        $loose = User::factory()->withBankTransfer()->create(['role' => 'user']);
+        $loose = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['role' => 'user']);
 
         $this->actingAs($loose)
             ->post(route('onboarding.store'), [
@@ -199,7 +199,7 @@ class UserInvitationTest extends TestCase
     public function test_a_promoted_owner_can_order_the_next_subscription_without_opening_a_new_apartment(): void
     {
         [$manager, $apartment] = $this->managerApartment();
-        $next = User::factory()->withBankTransfer()->create([
+        $next = User::factory()->withMembershipDocuments()->withBankTransfer()->create([
             'role' => 'user',
             'name' => 'Sonraki Yonetici',
             'activated_at' => now(),
@@ -237,23 +237,7 @@ class UserInvitationTest extends TestCase
         $this->actingAs($next)
             ->get(route('subscriber.subscriptions.create'))
             ->assertOk()
-            ->assertSee('id="legal-consent-prompt"', false)
-            ->assertSee('Üyelik sözleşmesini okudum, kabul ediyorum.');
-
-        $this->actingAs($next)
-            ->get(route('legal.membership.accept'))
-            ->assertOk()
-            ->assertSee('Üyelik sözleşmesini okudum, kabul ediyorum.');
-
-        $this->actingAs($next)
-            ->from(route('subscriber.subscriptions.create'))
-            ->post(route('legal.membership.accept.store'))
-            ->assertSessionHasErrors('accept_membership');
-
-        $this->actingAs($next)
-            ->from(route('subscriber.subscriptions.create'))
-            ->post(route('legal.membership.accept.store'), ['accept_membership' => '1'])
-            ->assertRedirect(route('subscriber.subscriptions.create'));
+            ->assertDontSee('id="legal-consent-prompt"', false);
 
         $this->assertDatabaseHas('legal_acceptances', [
             'user_id' => $next->id,
@@ -301,7 +285,7 @@ class UserInvitationTest extends TestCase
 
     public function test_admin_can_let_a_non_subscriber_create_by_setting_a_quota(): void
     {
-        $user = User::factory()->withBankTransfer()->create(['role' => 'user']);
+        $user = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['role' => 'user']);
         UserQuotaOverride::query()->create([
             'user_id' => $user->id,
             'max_apartments' => 1,
@@ -331,7 +315,7 @@ class UserInvitationTest extends TestCase
 
     public function test_customer_list_defaults_to_commercial_counterparts(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $customer = User::factory()->withBankTransfer()->create(['name' => 'Kayitli Musteri', 'role' => 'manager']);
         $member = User::factory()->withBankTransfer()->create([
             'name' => 'Sadece Uye',
@@ -356,7 +340,7 @@ class UserInvitationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.customers.index'))
             ->assertOk()
-            ->assertSee('Muhataplar')
+            ->assertSee('Yönetim müşterileri')
             ->assertSee('Kayitli Musteri')
             ->assertSee('Bina Yoneticisi')
             ->assertDontSee('Sadece Uye')
@@ -390,7 +374,7 @@ class UserInvitationTest extends TestCase
 
     public function test_admin_cannot_impersonate_an_unactivated_user(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
         $invitee = User::factory()->withBankTransfer()->create([
             'role' => 'user',
             'activated_at' => null,
@@ -404,13 +388,14 @@ class UserInvitationTest extends TestCase
     public function test_missing_kvkk_approval_is_collected_in_a_popup(): void
     {
         $user = User::factory()->withBankTransfer()->create(['role' => 'user']);
+        app(LegalConsent::class)->recordMembership($user, request());
 
         $this->actingAs($user)
             ->get(route('profile.edit'))
             ->assertOk()
             ->assertSee('id="legal-consent-prompt"', false)
-            ->assertSee('Gizlilik ve KVKK aydınlatmasını okudum, kabul ediyorum.')
-            ->assertDontSee('Üyelik sözleşmesini okudum, kabul ediyorum.');
+            ->assertSee('Gizlilik ve KVKK Aydınlatma Metni’ni okudum.')
+            ->assertDontSee('Üyelik Sözleşmesi’ni okudum ve kabul ediyorum.');
 
         $this->actingAs($user)
             ->from(route('profile.edit'))
@@ -433,7 +418,7 @@ class UserInvitationTest extends TestCase
      */
     private function managerApartment(): array
     {
-        $manager = User::factory()->withBankTransfer()->create(['role' => 'manager']);
+        $manager = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['role' => 'manager']);
         $apartment = Apartment::factory()->forUser($manager)->create([
             'name' => 'Davet Apartmani',
             'unit_count' => 10,

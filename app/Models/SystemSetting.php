@@ -11,10 +11,20 @@ class SystemSetting extends Model
         'trial_duration_months',
         'fallback_package_id',
         'subscription_tax_rate',
+        'multi_management_sales_enabled',
+        'multi_management_monthly_price',
+        'multi_management_yearly_price',
+        'additional_apartment_monthly_price',
+        'additional_apartment_yearly_price',
     ];
 
     protected $casts = [
         'subscription_tax_rate' => 'decimal:2',
+        'multi_management_sales_enabled' => 'boolean',
+        'multi_management_monthly_price' => 'decimal:2',
+        'multi_management_yearly_price' => 'decimal:2',
+        'additional_apartment_monthly_price' => 'decimal:2',
+        'additional_apartment_yearly_price' => 'decimal:2',
         'registration_enabled' => 'boolean',
     ];
 

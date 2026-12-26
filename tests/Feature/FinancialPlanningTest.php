@@ -545,7 +545,7 @@ class FinancialPlanningTest extends TestCase
         [$user, $apartment] = $this->setupApartment();
         $this->withSession([CurrentApartment::SESSION_KEY => $apartment->id])->actingAs($user);
         $this->get(route('assessment-plans.create'))->assertOk()
-            ->assertSee('<option value="aidat"', false)->assertSee('Daire Sakini Borcu')
+            ->assertSee('<option value="aidat"', false)->assertSee('Aidat ve Kullanım Borcu')
             ->assertSee('Borç kime yazılır?')
             ->assertSeeText('İlgili dönemde dairede kiracı varsa borç kiracıya, yoksa kat malikine yazılır.')
             ->assertDontSee('<option value="masraf_yansitma"', false)
@@ -1644,7 +1644,7 @@ class FinancialPlanningTest extends TestCase
             ->assertSeeInOrder(['Plan Bilgileri', 'Aylık Dağıtılacak Tutar', '1.000,00 ₺', 'Dağıtım Yöntemi', 'Oluşturma', 'Son Ödeme',
                 'Daire Başına Aylık Aidat', 'Örnek hesap · Aralık 2026', '2 daire', '500,00 ₺', 'Plan Ayları',
                 'Dönem', 'Durum', 'Planlanan Oluşturma', 'Borç / Daire', 'İşlem'])
-            ->assertSeeTextInOrder(['Borç kime yazılır?', 'Dönemde kiracı varsa borç kiracıya, yoksa kat malikine yazılır.', 'Borç Türü', 'Daire Sakini Borcu', 'Kategori', 'Genel Aidat'])
+            ->assertSeeTextInOrder(['Borç kime yazılır?', 'Dönemde kiracı varsa borç kiracıya, yoksa kat malikine yazılır.', 'Borç Türü', 'Aidat ve Kullanım Borcu', 'Kategori', 'Genel Aidat'])
             ->assertDontSee('id="monthly_amount"', false);
         $this->get(route('due-plans.index', ['year' => 2026, 'edit' => 1]))->assertOk()
             ->assertSee('id="monthly_amount"', false)->assertSee('İptal')
@@ -2057,7 +2057,7 @@ class FinancialPlanningTest extends TestCase
         $this->actingAs($user)->withSession([CurrentApartment::SESSION_KEY => $apartment->id]);
         $payload = $this->assessmentPayload(['due_type' => 'aidat', 'category_mode' => 'new', 'category_name' => 'Daire İçi Su',
             'start_period' => '2026-11', 'installment_count' => 1, 'allow_malik_payi' => 1, 'expense_relations' => ['malik_payi']]);
-        $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk()->assertSee('Daire Sakini Borcu')->assertSee('Daire Sakini Gideri');
+        $preview = $this->post(route('assessment-plans.store'), $payload)->assertOk()->assertSee('Aidat ve Kullanım Borcu')->assertSee('Aidat ve Kullanım Gideri');
         $this->assertDatabaseMissing('categories', ['name' => 'Daire İçi Su']);
         $this->post(route('assessment-plans.confirm'), ['confirmation_token' => $preview->viewData('token')])->assertRedirect();
         $plan = AssessmentPlan::firstOrFail();

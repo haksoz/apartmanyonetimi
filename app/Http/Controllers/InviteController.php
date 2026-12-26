@@ -14,8 +14,6 @@ use Illuminate\Validation\ValidationException;
 
 class InviteController extends Controller
 {
-    private const MEMBERSHIP_REQUIRED = 'Devam etmek için üyelik sözleşmesini kabul edin.';
-
     public function show(string $token)
     {
         $invitation = UserInvitation::findValid($token);
@@ -33,6 +31,7 @@ class InviteController extends Controller
             'apartment' => $invitation?->account?->apartment,
             'requiresLogin' => $requiresLogin,
             'canAccept' => ! $requiresLogin || auth()->id() === $existingUser->id,
+            'consentUser' => $existingUser,
         ]);
     }
 
@@ -56,14 +55,11 @@ class InviteController extends Controller
 
         $validated = $request->validate([
             'password' => $requiresLogin ? ['nullable'] : ['required', 'string', 'min:8', 'confirmed'],
-            ...($requiresLogin ? [] : ['accept_membership' => ['accepted']]),
-            'accept_privacy' => ['accepted'],
-        ], [
-            'accept_membership.accepted' => self::MEMBERSHIP_REQUIRED,
-            'accept_privacy.accepted' => 'Devam etmek için gizlilik ve KVKK aydınlatmasını kabul edin.',
         ]);
+        $consent = app(LegalConsent::class);
+        $documents = $consent->validateMembershipDocuments($request, $existingUser);
 
-        $user = DB::transaction(function () use ($invitation, $token, $validated, $request) {
+        $user = DB::transaction(function () use ($invitation, $token, $validated, $request, $consent, $documents) {
             $account = $invitation->account_id
                 ? Account::query()->lockForUpdate()->find($invitation->account_id)
                 : null;
@@ -86,9 +82,6 @@ class InviteController extends Controller
                 if (empty($validated['password'])) {
                     throw ValidationException::withMessages(['password' => 'Parolanızı belirleyin.']);
                 }
-                if (empty($validated['accept_membership'])) {
-                    throw ValidationException::withMessages(['accept_membership' => self::MEMBERSHIP_REQUIRED]);
-                }
                 $user ??= new User([
                     'name' => $account->name,
                     'email' => $locked->email,
@@ -96,7 +89,6 @@ class InviteController extends Controller
                     'role' => 'user',
                 ]);
                 $user->fill(['password' => $validated['password'], 'activated_at' => now()])->save();
-                app(LegalConsent::class)->recordMembership($user, $request);
             }
 
             if ($account) {
@@ -106,7 +98,7 @@ class InviteController extends Controller
                 }
             }
             $locked->update(['user_id' => $user->id, 'accepted_at' => now(), 'shareable_token' => null]);
-            app(LegalConsent::class)->recordPrivacy($user, $request);
+            $consent->recordMembershipDocuments($user, $request, $documents);
 
             return $user;
         });

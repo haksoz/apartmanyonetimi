@@ -40,6 +40,10 @@ class DuePlanController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        if (! \App\Support\FeatureGate::allows($apartment, 'auto_dues') && $plans->isEmpty()) {
+            return redirect()->route('financial-plans.index');
+        }
+
         $selectedYear = (int) $request->input('year', $plans->first()?->plan_year ?? now()->year);
 
         $request->validate(['plan_id' => ['nullable', 'integer', 'min:1']]);

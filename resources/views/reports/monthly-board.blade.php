@@ -14,12 +14,12 @@
             <p class="mt-1 text-sm text-slate-500">Seçilen ayların borçlarını ve ödeme durumunu bugün itibarıyla görüntüleyin.</p>
         </div>
         <div class="flex flex-wrap justify-end gap-2">
-            <a href="{{ route('reports.monthly-board.export', ['type'=>'excel', 'month'=>$month, 'month_end'=>$monthEnd, 'due_type'=>$reportDueType, 'hide_account_type'=>(int) $hideAccountType, 'hide_account_names'=>(int) $hideAccountNames, 'only_period_residents'=>(int) $onlyPeriodResidents]) }}"
+            <a href="{{ route('reports.monthly-board.export', ['type'=>'excel', 'month'=>$month, 'month_end'=>$monthEnd, 'due_type'=>$reportDueType, 'hide_account_type'=>(int) $hideAccountType, 'hide_account_names'=>(int) $hideAccountNames, 'account_scope'=>$accountScope]) }}"
                class="flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 Excel
             </a>
-            <a href="{{ route('reports.monthly-board.export', ['type'=>'pdf', 'month'=>$month, 'month_end'=>$monthEnd, 'due_type'=>$reportDueType, 'hide_account_type'=>(int) $hideAccountType, 'hide_account_names'=>(int) $hideAccountNames, 'only_period_residents'=>(int) $onlyPeriodResidents]) }}"
+            <a href="{{ route('reports.monthly-board.export', ['type'=>'pdf', 'month'=>$month, 'month_end'=>$monthEnd, 'due_type'=>$reportDueType, 'hide_account_type'=>(int) $hideAccountType, 'hide_account_names'=>(int) $hideAccountNames, 'account_scope'=>$accountScope]) }}"
                class="flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 PDF
@@ -34,8 +34,8 @@
             <div class="col-span-2 min-w-0 sm:col-span-1">
                 <label for="board-audience" class="mb-1 block text-xs text-slate-500">Tablo</label>
                 <select name="due_type" id="board-audience" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto">
-                    <option value="aidat" @selected($reportDueType === 'aidat')>Daire Sakini Borç Tablosu</option>
-                    <option value="malik_payi" @selected($reportDueType === 'malik_payi')>Kat Maliki Borç Tablosu</option>
+                    <option value="aidat" @selected($reportDueType === 'aidat')>Aidat ve Kullanım Borçları</option>
+                    <option value="malik_payi" @selected($reportDueType === 'malik_payi')>Kat Maliki Borçları</option>
                 </select>
             </div>
             <div id="board-period-control" class="min-w-0 transition-opacity">
@@ -61,14 +61,13 @@
                        class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400">
                 <span>Hesap adlarını gizle</span>
             </label>
-            @if($reportDueType === 'aidat')
-                <label class="col-span-2 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 sm:col-span-1">
-                    <input type="hidden" name="only_period_residents" value="0">
-                    <input type="checkbox" name="only_period_residents" value="1" @checked($onlyPeriodResidents)
-                           class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400">
-                    <span>Sadece Dönem Sakinleri</span>
-                </label>
-            @endif
+            <div class="col-span-2 min-w-0 sm:col-span-1">
+                <label for="board-account-scope" class="mb-1 block text-xs text-slate-500">Hesap kapsamı</label>
+                <select name="account_scope" id="board-account-scope" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto sm:text-sm">
+                    <option value="period" @selected($accountScope === 'period')>Yalnızca döneme uygun hesaplar</option>
+                    <option value="with_past_debt" @selected($accountScope === 'with_past_debt')>Borcu bulunan geçmiş hesaplar da dahil</option>
+                </select>
+            </div>
             <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Görüntüle</button>
         </div>
     </form>
@@ -80,8 +79,7 @@
         $pastRemainingAll = 0;
         $selectedAmountAll = 0;
         $remainingAll = 0;
-        foreach($accounts as $account) {
-            $data = $accountData[$account->id];
+        foreach ($accountData as $data) {
             $totalBorç   += $data['selectedAmount'];
             $totalÖdenen += $data['paid'];
             $pastRemainingAll += $data['pastRemaining'];
@@ -99,11 +97,13 @@
         $paidCount = 0;
         $pendingCount = 0;
         $partialCount = 0;
-        foreach($accounts as $account) {
-            $data = $accountData[$account->id];
-            if($data['remaining'] == 0 && $data['selectedAmount'] + $data['pastRemaining'] > 0) $paidCount++;
-            elseif($data['paid'] > 0) $partialCount++;
-            elseif($data['remaining'] > 0) $pendingCount++;
+        $rowsByAccount = $rows->filter(fn ($row) => $row['account'])->groupBy('account.id');
+        foreach ($rowsByAccount as $accountRows) {
+            $balances = $accountRows->map(fn ($row) => $accountData[$row['key']]);
+            $remaining = $balances->sum('remaining');
+            if($remaining == 0 && $balances->sum('selectedAmount') + $balances->sum('pastRemaining') > 0) $paidCount++;
+            elseif($balances->sum('paid') > 0) $partialCount++;
+            elseif($remaining > 0) $pendingCount++;
         }
     @endphp
 
@@ -152,11 +152,18 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse($accounts as $account)
-                        @php $data = $accountData[$account->id]; @endphp
+                    @forelse($rows as ['unit' => $unit, 'account' => $account, 'key' => $rowKey])
+                        @if(!$account)
+                            <tr>
+                                <td class="px-4 py-3">{{ $unit->unit_no }}</td>
+                                <td colspan="{{ count($reportMonths) + ($hideAccountNames ? 2 : 3) }}" class="px-4 py-3 text-slate-500">Döneme uygun hesap bulunamadı</td>
+                            </tr>
+                            @continue
+                        @endif
+                        @php $data = $accountData[$rowKey]; @endphp
                         <tr class="hover:bg-slate-50">
                             <td class="px-4 py-3 font-bold text-slate-800">
-                                {{ $account->unit?->unit_no }}
+                                {{ $unit->unit_no }}
                                 @unless($hideAccountType)
                                     <span class="ml-1 text-[10px] font-normal text-slate-500">({{ $account->type_label }})</span>
                                 @endunless
@@ -168,7 +175,7 @@
                             @endunless
                             <td class="px-4 py-3 text-right text-slate-700">{{ $data['pastRemaining'] > 0 ? number_format($data['pastRemaining'], 2, ',', '.') . ' ₺' : '—' }}</td>
                             @foreach($reportMonths as $key)
-                                @php $cell = $monthlyData[$account->id][$key]; @endphp
+                                @php $cell = $monthlyData[$rowKey][$key]; @endphp
                                 <td class="px-4 py-3 text-right align-top whitespace-nowrap tabular-nums">
                                     @if($cell['amount'] > 0)
                                         <span class="block text-slate-700">{{ number_format($cell['amount'], 2, ',', '.') }} ₺</span>

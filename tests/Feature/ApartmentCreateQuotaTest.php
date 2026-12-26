@@ -10,6 +10,8 @@ use App\Models\UserSubscription;
 use App\Support\CurrentApartment;
 use App\Support\UserApartmentQuota;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ApartmentCreateQuotaTest extends TestCase
@@ -18,7 +20,7 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_creation_succeeds_when_the_active_count_is_under_the_limit(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $this->limit($user, 2);
 
         $this->postCreate($user)->assertRedirect();
@@ -40,7 +42,7 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_onboarding_can_create_the_first_apartment_under_the_limit(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $this->limit($user, 2);
 
         $this->actingAs($user)->post(route('onboarding.store'), [
@@ -56,7 +58,7 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_creation_is_blocked_when_the_active_count_reaches_the_limit(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $this->limit($user, 2);
         $this->apartment($user, true, 'free');
         $kept = $this->apartment($user, true, 'paid');
@@ -82,12 +84,12 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_inactive_apartments_and_other_memberships_do_not_fill_the_quota(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $this->limit($user, 2);
         $this->apartment($user, true, 'free');
         $this->apartment($user, false, 'paid');
 
-        $otherOwner = User::factory()->create();
+        $otherOwner = User::factory()->withMembershipDocuments()->create();
         $other = $this->apartment($otherOwner, true, 'free');
         $other->members()->attach($user->id, ['role' => 'member', 'is_active' => true]);
 
@@ -98,8 +100,8 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_admin_can_raise_and_lower_the_limit_without_closing_apartments(): void
     {
-        $admin = User::factory()->admin()->create();
-        $user = User::factory()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $this->limit($user, 1);
         $apartment = $this->apartment($user, true, 'free');
 
@@ -122,9 +124,9 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_positive_limit_promotes_a_member_without_changing_apartment_membership(): void
     {
-        $admin = User::factory()->admin()->create();
-        $member = User::factory()->create(['role' => User::ROLE_RESIDENT, 'activated_at' => now()]);
-        $owner = User::factory()->create();
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
+        $member = User::factory()->withMembershipDocuments()->create(['role' => User::ROLE_RESIDENT, 'activated_at' => now()]);
+        $owner = User::factory()->withMembershipDocuments()->create();
         $apartment = $this->apartment($owner, true, 'free');
         $apartment->members()->attach($member->id, ['role' => 'member', 'is_active' => true]);
 
@@ -154,8 +156,8 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_zero_limit_does_not_promote_a_member(): void
     {
-        $admin = User::factory()->admin()->create();
-        $member = User::factory()->create(['role' => User::ROLE_RESIDENT]);
+        $admin = User::factory()->withMembershipDocuments()->admin()->create();
+        $member = User::factory()->withMembershipDocuments()->create(['role' => User::ROLE_RESIDENT]);
 
         $this->actingAs($admin)
             ->patch(route('admin.customers.quota.update', $member), ['max_apartments' => 0])
@@ -167,7 +169,7 @@ class ApartmentCreateQuotaTest extends TestCase
 
     public function test_setup_renewal_can_open_a_new_apartment_while_the_quota_is_full(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withMembershipDocuments()->create();
         $this->limit($user, 1);
         $apartment = Apartment::factory()->forUser($user)->create([
             'name' => 'Ücretli Apartman',
@@ -222,7 +224,7 @@ class ApartmentCreateQuotaTest extends TestCase
     public function test_users_without_a_defined_limit_cannot_create_even_with_an_open_request(): void
     {
         foreach (['user', User::ROLE_MANAGER] as $role) {
-            $user = User::factory()->create(['role' => $role]);
+            $user = User::factory()->withMembershipDocuments()->create(['role' => $role]);
             $this->actingAs($user)->withSession(['open_apartment_requested' => true]);
             $this->assertFalse(app(UserApartmentQuota::class)->canCreate($user));
             $this->actingAs($user)->post(route('apartments.store'), [
@@ -235,9 +237,9 @@ class ApartmentCreateQuotaTest extends TestCase
                 'accept_resident_data' => 1, 'accept_privacy' => 1,
             ])->assertSessionHasErrors('name');
             try {
-                \Illuminate\Support\Facades\DB::transaction(fn () => app(UserApartmentQuota::class)->assertCanCreate($user));
+                DB::transaction(fn () => app(UserApartmentQuota::class)->assertCanCreate($user));
                 $this->fail('Limit olmadan oluşturma kontrolü geçmemeli.');
-            } catch (\Illuminate\Validation\ValidationException $exception) {
+            } catch (ValidationException $exception) {
                 $this->assertArrayHasKey('name', $exception->errors());
             }
             $this->assertSame(0, $user->ownedApartments()->count());

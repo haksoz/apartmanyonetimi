@@ -17,6 +17,7 @@
             <input id="contract-title" name="title" required maxlength="255" value="{{ old('title', $contract->title) }}" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2">
             <label for="contract-body" class="mt-5 block text-sm font-semibold text-slate-700">Sözleşme metni</label>
             <p class="mt-1 text-xs text-slate-500">Düz metin kullanın. Paragraflar ve satır sonları korunur.</p>
+            <p class="mt-1 text-xs text-slate-500">Sürüm ve yayın tarihi sistem tarafından metnin üzerinde gösterilir; metne ayrıca yazmayın. Şirket bilgileri gibi köşeli parantezli örnek alanları kendiniz doldurun; bunlar otomatik değiştirilmez.</p>
             <textarea id="contract-body" name="body" required maxlength="200000" rows="22" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm leading-relaxed">{{ old('body', $contract->body) }}</textarea>
             <label for="contract-note" class="mt-5 block text-sm font-semibold text-slate-700">Değişiklik notu</label>
             <textarea id="contract-note" name="change_note" maxlength="2000" rows="2" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('change_note', $contract->change_note) }}</textarea>

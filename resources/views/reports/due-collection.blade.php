@@ -37,7 +37,7 @@
         <div>
             <label class="block text-xs text-slate-500 mb-1">Borç Türü</label>
             <select name="due_type" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
-                <option value="aidat" @selected($filterDueType === 'aidat')>Daire Sakini Borçları</option>
+                <option value="aidat" @selected($filterDueType === 'aidat')>Aidat ve Kullanım Borçları</option>
                 <option value="malik_payi" @selected($filterDueType === 'malik_payi')>Kat Maliki Borçları</option>
             </select>
         </div>
@@ -50,6 +50,9 @@
             </select>
         </div>
         <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Filtrele</button>
+        <p class="w-full border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-600">
+            Her ay sütunu, o ay kaydedilen borçların ödeme durumunu gösterir. Ödeme başka bir ayda yapılsa da borç aynı sütunda kalır.
+        </p>
     </form>
     @endif
 
@@ -64,6 +67,9 @@
 
     {{-- Matris Tablosu --}}
     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <h2 class="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-900">
+            {{ $reportSubtitle }}
+        </h2>
         <div class="overflow-x-auto">
             <table class="text-xs w-full">
                 <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider">

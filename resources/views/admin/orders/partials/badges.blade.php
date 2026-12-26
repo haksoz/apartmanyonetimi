@@ -31,3 +31,6 @@
 @endphp
 <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $orderBadge }}">Sipariş: {{ $orderStatusLabel }}</span>
 <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $paymentBadge }}">Ödeme: {{ $paymentStatusLabel }}</span>
+@if ($order->has_payment_review || $order->paymentAttempts->contains('review_required', true))
+    <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Ödeme incelemesi gerekli</span>
+@endif

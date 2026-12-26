@@ -9,9 +9,9 @@
             <div class="flex items-center gap-2 text-sm text-slate-400 mb-1">
                 <a href="{{ route('reports.index') }}" class="hover:text-slate-600">Raporlar</a>
                 <span>/</span>
-                <span class="text-slate-600">Bütçe Raporu</span>
+                <span class="text-slate-600">Yıllık Gider Dağılımı</span>
             </div>
-            <h1 class="text-2xl font-bold text-slate-950">Bütçe Raporu</h1>
+            <h1 class="text-2xl font-bold text-slate-950">Yıllık Gider Dağılımı</h1>
             <p class="mt-1 text-sm text-slate-500">{{ $apartment->name }} — {{ $year }}</p>
         </div>
         <div class="flex flex-wrap justify-end gap-2">
@@ -43,12 +43,6 @@
     </form>
     @endif
 
-    {{-- Bilgi Notu --}}
-    <div class="mb-5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700 flex items-start gap-2">
-        <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span>Bu rapor şu an yalnızca gerçekleşen giderleri göstermektedir. Bütçe tanımlaması özelliği ilerleyen sürümlerde eklenecektir.</span>
-    </div>
-
     {{-- Özet --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-5">
@@ -67,7 +61,7 @@
                 <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
                     <tr>
                         <th class="px-4 py-3 text-left font-semibold">Kategori</th>
-                        <th class="px-4 py-3 text-right font-semibold">Gerçekleşen (₺)</th>
+                        <th class="px-4 py-3 text-right font-semibold">Gerçekleşen Gider</th>
                         <th class="px-4 py-3 text-right font-semibold">Pay %</th>
                         <th class="px-4 py-3 text-left font-semibold w-48">Dağılım</th>
                     </tr>

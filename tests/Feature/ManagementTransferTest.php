@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\Apartment;
 use App\Models\BillingProfile;
+use App\Models\LegalAcceptance;
 use App\Models\ManagementOffer;
 use App\Models\Subscription;
 use App\Models\SubscriptionItem;
@@ -26,10 +27,10 @@ class ManagementTransferTest extends TestCase
 
     public function test_former_manager_keeps_linked_owner_or_tenant_portal_without_management_rights(): void
     {
-        foreach ([\App\Models\Account::TYPE_OWNER, \App\Models\Account::TYPE_TENANT] as $type) {
+        foreach ([Account::TYPE_OWNER, Account::TYPE_TENANT] as $type) {
             [$old, $next, $apartment] = $this->building();
-            $unit = \App\Models\Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '1']);
-            $account = \App\Models\Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
+            $unit = Unit::create(['apartment_id' => $apartment->id, 'unit_no' => '1']);
+            $account = Account::create(['apartment_id' => $apartment->id, 'unit_id' => $unit->id,
                 'user_id' => $old->id, 'name' => 'Eski yöneticinin dairesi', 'type' => $type, 'is_active' => true]);
             $this->accept($next, $this->offer($old, $next, $apartment))->assertSessionHasNoErrors();
             $membership = $apartment->members()->whereKey($old->id)->first()->pivot;
@@ -51,8 +52,8 @@ class ManagementTransferTest extends TestCase
     public function test_matching_email_without_a_linked_portal_account_does_not_keep_old_management_access(): void
     {
         [$old, $next, $apartment] = $this->building();
-        \App\Models\Account::create(['apartment_id' => $apartment->id, 'name' => 'Bağlanmamış hesap',
-            'type' => \App\Models\Account::TYPE_TENANT, 'email' => $old->email, 'is_active' => true]);
+        Account::create(['apartment_id' => $apartment->id, 'name' => 'Bağlanmamış hesap',
+            'type' => Account::TYPE_TENANT, 'email' => $old->email, 'is_active' => true]);
         $this->accept($next, $this->offer($old, $next, $apartment))->assertSessionHasNoErrors();
         $this->assertFalse((bool) $apartment->members()->whereKey($old->id)->first()->pivot->is_active);
         $this->assertFalse(app(CurrentApartment::class)->hasAvailableFor($old));
@@ -90,7 +91,7 @@ class ManagementTransferTest extends TestCase
             'name' => $next->name,
             'is_active' => true,
         ]);
-        $extra = User::factory()->create();
+        $extra = User::factory()->withMembershipDocuments()->create();
         $apartment->members()->attach($extra->id, ['role' => 'owner', 'is_active' => true]);
         $other = Apartment::factory()->forUser($old)->create();
         $other->members()->attach($old->id, ['role' => 'owner', 'is_active' => true]);
@@ -154,11 +155,12 @@ class ManagementTransferTest extends TestCase
         $this->assertDatabaseCount('user_subscriptions', 0);
     }
 
-    public function test_rejection_or_failed_legal_consent_keeps_the_old_manager(): void
+    public function test_missing_membership_document_does_not_transfer_management_or_prevent_rejection(): void
     {
         [$old, $next, $apartment] = $this->building();
         $offer = $this->offer($old, $next, $apartment);
-        $this->actingAs($next)->post(route('management-offers.accept', $offer))->assertSessionHasErrors('accept_resident_data');
+        LegalAcceptance::where('user_id', $next->id)->where('document_key', 'privacy')->delete();
+        $this->actingAs($next)->post(route('management-offers.accept', $offer))->assertSessionHasErrors('accept_privacy');
         $this->assertSame([$old->id], $apartment->managers()->pluck('users.id')->all());
         $this->post(route('management-offers.reject', $offer))->assertSessionHasNoErrors();
         $this->assertSame([$old->id], $apartment->managers()->pluck('users.id')->all());
@@ -179,7 +181,7 @@ class ManagementTransferTest extends TestCase
     public function test_other_pending_offers_are_invalidated_and_cannot_take_the_building_back(): void
     {
         [$old, $next, $apartment] = $this->building();
-        $third = User::factory()->create();
+        $third = User::factory()->withMembershipDocuments()->create();
         $apartment->members()->attach($third->id, ['role' => 'member', 'is_active' => true]);
         $offer = $this->offer($old, $next, $apartment);
         $otherOffer = $this->offer($old, $third, $apartment);
@@ -229,8 +231,8 @@ class ManagementTransferTest extends TestCase
 
     private function building(): array
     {
-        $old = User::factory()->withBankTransfer()->create(['role' => 'manager']);
-        $next = User::factory()->withBankTransfer()->create(['role' => 'user']);
+        $old = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['role' => 'manager']);
+        $next = User::factory()->withMembershipDocuments()->withBankTransfer()->create(['role' => 'user']);
         $apartment = Apartment::factory()->forUser($old)->create(['unit_count' => 8]);
         $apartment->members()->attach($old->id, ['role' => 'owner', 'is_active' => true]);
         $apartment->members()->attach($next->id, ['role' => 'member', 'is_active' => true]);

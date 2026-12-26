@@ -7,6 +7,7 @@ use App\Models\Feature;
 use App\Models\PriceBand;
 use App\Models\PriceCampaign;
 use App\Models\SystemSetting;
+use App\Support\FeatureCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -17,12 +18,14 @@ class AdminCommercialController extends Controller
         $bands = PriceBand::query()->orderBy('sort_order')->get();
         $campaigns = PriceCampaign::query()->with('band')->latest()->get();
         $features = Feature::query()->orderBy('name')->get();
+        $featureGroups = FeatureCatalog::groups($features);
+        $unmanagedFeatures = $features->reject(fn ($feature) => FeatureCatalog::configurable($feature->key));
         $settings = SystemSetting::query()->firstOrCreate([], [
             'trial_duration_months' => 2,
             'subscription_tax_rate' => 20,
-        ]);
+        ])->refresh();
 
-        return view('admin.commercial.index', compact('bands', 'campaigns', 'features', 'settings'));
+        return view('admin.commercial.index', compact('bands', 'campaigns', 'features', 'settings', 'featureGroups', 'unmanagedFeatures'));
     }
 
     public function updateTax(Request $request)
@@ -35,6 +38,9 @@ class AdminCommercialController extends Controller
 
         return $this->saved($request, 'commercial-tax');
     }
+
+    public function updateManagementSales(Request $request) { abort(410, 'Kapasite ürünü satıştan kaldırıldı.'); }
+    public function updateManagementPrices(Request $request) { abort(410, 'Kapasite ürünü satıştan kaldırıldı.'); }
 
     public function updateBand(Request $request, PriceBand $band)
     {
@@ -80,6 +86,7 @@ class AdminCommercialController extends Controller
 
     public function updateFeature(Request $request, Feature $feature)
     {
+        abort_unless(FeatureCatalog::configurable($feature->key), 422, 'Bu özelliğin ürün erişim kontrolü henüz tanımlı değil.');
         $validated = $request->validate([
             'access' => ['required', Rule::in([Feature::ACCESS_FREE, Feature::ACCESS_PAID])],
         ]);

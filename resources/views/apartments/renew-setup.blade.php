@@ -67,9 +67,6 @@
                     </label>
                 </div>
             @enderror
-            <div id="resident-consent">
-                @include('partials.accept-resident-data')
-            </div>
             <div>
                 <label class="text-sm font-medium text-slate-700">Daire Hesaplarının Açılış Tarihi</label>
                 <input type="date" name="account_opening_date" value="{{ old('account_opening_date', now()->toDateString()) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" required>

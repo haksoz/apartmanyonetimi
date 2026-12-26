@@ -19,6 +19,66 @@ class SubscriptionCheckout
 {
     public function __construct(private PriceQuote $prices) {}
 
+    // The caller holds the purchaser's row lock until the order and payment attempt are saved.
+    public function openMultiApartmentPending(User $user, string $period, string $paymentMethod, BillingProfile $billingProfile, ?string $receiptPath = null, ?string $reference = null): UserSubscription
+    {
+        if (! MultiApartmentManagement::salesEnabled()) {
+            throw ValidationException::withMessages(['product_code' => 'AidatCep Çoklu Yönetim şu anda satışa kapalı.']);
+        }
+
+        if (! in_array($paymentMethod, MultiApartmentManagement::paymentMethods($user), true)) {
+            throw ValidationException::withMessages(['payment_method' => 'Seçilen ödeme yöntemi hesabınız için kullanılamıyor.']);
+        }
+
+        $blocked = MultiApartmentManagement::orders($user)->withTrashed()
+            ->where(fn ($query) => $query->where('status', UserSubscription::STATUS_PENDING)
+                ->orWhereHas('paymentAttempts', fn ($attempts) => $attempts
+                    ->whereIn('status', ['pending', 'unknown'])->orWhere('review_required', true)))
+            ->exists();
+        if ($blocked) {
+            throw ValidationException::withMessages(['payment_method' => 'Önceki AidatCep Çoklu Yönetim siparişinizin ödeme sonucu bekleniyor.']);
+        }
+
+        $quote = MultiApartmentManagement::quote($period);
+        $label = UserSubscription::PRODUCT_LABELS[UserSubscription::PRODUCT_MULTI_APARTMENT];
+        $record = Subscription::firstOrCreate([
+            'user_id' => $user->id,
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
+        ], ['status' => Subscription::STATUS_ACTIVE, 'started_at' => now()]);
+        $order = UserSubscription::create([
+            'subscription_id' => $record->id,
+            'order_number' => $paymentMethod === 'havale' ? $this->orderNumber() : null,
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
+            'user_id' => $user->id,
+            'package_id' => $this->carrierPackageId(),
+            'period' => $period,
+            'price' => $quote['amount'],
+            'net_amount' => $quote['net_amount'],
+            'tax_rate' => $quote['tax_rate'],
+            'tax_amount' => $quote['tax_amount'],
+            'started_at' => now(),
+            'is_active' => false,
+            'is_trial' => false,
+            'status' => UserSubscription::STATUS_PENDING,
+            'payment_method' => $paymentMethod,
+            'receipt_path' => $receiptPath,
+            'receipt_reference' => $reference,
+        ] + $billingProfile->orderSnapshot());
+        $order->items()->create([
+            'apartment_subscription_id' => $record->id,
+            'apartment_name' => $label,
+            'unit_count' => 0,
+            'band_label' => $label,
+            'band_min_units' => 0,
+            ...$quote,
+            'currency' => 'TRY',
+            'plan' => SubscriptionItem::PLAN_PAID,
+            'status' => SubscriptionItem::STATUS_PENDING,
+        ]);
+
+        return $order;
+    }
+
     public function openPending(User $user, Collection $apartments, string $period, string $paymentMethod, BillingProfile $billingProfile, ?string $receiptPath = null, ?string $reference = null): UserSubscription
     {
         return DB::transaction(function () use ($user, $apartments, $period, $paymentMethod, $billingProfile, $receiptPath, $reference) {
@@ -111,6 +171,7 @@ class SubscriptionCheckout
         $linkedIds = collect($records)->pluck('id')->unique()->values();
 
         $subscription = UserSubscription::create([
+            'product_code' => UserSubscription::PRODUCT_APARTMENT,
             'order_number' => $paymentMethod === 'kredi_kartı' ? null : $this->orderNumber(),
             'user_id' => $user->id,
             'subscription_id' => $linkedIds->count() === 1 ? $linkedIds->first() : null,
@@ -191,18 +252,40 @@ class SubscriptionCheckout
 
     private function activateLocked(UserSubscription $subscription): void
     {
+        if ($subscription->product_code === UserSubscription::PRODUCT_MULTI_APARTMENT) {
+            $anchor = MultiApartmentManagement::orders($subscription->user)->active()
+                ->where('status', UserSubscription::STATUS_ACTIVE)->where('expires_at', '>', now())->max('expires_at');
+            $start = $anchor ? Carbon::parse($anchor) : now();
+            $localStart = $start->copy()->timezone('Europe/Istanbul');
+            $end = SubscriptionPeriod::endOfDay($subscription->period === 'yearly' ? $localStart->addYearNoOverflow() : $localStart->addMonthNoOverflow());
+            $subscription->update([
+                'status' => UserSubscription::STATUS_ACTIVE,
+                'is_active' => true,
+                'checkout_abandoned_at' => null,
+                'started_at' => $start,
+                'expires_at' => $end,
+            ]);
+            $subscription->items()->update([
+                'status' => SubscriptionItem::STATUS_ACTIVE,
+                'started_at' => $start,
+                'expires_at' => $end,
+            ]);
+
+            return;
+        }
+
         $apartmentIds = $subscription->items()->pluck('apartment_id');
         $anchor = SubscriptionItem::query()
             ->whereIn('apartment_id', $apartmentIds)
-            ->where('plan', SubscriptionItem::PLAN_PAID)
-            ->where('status', SubscriptionItem::STATUS_ACTIVE)
+            ->plusPeriod()
             ->where('expires_at', '>', now())
             ->max('expires_at');
 
+        Apartment::query()->whereIn('id', $apartmentIds)->whereNull('plus_first_used_at')->update(['plus_first_used_at' => now()]);
+
         $startedAt = $anchor ? Carbon::parse($anchor) : now();
-        $expiresAt = $subscription->period === 'yearly'
-            ? $startedAt->copy()->addYear()
-            : $startedAt->copy()->addMonth();
+        $localStart = $startedAt->copy()->timezone('Europe/Istanbul');
+        $expiresAt = SubscriptionPeriod::endOfDay($subscription->period === 'yearly' ? $localStart->addYear() : $localStart->addMonth());
 
         $this->confirmApartmentSubscriptions($subscription);
 
@@ -292,10 +375,11 @@ class SubscriptionCheckout
 
         $list = $monthly === null ? null : round($monthly * $months, 2);
         $startedAt = now();
-        $expiresAt = now()->addMonths($months);
+        $expiresAt = SubscriptionPeriod::endOfDay($startedAt->copy()->timezone('Europe/Istanbul')->addMonths($months));
 
         return DB::transaction(function () use ($payer, $apartment, $band, $list, $startedAt, $expiresAt) {
             $subscription = UserSubscription::create([
+                'product_code' => UserSubscription::PRODUCT_APARTMENT,
                 'order_number' => $this->orderNumber(),
                 'user_id' => $payer->id,
                 'package_id' => $this->carrierPackageId(),

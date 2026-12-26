@@ -24,8 +24,7 @@ class MonthlyBoardAudienceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assertSame('sqlite', config('database.default'));
-        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-25 12:00:00'));
         $user = User::factory()->create();
         $this->apartment = Apartment::create(['user_id' => $user->id, 'name' => 'Board fixture', 'unit_count' => 1]);
         $this->apartment->members()->attach($user->id, ['role' => 'owner']);
@@ -33,9 +32,13 @@ class MonthlyBoardAudienceTest extends TestCase
         $unit = Unit::create(['apartment_id' => $this->apartment->id, 'unit_no' => '1']);
         foreach (['owner' => 'owner', 'tenant' => 'tenant', 'secondTenant' => 'tenant'] as $property => $type) {
             $this->{$property} = Account::create(['apartment_id' => $this->apartment->id, 'unit_id' => $unit->id,
-                'type' => $type, 'name' => $property, 'is_active' => true]);
+                'type' => $type, 'name' => $property, 'is_active' => true, 'account_opening_date' => '2025-12-01']);
         }
         $unit->update(['owner_account_id' => $this->owner->id, 'occupant_account_id' => $this->tenant->id]);
+        foreach ([[$this->tenant, '2025-12-01', '2026-06-10'], [$this->secondTenant, '2026-06-20', '2026-08-01']] as [$account, $start, $end]) {
+            $account->tenantAssignments()->create(['apartment_id' => $this->apartment->id, 'unit_id' => $unit->id,
+                'move_in_date' => $start, 'move_out_date' => $end]);
+        }
         $this->withSession([CurrentApartment::SESSION_KEY => $this->apartment->id])->actingAs($user);
 
         $this->due($this->owner, 'aidat', '2026-06', 100, 40);
@@ -87,7 +90,7 @@ class MonthlyBoardAudienceTest extends TestCase
 
     private function screen(array $filters = [])
     {
-        return $this->get(route('reports.monthly-board', array_merge(['month' => '2026-06', 'hide_account_names' => 0, 'only_period_residents' => 0], $filters)))->assertOk();
+        return $this->get(route('reports.monthly-board', array_merge(['month' => '2026-06', 'hide_account_names' => 0, 'account_scope' => 'with_past_debt'], $filters)))->assertOk();
     }
 
     #[TestWith(['aidat'])]
@@ -108,7 +111,7 @@ class MonthlyBoardAudienceTest extends TestCase
         $current = $default->viewData('accountData')[$this->owner->id];
         $movement = $this->screen(['due_type' => $type, 'month' => $currentMonth])->viewData('accountData')[$this->owner->id];
         $this->assertEquals($current, $movement);
-        $this->assertEquals(['pastRemaining' => 0, 'selectedAmount' => 500, 'paid' => 0, 'remaining' => 500], $current);
+        $this->assertEquals(['compensation' => 0, 'pastRemaining' => 0, 'selectedAmount' => 500, 'paid' => 0, 'remaining' => 500], $current);
         $this->assertEquals($current['remaining'], $movement['remaining']);
         $default->assertSee($default->viewData('trMonths')[now()->month].' '.now()->year)->assertSee('✗ Ödenmedi')->assertDontSee('view_mode=', false);
         $january = $this->get(route('reports.monthly-board', ['month' => '2026-01', 'due_type' => $type]))->assertOk();
@@ -179,7 +182,7 @@ class MonthlyBoardAudienceTest extends TestCase
     }
 
     #[TestWith(['aidat', 40, 210, 60, 190, 3])]
-    #[TestWith(['malik_payi', 200, 270, 50, 420, 2])]
+    #[TestWith(['malik_payi', 200, 200, 50, 350, 1])]
     public function test_scope_preserves_all_relevant_accounts_and_current_balances(string $rule, float $past, float $amount, float $paid, float $remaining, int $accountCount): void
     {
         $response = $this->screen(['due_type' => $rule]);
@@ -198,13 +201,14 @@ class MonthlyBoardAudienceTest extends TestCase
     {
         $response = $this->screen();
         $this->assertSame('aidat', $response->viewData('reportDueType'));
-        $this->assertSame('Daire Sakini Borç Tablosu', $response->viewData('reportLabel'));
+        $this->assertSame('Aidat ve Kullanım Borçları', $response->viewData('reportLabel'));
+        $response->assertSeeTextInOrder(['Aidat ve Kullanım Borçları', 'Kat Maliki Borçları']);
         $response = $this->screen(['due_type' => 'malik_payi', 'type_filter' => 'owner']);
-        $this->assertSame([$this->owner->id, $this->tenant->id], $response->viewData('accounts')->pluck('id')->all());
+        $this->assertSame([$this->owner->id], $response->viewData('accounts')->pluck('id')->all());
         $this->assertEquals(350, $response->viewData('accountData')[$this->owner->id]['remaining']);
         $response->assertSee('due_type=malik_payi', false);
-        $this->assertSame('Kat Maliki Borç Tablosu', $response->viewData('reportLabel'));
-        $this->assertSame('KAT MALİKİ BORÇ TABLOSU - HAZİRAN 2026 - '.$this->apartment->name, $response->viewData('title'));
+        $this->assertSame('Kat Maliki Borçları', $response->viewData('reportLabel'));
+        $this->assertSame('KAT MALİKİ BORÇLARI - HAZİRAN 2026 - '.$this->apartment->name, $response->viewData('title'));
         $this->assertSame('HAZİRAN 2026 - '.$this->apartment->name, $response->viewData('subtitle'));
         $response->assertDontSee('name="type_filter"', false)->assertDontSee('name="status_filter"', false);
         $this->assertCount(3, $this->screen(['type_filter' => 'tenant'])->viewData('accounts'));
@@ -223,7 +227,7 @@ class MonthlyBoardAudienceTest extends TestCase
         $pastOnly = $this->screen(['month' => '2026-07']);
         $this->assertArrayHasKey($this->owner->id, $pastOnly->viewData('accountData'));
         $emptyMonth = $this->screen(['month' => '2026-02']);
-        $this->assertSame([$this->secondTenant->id], $emptyMonth->viewData('accounts')->pluck('id')->all());
+        $this->assertSame([$this->tenant->id], $emptyMonth->viewData('accounts')->pluck('id')->all());
     }
 
     public function test_another_apartment_cannot_contribute_even_with_an_inconsistent_account_reference(): void
@@ -251,6 +255,7 @@ class MonthlyBoardAudienceTest extends TestCase
     public function test_invalid_report_rule_is_rejected(): void
     {
         $this->getJson(route('reports.monthly-board', ['due_type' => 'all']))->assertUnprocessable();
+        $this->getJson(route('reports.monthly-board', ['account_scope' => 'all']))->assertUnprocessable();
     }
 
     #[TestWith([2026, 1, 'previous', '2025-12'])]
@@ -284,7 +289,7 @@ class MonthlyBoardAudienceTest extends TestCase
         Payment::query()->update(['payment_date' => '2026-10-01']);
         $this->owner->update(['is_active' => false, 'account_end_date' => '2026-05-31']);
         $this->tenant->delete();
-        $filters = ['month' => '2026-06', 'due_type' => $rule, 'hide_account_names' => 0, 'hide_account_type' => 0, 'only_period_residents' => 0];
+        $filters = ['month' => '2026-06', 'due_type' => $rule, 'hide_account_names' => 0, 'hide_account_type' => 0, 'account_scope' => 'with_past_debt'];
         $screen = $this->screen($filters);
         $expected = $screen->viewData('accountData');
         $request = Request::create('/reports/monthly-board/export', 'GET', $filters);
@@ -300,15 +305,21 @@ class MonthlyBoardAudienceTest extends TestCase
             $book = IOFactory::load($path);
             $sheet = $book->getActiveSheet();
             $this->assertSame('E', $sheet->getHighestColumn());
+            $this->assertSame($screen->viewData('reportLabel'), $sheet->getTitle());
             $this->assertSame($screen->viewData('title'), $sheet->getCell('A1')->getValue());
             $this->assertNull($sheet->getCell('A2')->getValue());
             $this->assertStringContainsString($screen->viewData('unknownDuesCount').' adet', $sheet->getCell('A3')->getValue());
-            foreach ($screen->viewData('accounts') as $index => $account) {
+            foreach ($screen->viewData('rows') as $index => ['unit' => $unit, 'account' => $account, 'key' => $rowKey]) {
                 $row = $index + 5;
-                $this->assertSame($account->unit?->unit_no.' ('.$account->type_label.')', $sheet->getCell('A'.$row)->getValue());
+                if (! $account) {
+                    $this->assertEquals($unit->unit_no, $sheet->getCell('A'.$row)->getValue());
+                    $this->assertSame('Döneme uygun hesap bulunamadı', $sheet->getCell('B'.$row)->getValue());
+                    continue;
+                }
+                $this->assertSame($unit->unit_no.' ('.$account->type_label.')', $sheet->getCell('A'.$row)->getValue());
                 $this->assertSame($account->name, $sheet->getCell('B'.$row)->getValue());
                 foreach (['C' => 'pastRemaining', 'E' => 'remaining'] as $column => $key) {
-                    $this->assertEquals($expected[$account->id][$key], $sheet->getCell($column.$row)->getValue());
+                    $this->assertEquals($expected[$rowKey][$key], $sheet->getCell($column.$row)->getValue());
                 }
             }
             $this->assertEquals(24, $sheet->getColumnDimension('B')->getWidth());
@@ -325,6 +336,7 @@ class MonthlyBoardAudienceTest extends TestCase
         Pdf::shouldReceive('view')->once()->withArgs(function ($view, $data) use ($screen, $expected) {
             $this->assertSame('reports.monthly-board-pdf', $view);
             $this->assertEquals($expected, $data['accountData']);
+            $this->assertEquals($screen->viewData('rows'), $data['rows']);
             $this->assertSame($screen->viewData('title'), $data['title']);
             $html = view($view, $data)->render();
             $this->assertStringNotContainsString('Rapor Tarihi:', $html);
@@ -340,7 +352,7 @@ class MonthlyBoardAudienceTest extends TestCase
 
     public function test_hidden_account_names_remove_the_column_from_pdf_and_excel_without_merging_rows(): void
     {
-        $filters = ['month' => '2026-06', 'due_type' => 'aidat', 'view_mode' => 'movements', 'hide_account_names' => 1, 'only_period_residents' => 0];
+        $filters = ['month' => '2026-06', 'due_type' => 'aidat', 'view_mode' => 'movements', 'hide_account_names' => 1, 'account_scope' => 'with_past_debt'];
         $screen = $this->get(route('reports.monthly-board', $filters))->assertOk()
             ->assertDontSee('>Hesap Adı</th>', false);
         $this->assertTrue($screen->viewData('hideAccountNames'));
@@ -388,7 +400,7 @@ class MonthlyBoardAudienceTest extends TestCase
             ->assertSee('Kısmi ödendi')->assertSee('month_end=2026-07', false)->assertSee('Geçmiş Borç');
         $this->assertSame(['2026-04', '2026-05', '2026-06', '2026-07'], $screen->viewData('reportMonths'));
         $item = $screen->viewData('accountData')[$this->owner->id];
-        $this->assertEquals(['pastRemaining' => 400, 'selectedAmount' => 4000, 'paid' => 1500, 'remaining' => 2900], $item);
+        $this->assertEquals(['compensation' => 0, 'pastRemaining' => 400, 'selectedAmount' => 4000, 'paid' => 1500, 'remaining' => 2900], $item);
         $cells = $screen->viewData('monthlyData')[$this->owner->id];
         $this->assertSame('✓ Ödendi', $cells['2026-04']['status']);
         $this->assertSame('✗ Ödenmedi', $cells['2026-05']['status']);
@@ -400,7 +412,7 @@ class MonthlyBoardAudienceTest extends TestCase
         $this->assertStringContainsString('✓ Ödendi', $pdf);
         $this->assertStringContainsString('2.900,00 ₺', $pdf);
         $excel = app(ReportController::class)->monthlyBoardExport(app(CurrentApartment::class),
-            Request::create('/', 'GET', $filters + ['only_period_residents' => 0]), 'excel');
+            Request::create('/', 'GET', $filters + ['account_scope' => 'with_past_debt']), 'excel');
         ob_start();
         try { ($excel->getCallback())(); $bytes = ob_get_contents(); }
         finally { ob_end_clean(); }
@@ -438,6 +450,8 @@ class MonthlyBoardAudienceTest extends TestCase
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-11-10 12:00:00'));
         $this->grantPaidFeatures($this->apartment);
+        $this->tenant->tenantAssignments()->delete();
+        $this->secondTenant->tenantAssignments()->delete();
         $this->tenant->update(['account_end_date' => '2026-05-31']);
         $this->secondTenant->update(['account_opening_date' => '2026-06-01']);
         foreach ([[$this->tenant, '2026-04-01', '2026-05-31'], [$this->secondTenant, '2026-06-01', null]] as [$account, $start, $end]) {
@@ -445,9 +459,90 @@ class MonthlyBoardAudienceTest extends TestCase
                 'unit_id' => $account->unit_id, 'move_in_date' => $start, 'move_out_date' => $end]);
         }
         $this->due($this->tenant, 'aidat', '2026-04', 100);
-        $screen = $this->screen(['view_mode' => 'current', 'month' => '2026-04', 'month_end' => '2026-07', 'only_period_residents' => 1]);
-        $this->assertSame([$this->tenant->id, $this->secondTenant->id], $screen->viewData('accounts')->pluck('id')->all());
+        $screen = $this->screen(['view_mode' => 'current', 'month' => '2026-04', 'month_end' => '2026-07', 'account_scope' => 'period']);
+        $this->assertEqualsCanonicalizing([$this->owner->id, $this->tenant->id, $this->secondTenant->id], $screen->viewData('accounts')->pluck('id')->all());
         $this->travelBack();
+    }
+
+    public function test_debt_free_changes_and_empty_units_are_shown_from_dated_responsibility(): void
+    {
+        Due::where('apartment_id', $this->apartment->id)->delete();
+        $unit = $this->owner->unit;
+        $this->tenant->tenantAssignments()->delete();
+        $this->secondTenant->tenantAssignments()->delete();
+        foreach ([[$this->tenant, '2026-06-01', '2026-06-10'], [$this->secondTenant, '2026-06-20', null]] as [$account, $start, $end]) {
+            $account->tenantAssignments()->create(['apartment_id' => $this->apartment->id, 'unit_id' => $unit->id,
+                'move_in_date' => $start, 'move_out_date' => $end]);
+        }
+        $this->owner->update(['is_active' => false, 'account_end_date' => '2026-06-14']);
+        $newOwner = Account::create(['apartment_id' => $this->apartment->id, 'unit_id' => $unit->id,
+            'name' => '01. Daire Kat Maliki', 'type' => Account::TYPE_OWNER, 'is_active' => true]);
+        $unit->ownerHistories()->create(['apartment_id' => $this->apartment->id, 'account_id' => $newOwner->id, 'start_date' => '2026-06-15']);
+        $unit->update(['owner_account_id' => $newOwner->id, 'occupant_account_id' => $this->secondTenant->id]);
+        $emptyUnit = Unit::create(['apartment_id' => $this->apartment->id, 'unit_no' => '2']);
+        $undated = Account::create(['apartment_id' => $this->apartment->id, 'unit_id' => $emptyUnit->id,
+            'name' => 'Bugünkü malik', 'type' => Account::TYPE_OWNER, 'is_active' => true]);
+        $emptyUnit->update(['owner_account_id' => $undated->id]);
+
+        $aidat = $this->screen(['account_scope' => 'period', 'month_end' => '2026-07'])
+            ->assertSee('01. Daire Kat Maliki')->assertSee('Döneme uygun hesap bulunamadı')->assertDontSee('Bugünkü malik');
+        $this->assertEqualsCanonicalizing([$this->tenant->id, $this->secondTenant->id, $this->owner->id, $newOwner->id],
+            $aidat->viewData('accounts')->pluck('id')->all());
+        $this->assertCount(4, $aidat->viewData('accountData'));
+        $this->assertCount(5, $aidat->viewData('rows'));
+        $this->assertSame($emptyUnit->id, $aidat->viewData('rows')->last()['unit']->id);
+        $this->assertNull($aidat->viewData('rows')->last()['account']);
+        $this->assertEquals(0, collect($aidat->viewData('accountData'))->sum('remaining'));
+
+        $malik = $this->screen(['due_type' => 'malik_payi', 'account_scope' => 'period', 'month_end' => '2026-07']);
+        $this->assertEqualsCanonicalizing([$this->owner->id, $newOwner->id], $malik->viewData('accounts')->pluck('id')->all());
+
+        $this->secondTenant->tenantAssignments()->update(['move_in_date' => '2026-06-10']);
+        $continuousTenancy = $this->screen(['account_scope' => 'period', 'month_end' => '2026-07']);
+        $this->assertEqualsCanonicalizing([$this->tenant->id, $this->secondTenant->id],
+            $continuousTenancy->viewData('accounts')->pluck('id')->all());
+    }
+
+    public function test_a_moved_accounts_debts_stay_with_their_recorded_units_without_duplication(): void
+    {
+        Due::where('apartment_id', $this->apartment->id)->delete();
+        $oldUnit = $this->tenant->unit;
+        $newUnit = Unit::create(['apartment_id' => $this->apartment->id, 'unit_no' => '2']);
+        $this->tenant->tenantAssignments()->delete();
+        $this->tenant->tenantAssignments()->create(['apartment_id' => $this->apartment->id, 'unit_id' => $oldUnit->id,
+            'move_in_date' => '2026-06-01', 'move_out_date' => '2026-06-12']);
+        $this->due($this->tenant, 'aidat', '2026-06', 100);
+        $this->tenant->update(['unit_id' => $newUnit->id]);
+        $newUnit->update(['occupant_account_id' => $this->tenant->id]);
+        $this->tenant->tenantAssignments()->create(['apartment_id' => $this->apartment->id, 'unit_id' => $newUnit->id,
+            'move_in_date' => '2026-06-12']);
+        $this->due($this->tenant, 'aidat', '2026-06', 200);
+
+        $response = $this->screen(['account_scope' => 'period']);
+        $rows = $response->viewData('rows')->filter(fn ($row) => $row['account']?->id === $this->tenant->id)->values();
+        $this->assertSame([$oldUnit->id, $newUnit->id], $rows->pluck('unit.id')->all());
+        $this->assertSame(1, $response->viewData('accounts')->where('id', $this->tenant->id)->count());
+        $data = $response->viewData('accountData');
+        $this->assertEquals(100, $data[$rows[0]['key']]['remaining']);
+        $this->assertEquals(200, $data[$rows[1]['key']]['remaining']);
+        $this->assertEquals(300, collect($data)->sum('remaining'));
+    }
+
+    public function test_late_compensation_uses_the_existing_period_cutoff_and_separate_balance(): void
+    {
+        Due::where('apartment_id', $this->apartment->id)->delete();
+        $this->apartment->update(['late_compensation_starts_on' => '2026-06-01']);
+        $this->apartment->lateCompensationPolicies()->create([
+            'effective_from' => '2026-06-01', 'is_active' => true, 'monthly_rate' => 15,
+        ]);
+        $due = $this->due($this->owner, 'aidat', '2026-06', 500);
+        $due->update(['late_compensation_applies' => true, 'due_date' => '2026-06-25']);
+
+        $response = $this->screen(['account_scope' => 'period']);
+        $response->assertViewHas('balanceDate', '2026-06-30')->assertSee('512,50');
+        $data = $response->viewData('accountData')[$this->owner->id];
+        $this->assertEquals(500, $data['remaining']);
+        $this->assertEquals(12.5, $data['compensation']);
     }
 
     public function test_reading_both_debt_types_does_not_change_financial_records(): void

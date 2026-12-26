@@ -12,7 +12,7 @@ class MembershipConsentController extends Controller
     {
         $user = auth()->user();
 
-        if (! $consent->needsMembership($user)) {
+        if ($consent->missingMembershipDocuments($user) === []) {
             return app(AccountEntry::class)->redirect($user);
         }
 
@@ -22,35 +22,12 @@ class MembershipConsentController extends Controller
     public function store(Request $request, LegalConsent $consent)
     {
         $user = $request->user();
-        $needsMembership = $consent->needsMembership($user);
-        $needsPrivacy = $consent->needsPrivacy($user);
-
-        if (! $needsMembership && ! $needsPrivacy) {
+        if ($consent->missingMembershipDocuments($user) === []) {
             return redirect()->back();
         }
 
-        $rules = [];
-        $messages = [];
-
-        if ($needsMembership) {
-            $rules['accept_membership'] = ['accepted'];
-            $messages['accept_membership.accepted'] = 'Devam etmek için üyelik sözleşmesini kabul edin.';
-        }
-
-        if ($needsPrivacy) {
-            $rules['accept_privacy'] = ['accepted'];
-            $messages['accept_privacy.accepted'] = 'Devam etmek için gizlilik ve KVKK aydınlatmasını kabul edin.';
-        }
-
-        $request->validate($rules, $messages);
-
-        if ($needsMembership) {
-            $consent->recordMembership($user, $request);
-        }
-
-        if ($needsPrivacy) {
-            $consent->recordPrivacy($user, $request);
-        }
+        $documents = $consent->validateMembershipDocuments($request, $user);
+        $consent->recordMembershipDocuments($user, $request, $documents);
 
         return redirect()
             ->back()

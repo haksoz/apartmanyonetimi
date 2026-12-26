@@ -16,6 +16,9 @@ class LegalPlaceholders
     public const PREVIEW_ORDER_NUMBER = 'Sipariş oluşturulduğunda verilir';
 
     public const KEYS = [
+        'product_name',
+        'service_scope',
+        'service_details',
         'apartment_name',
         'unit_count',
         'period',
@@ -33,6 +36,9 @@ class LegalPlaceholders
     ];
 
     public const PUBLIC_LABELS = [
+        'product_name' => 'Siparişte satın alınan ürünün adı',
+        'service_scope' => 'Satın alınan ürünün sağladığı kullanım hakkı',
+        'service_details' => 'Ürüne göre apartman ve daire bilgileri veya hesaba bağlı yönetim kapasitesi',
         'apartment_name' => 'Siparişte seçilen apartman',
         'unit_count' => 'Siparişteki daire sayısı',
         'period' => 'Aylık veya 12 aylık',
@@ -60,10 +66,12 @@ class LegalPlaceholders
         $confirmed = $order->status === UserSubscription::STATUS_ACTIVE
             && $order->started_at !== null
             && $order->expires_at !== null;
+        $apartmentNames = self::join($items->pluck('apartment_name')->all());
+        $unitCounts = self::join($items->pluck('unit_count')->map(fn ($count) => (string) $count)->all());
 
-        return [
-            'apartment_name' => self::join($items->pluck('apartment_name')->all()),
-            'unit_count' => self::join($items->pluck('unit_count')->map(fn ($count) => (string) $count)->all()),
+        return self::productFields($order->product_code, $apartmentNames, $unitCounts) + [
+            'apartment_name' => $apartmentNames,
+            'unit_count' => $unitCounts,
             'period' => self::periodLabel($order->period),
             'price' => self::money($order->price),
             'payment_method' => self::paymentLabel($order->payment_method),
@@ -97,7 +105,11 @@ class LegalPlaceholders
      */
     public static function preview(array $source): array
     {
-        return [
+        return self::productFields(
+            $source['product_code'] ?? UserSubscription::PRODUCT_APARTMENT,
+            self::text($source['apartment_name'] ?? null),
+            self::text(isset($source['unit_count']) ? (string) $source['unit_count'] : null),
+        ) + [
             'apartment_name' => self::text($source['apartment_name'] ?? null),
             'unit_count' => self::text(isset($source['unit_count']) ? (string) $source['unit_count'] : null),
             'period' => self::periodLabel($source['period'] ?? null),
@@ -116,8 +128,8 @@ class LegalPlaceholders
             ]),
             'billing_email' => self::text($source['billing_email'] ?? null),
             'billing_phone' => self::text($source['billing_phone'] ?? null),
-            'service_start' => self::PENDING_START,
-            'service_end' => self::PENDING_END,
+            'service_start' => $source['service_start'] ?? self::PENDING_START,
+            'service_end' => $source['service_end'] ?? self::PENDING_END,
         ];
     }
 
@@ -185,6 +197,24 @@ class LegalPlaceholders
         }
 
         return $output;
+    }
+
+    private static function productFields(string $product, string $apartmentNames, string $unitCounts): array
+    {
+        if ($product === UserSubscription::PRODUCT_MULTI_APARTMENT) {
+            return [
+                'product_name' => UserSubscription::PRODUCT_LABELS[$product],
+                'service_scope' => 'Hesaba bağlı çoklu apartman yönetim hakkı. Apartmanlara ait ücretli özellikleri kapsamaz.',
+                'service_details' => 'Kullanım kapsamı: Siparişin bağlı olduğu AidatCep kullanıcı hesabı.'
+                    ."\nYönetim kapasitesi: Toplam ".MultiApartmentManagement::LIMIT.' apartmana kadar.',
+            ];
+        }
+
+        return [
+            'product_name' => UserSubscription::PRODUCT_LABELS[$product] ?? self::BLANK,
+            'service_scope' => 'Siparişte belirtilen apartman için seçilen dönem boyunca ücretli özelliklerden yararlanma hakkı.',
+            'service_details' => 'İlgili apartman: '.$apartmentNames."\nDaire sayısı: ".$unitCounts,
+        ];
     }
 
     private static function text(mixed $value): string

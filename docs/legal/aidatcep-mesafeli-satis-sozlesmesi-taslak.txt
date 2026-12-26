@@ -1,0 +1,155 @@
+AİDATCEP MESAFELİ SATIŞ VE ÜCRETLİ HİZMET SÖZLEŞMESİ
+
+1. Taraflar
+
+Bu sözleşme, aşağıda bilgileri bulunan Hizmet Sağlayıcı ile AidatCep üzerinden ücretli hizmet siparişi veren Alıcı arasında elektronik ortamda kurulmaktadır.
+
+Hizmet Sağlayıcı:
+Ticaret unvanı: Kapital Online Bilgisayar ve İletişim Hizmetleri Tic. Ltd. Şti.
+Adres: Orta Mah. Ordu Sok. Ozan İş Merkezi No:21/8 Kartal / İstanbul
+Vergi dairesi: Yakacık Vergi Dairesi Müdürlüğü
+Vergi numarası: 4980863169
+MERSİS numarası: 0498086316900015
+İnternet adresi: https://aidatcep.com
+E-posta: info@aidatcep.com
+Telefon: +90 (216) 377 4000
+
+Alıcı ve faturalandırma bilgileri:
+Ad soyad / Unvan: {{billing_legal_name}}
+T.C. kimlik numarası / Vergi numarası: {{billing_identity_number}}
+Vergi dairesi: {{billing_tax_office}}
+Fatura adresi: {{billing_address}}
+Fatura e-posta adresi, varsa: {{billing_email}}
+Fatura telefonu, varsa: {{billing_phone}}
+
+Siparişi bir apartman yönetimi, şirket veya başka bir kişi ya da kuruluş adına veren kişi, ilgili işlemi gerçekleştirmeye ve bildirdiği bilgileri kullanmaya yetkili olmalıdır. Üyelik hesabı ve faturalandırma bilgileri, siparişin tarafını ve hizmetten yararlanacak hesabı doğru şekilde yansıtmalıdır.
+
+2. Sözleşmenin konusu
+
+Bu sözleşme; Alıcı'nın sipariş özetinde belirtilen AidatCep ürününü, açıklanan kapsam ve süreyle satın almasını, hizmet bedelinin ödenmesini ve tarafların bu siparişe ilişkin hak ve yükümlülüklerini düzenler.
+
+AidatCep, apartman yönetimi işlemlerinin elektronik ortamda yürütülmesini sağlayan bir yazılım hizmetidir. Fiziksel bir ürün teslim edilmez.
+
+Üyelik hesabının genel kullanım koşulları Üyelik Sözleşmesi'nde; kişisel verilerin işlenmesine ilişkin bilgilendirme ise Gizlilik ve KVKK Aydınlatma Metni'nde ayrıca açıklanır.
+
+3. Sipariş özeti ve satın alınan kullanım hakkı
+
+Satın alınan ürün: {{product_name}}
+Sağlanan kullanım hakkı: {{service_scope}}
+Hizmete ilişkin ayrıntılar:
+{{service_details}}
+
+Seçilen hizmet dönemi: {{period}}
+Vergiler dahil toplam hizmet bedeli: {{price}}
+Ödeme yöntemi: {{payment_method}}
+Sipariş numarası: {{order_number}}
+Hizmet başlangıcı: {{service_start}}
+Hizmet bitişi: {{service_end}}
+
+Sipariş numarası ve kesin hizmet tarihleri henüz oluşmamışsa, bu bilgiler sipariş ve ödeme işlemlerinin tamamlanmasına bağlı olarak sipariş detayında gösterilir.
+
+AidatCep Apartman Plus, hizmet ayrıntılarında belirtilen apartman için seçilen dönem boyunca gelişmiş yazılım özelliklerinden yararlanma hakkı sağlar. Bu kapsam; satın alma sırasında açıklanan özelliklerle sınırlı olmak üzere otomatik aidat oluşturma, metrekare ve pay katsayısına göre dağıtım, gider dağıtımı, gider belgesi yükleme ve rapor dışa aktarma gibi işlevleri içerir.
+
+İlgili apartman ve daire sayısı hizmet ayrıntılarında belirtilir. Daire sayısı, seçilen dönem ve siparişte gösterilen diğer fiyatlandırma unsurları hizmet bedelinin belirlenmesinde esas alınır.
+
+Aynı hesapta birden fazla apartman yönetiliyorsa ilk apartman dâhil her apartman için geçerli Plus hakkı gerekir. Bu sipariş yalnızca hizmet ayrıntılarında belirtilen apartmanı kapsar. Diğer apartmanların ücretli Plus abonelikleri ayrı siparişlerle satın alınır.
+
+4. Sözleşmenin kurulması
+
+Alıcı'ya sipariş öncesinde hizmetin temel özellikleri, toplam bedeli, ödeme ve kullanım koşulları ile ilgili ön bilgilendirme sunulur.
+
+Alıcı'nın Ön Bilgilendirme Formu'nu ve bu sözleşmeyi inceleyerek siparişini elektronik ortamda onaylamasıyla sözleşme kurulur. Siparişin onaylanması, sipariş ekranında belirtilen toplam bedelin ödenmesine yönelik yükümlülük doğurur.
+
+Ücretli hizmet, ödemenin doğrulanmasından sonra ve ilgili hizmet başlangıç koşullarına göre etkinleştirilir. Kabul edilen belge sürümü, metni ve işlem bilgileri ilgili siparişle ilişkilendirilerek saklanır.
+
+5. Bedel, ödeme ve faturalandırma
+
+Ödenecek toplam bedel vergiler dahil olarak satın alma ekranında gösterilir. Alıcı'nın ayrıca onaylamadığı ek bir hizmet veya bedel siparişe dahil edilmez.
+
+Ödeme, hesapta kullanılabilir olan ve sipariş sırasında seçilen yöntemle gerçekleştirilir. Kartlı ödemeler ödeme hizmeti sağlayıcısının güvenli ödeme altyapısı üzerinden yürütülür.
+
+Ödemenin başarısız olması veya sonucunun henüz kesinleşmemesi hâlinde hizmet etkinleştirilmeyebilir. Bu durum tek başına aynı bedelin yeniden ödenmesi gerektiği anlamına gelmez; işlem sonucu kontrol edilmelidir.
+
+Havale veya EFT yönteminde hizmet, ödemenin alınması ve doğrulanmasından sonra etkinleştirilir. Dekont veya ödeme bilgisi gönderilmesi tek başına ödeme onayı anlamına gelmez.
+
+Fatura, sipariş sırasında seçilen fatura profilindeki bilgiler esas alınarak düzenlenir. Alıcı, bu bilgilerin doğruluğunu sipariş öncesinde kontrol etmelidir.
+
+6. Hizmetin başlaması, süresi ve yenileme
+
+Ödeme doğrulandığında ilgili apartmana ait henüz sona ermemiş bir Plus dönemi varsa satın alınan dönem, mevcut Plus kullanım hakkının bitişini takip eder. Ücretsiz deneme ve geçiş süreleri de bu hesaba dâhildir. Henüz sona ermemiş bir Plus dönemi yoksa satın alınan dönem, ödemenin doğrulandığı tarihte başlar. Kesinleşen tarihler sipariş detayında gösterilir.
+
+Alıcı'nın hizmeti fiilen kullanmaya daha sonra başlaması, hukuki hakları saklı kalmak üzere, etkinleşmiş dönemin başlangıcını kendiliğinden değiştirmez.
+
+Bu sipariş otomatik yenileme veya düzenli otomatik tahsilat talimatı oluşturmaz. Yeni dönem için Alıcı'nın ayrıca yenileme işlemi yapması gerekir.
+
+7. Dönemin sona ermesi
+
+Geçerli Plus hakkı sona erdiğinde, tek apartman yönetiyorsanız Temel özellikleri ücretsiz kullanmaya devam edebilirsiniz. Birden fazla apartman yönetiyorsanız Plus hakkı sona eren apartmanın yönetim erişimi kısıtlanır. Geçerli Plus hakkı bulunan apartmanların yönetimi devam eder. Plus hakkı sona eren apartmanlar yenilenene kadar yeni apartman ekleme ve yönetim devralma işlemleri kısıtlanır. Bu erişim kısıtlaması, hesabınızı veya apartman kayıtlarınızı silmez.
+
+Yeni ücretli dönem için yeni sipariş sırasında açıklanan fiyat ve koşullar uygulanır.
+
+8. Hizmetin sunulması ve tarafların yükümlülükleri
+
+Hizmet Sağlayıcı, satın alınan hizmeti açıklanan kapsamına ve sözleşmeye uygun olarak sunmak için gerekli özeni gösterir.
+
+Alıcı; hesap güvenliğini korumak, yetkisi kapsamında işlem yapmak ve Platform'a girdiği bilgilerin doğruluğunu kontrol etmekle yükümlüdür. Apartman yönetimi kararları ve yönetim kayıtlarının hukuki dayanakları ilgili mevzuat ve görev dağılımına göre sorumlu kişilere aittir. Yazılım hizmeti hukuki danışmanlık veya mali müşavirlik hizmetinin yerine geçmez.
+
+Bakım, güncelleme ve teknik sorunlar nedeniyle geçici kesintiler yaşanabilir. Bu durum Hizmet Sağlayıcı'nın sözleşmeye ve mevzuata uygun hizmet sunma yükümlülüğünü ortadan kaldırmaz.
+
+Hizmetin ifasının imkânsızlaşması hâlinde Alıcı'ya mevzuatta öngörülen süre ve yöntemlerle bilgi verilir; tahsil edilmiş bedeller için uygulanması gereken iade işlemleri yerine getirilir.
+
+9. Cayma hakkı
+
+Alıcı'nın tüketici sıfatını taşıdığı işlemlerde, mevzuatta öngörülen bir cayma hakkı istisnası usulüne uygun şekilde gerçekleşmedikçe, hizmet sözleşmesinin kurulduğu tarihten itibaren 14 gün içinde herhangi bir gerekçe göstermeksizin ve cezai şart ödemeksizin sözleşmeden cayma hakkı vardır.
+
+Cayma bildirimi, bu süre içinde info@aidatcep.com adresine e-posta gönderilerek veya Hizmet Sağlayıcı'nın yukarıda belirtilen adresine yazılı olarak yöneltilebilir. Bildirimde Alıcı'yı ve ilgili siparişi belirlemeye yeterli bilgiler bulunmalıdır. Belirli bir formun kullanılması zorunlu değildir; cayma iradesinin açıkça bildirilmesi yeterlidir.
+
+Bu sözleşmenin kabul edilmesi tek başına cayma hakkından vazgeçildiği anlamına gelmez. Cayma süresi dolmadan hizmetin ifasına başlanmasına ilişkin bir istisnaya dayanılacaksa, hizmetin niteliğine uygun bilgilendirme ve gerekli onay işlemleri ayrıca yerine getirilmelidir.
+
+Cayma hakkı konusunda usulüne uygun bilgilendirme yapılmamasının sonuçları bakımından ilgili mevzuat hükümleri uygulanır.
+
+10. Cayma hâlinde iade
+
+Cayma hakkının geçerli olarak kullanılması hâlinde ilgili sipariş kapsamında tahsil edilen ödemeler, bildirimin Hizmet Sağlayıcı'ya ulaştığı tarihten itibaren en geç 14 gün içinde iade edilir.
+
+İade, satın alırken kullanılan ödeme aracına uygun şekilde, Alıcı'ya masraf veya yükümlülük getirmeden gerçekleştirilir. Gerekli teknik bilgiler güvenli iletişim yöntemleriyle istenebilir; kart parolası veya tek kullanımlık doğrulama kodu talep edilmez.
+
+Ayıplı hizmet, geçerli fesih veya diğer kanuni nedenlerle doğan iade hakları ayrıca saklıdır.
+
+11. Sipariş iptali ve abonelik feshi
+
+Ödeme bekleyen siparişler, işlem ve ödeme durumunun izin verdiği hâllerde Platform üzerinden iptal edilebilir. Ödemenin sonucu kesinleşmemişse veya inceleme gerekiyorsa, işlem sonucu doğrulanmadan teknik iptal yapılmayabilir. Bu durum kanuni cayma, fesih veya iade başvurusu yapılmasına engel değildir.
+
+Platform'da bir iptal veya fesih düğmesinin bulunmaması kanuni hakları ortadan kaldırmaz. Talepler info@aidatcep.com adresine iletilebilir.
+
+Tüketici işlemlerinde abonelik sözleşmelerinin feshine ilişkin emredici hükümler uygulanır. Kanunen kullanılabilecek fesih hakları yalnızca satın alınan dönemin henüz sona ermediği gerekçesiyle reddedilemez.
+
+12. Ayıplı hizmet ve sorumluluk
+
+Hizmetin sözleşmede açıklanan özellikleri taşımaması veya gereği gibi sunulmaması hâlinde Alıcı'nın uygulanacak mevzuattan doğan hakları saklıdır.
+
+Tüketici sıfatını taşıyan Alıcı, şartları oluştuğunda hizmetin yeniden görülmesi, hizmet sonucu ortaya çıkan eserin ücretsiz onarılması, bedelden indirim veya sözleşmeden dönme gibi kanuni seçimlik haklarını kullanabilir.
+
+Tarafların zararlardan sorumluluğu olayın koşulları ve uygulanacak mevzuata göre belirlenir. Bu sözleşme, Hizmet Sağlayıcı'nın kastından veya ağır kusurundan doğan sorumluluğunu ya da kanunen sınırlandırılamayan diğer sorumluluklarını kaldırmaz.
+
+13. Kişisel veriler ve iletişim
+
+Sipariş, ödeme, faturalandırma ve hizmet sunumu kapsamındaki kişisel veri işleme faaliyetleri Gizlilik ve KVKK Aydınlatma Metni'nde açıklanır.
+
+Bu sözleşmenin kabul edilmesi reklam ve pazarlama iletilerine verilmiş bir onay veya kişisel verilerin her türlü amaçla işlenmesine yönelik genel bir açık rıza sayılmaz.
+
+Sipariş ve hizmetle ilgili gerekli iletişim, hesap ve sipariş kapsamında bildirilen uygun iletişim kanalları üzerinden yürütülür.
+
+14. Başvuru ve uyuşmazlıklar
+
+Sipariş, hizmet, cayma, fesih ve iadeye ilişkin talep ve şikâyetler info@aidatcep.com adresine iletilebilir.
+
+Bu sözleşmeye Türk hukuku uygulanır. Tüketici işlemlerinde, uyuşmazlığın niteliğine ve yürürlükteki görev kurallarına göre tüketici hakem heyetlerine ve tüketici mahkemelerine başvuru hakları saklıdır. Uygulanması gereken dava şartı arabuluculuk hükümleri ayrıca geçerlidir.
+
+Tüketici işlemi niteliğinde olmayan işlemlerde genel görev ve yetki kuralları uygulanır.
+
+15. Sözleşme kayıtları
+
+Kabul edilen sözleşme metni ve belge sürümü ilgili siparişle birlikte saklanır. Alıcı, sipariş detayından kabul ettiği metne erişebilir. Sözleşmenin ve sipariş bilgilerinin mevzuata uygun bir kalıcı veri saklayıcısı üzerinden sunulmasına ilişkin yükümlülükler saklıdır.
+
+Elektronik kayıtlar, tarafların başka delillere başvurma ve kayıtlara itiraz etme haklarını ortadan kaldırmaz.

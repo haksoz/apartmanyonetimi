@@ -10,7 +10,7 @@ enum DueType: string
     public function label(): string
     {
         return match ($this) {
-            self::Aidat          => 'Daire Sakini Borcu',
+            self::Aidat          => 'Aidat ve Kullanım Borcu',
             self::MalikPayi      => 'Kat Maliki Borcu',
         };
     }

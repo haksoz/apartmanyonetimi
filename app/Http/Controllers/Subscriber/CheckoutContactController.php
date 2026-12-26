@@ -20,9 +20,7 @@ class CheckoutContactController extends Controller
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $journey = CheckoutJourney::where('uuid', $request->input('checkout_journey'))
                 ->where('user_id', $user->id)->lockForUpdate()->firstOrFail();
-            abort_unless($journey->apartment && $journey->apartment->is_active && ! $journey->apartment->trashed()
-                && $journey->apartment->members()->where('users.id', $user->id)
-                    ->where('apartment_user.role', 'owner')->where('apartment_user.is_active', true)->exists(), 403);
+            abort_unless($tracking->canEdit($journey, $user), 403);
             if ($journey->order_id || $journey->closed_at) {
                 return response()->json(['message' => 'Bu süreç kapanmış. Yeni bir işlem başlatın.'], 409);
             }

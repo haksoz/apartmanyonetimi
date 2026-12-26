@@ -15,13 +15,16 @@ class AdminContractController extends Controller
     public function index()
     {
         return view('admin.contracts.index', [
-            'contracts' => Contract::query()->withCount('versions')->orderBy('id')->get(),
+            'contracts' => Contract::query()->withCount('versions')->orderBy('id')->get()
+                ->reject(fn (Contract $contract) => $contract->document_key === LegalConsent::RESIDENT_DATA),
             'publications' => LegalDocumentVersion::query()->orderByDesc('published_at')->orderByDesc('id')->get()->unique('document_key')->keyBy('document_key'),
         ]);
     }
 
     public function edit(Contract $contract)
     {
+        abort_if($contract->document_key === LegalConsent::RESIDENT_DATA, 404);
+
         return view('admin.contracts.edit', [
             'contract' => $contract,
             'current' => LegalDocumentVersion::current($contract->document_key),
@@ -33,6 +36,8 @@ class AdminContractController extends Controller
 
     public function update(Request $request, Contract $contract, ContractService $service)
     {
+        abort_if($contract->document_key === LegalConsent::RESIDENT_DATA, 404);
+
         $service->saveDraft($contract, $this->validated($request));
 
         return to_route('admin.contracts.edit', $contract)->with('status', 'Taslak kaydedildi. Yayındaki metin henüz değişmedi.');
@@ -40,6 +45,8 @@ class AdminContractController extends Controller
 
     public function preview(Request $request, Contract $contract, ContractService $service)
     {
+        abort_if($contract->document_key === LegalConsent::RESIDENT_DATA, 404);
+
         $data = $this->validated($request);
         $service->validateContent($contract, $data['body']);
 
@@ -51,6 +58,8 @@ class AdminContractController extends Controller
 
     public function publish(Request $request, Contract $contract, ContractService $service)
     {
+        abort_if($contract->document_key === LegalConsent::RESIDENT_DATA, 404);
+
         $data = $request->validate([
             'revision' => ['required', 'integer', 'min:0'],
             'strategy' => ['required', 'in:major,minor,patch'],
@@ -63,6 +72,8 @@ class AdminContractController extends Controller
 
     public function show(Contract $contract, LegalDocumentVersion $version)
     {
+        abort_if($contract->document_key === LegalConsent::RESIDENT_DATA, 404);
+
         abort_unless($version->document_key === $contract->document_key, 404);
 
         return view('admin.contracts.version', compact('contract', 'version'));

@@ -24,7 +24,7 @@ class ImportedDueSelection
             $row = $transaction['row_number'] ?? ($index + 1);
             $type = DueType::tryFrom((string) ($types[$row] ?? $transaction['due_type'] ?? ''));
             if (! $type) {
-                $errors["due_types.$row"] = "Satır {$row}: borç türünü açıkça seçin (Daire Sakini Borcu / Kat Maliki Borcu).";
+                $errors["due_types.$row"] = "Satır {$row}: borç türünü açıkça seçin (Aidat ve Kullanım Borcu / Kat Maliki Borcu).";
                 continue;
             }
             $selection = $categories[$row] ?? null;

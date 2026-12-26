@@ -31,7 +31,10 @@
     <p id="payment-exit-error" role="alert" class="mb-3 text-sm text-red-600" hidden></p>
     <section class="paytr-order-summary" aria-label="Sipariş özeti">
         <div class="paytr-order-details">
-            <p class="paytr-order-name">{{ $subscription->items()->first()?->apartment_name }}</p>
+            <p class="paytr-order-name">{{ $subscription->productLabel() }}</p>
+            @if ($subscription->product_code === \App\Models\UserSubscription::PRODUCT_APARTMENT)
+                <p class="text-sm text-slate-600">{{ $subscription->items()->first()?->apartment_name }}</p>
+            @endif
             <p class="paytr-order-period">· {{ $subscription->period === 'yearly' ? 'Yıllık' : 'Aylık' }} abonelik</p>
             @if ($attempt->is_test)<span class="paytr-test-label">Test ödemesi</span>@endif
         </div>

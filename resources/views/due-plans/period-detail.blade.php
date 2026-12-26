@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-<div><h1 class="text-2xl font-bold text-slate-950">{{ \Carbon\Carbon::parse($period.'-01')->locale('tr')->isoFormat('MMMM YYYY') }} · Planlı Aidatlar</h1><p class="mt-1 text-sm text-slate-500">{{ $plan->name }} · Borç Türü: Aidat · Kategori: {{ $plan->category?->name ?? 'Genel Aidat' }}</p></div>
+<div><h1 class="text-2xl font-bold text-slate-950">{{ \Carbon\Carbon::parse($period.'-01')->locale('tr')->isoFormat('MMMM YYYY') }} · Planlı Aidatlar</h1><p class="mt-1 text-sm text-slate-500">{{ $plan->name }} · Borç Türü: {{ \App\Enums\DueType::Aidat->label() }} · Kategori: {{ $plan->category?->name ?? 'Genel Aidat' }}</p></div>
 <a href="{{ route('due-plans.index', [...$plan->pageParameters(), 'plan_id' => $plan->id]) }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold">Aidat Planına Dön</a>
 </div>
 @if($changed)<p role="alert" class="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Plan veya borç bilgileri değişti. Güncel ayrıntıları kontrol edin.</p>@endif

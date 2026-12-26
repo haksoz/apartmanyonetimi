@@ -46,6 +46,14 @@
             </button>
         </div>
         <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Görüntüle</button>
+        <div class="w-full rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs leading-relaxed text-sky-950" role="note">
+            <p>İçe aktarılan giderler, gider türü belirlenene kadar <strong>Henüz Belirlenmedi</strong> kapsamında görünür. Sınıflandırılmamış kayıtlar dahil dönem toplamlarını görmek için <strong>Tümü</strong> seçeneğini kullanın.</p>
+            @if($expenseRelation === 'unassigned')
+                <p class="mt-1">Bu görünüm, borç türüyle eşleşmemiş tahsilat tutarlarını ve gider türü belirlenmemiş kayıtları gösterir.</p>
+            @elseif($expenseRelation !== 'all')
+                <p class="mt-1">Bu görünümde gelir, seçilen türdeki borçlara bağlanan tahsilat tutarlarından; gider ise seçilen türdeki gider kayıtlarından oluşur. Devir bakiyesi de aynı kapsama göre hesaplanır.</p>
+            @endif
+        </div>
     </form>
     @include('reports._board-period-picker')
     @endif
@@ -79,15 +87,11 @@
     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mb-6">
         <div class="px-5 py-4 border-b border-slate-100">
             <h2 class="text-sm font-semibold text-slate-700">Aylık Döküm</h2>
-            <p class="text-xs text-slate-400 mt-1">
-                @if($expenseRelation === 'all')
+            @if($expenseRelation === 'all')
+                <p class="text-xs text-slate-400 mt-1">
                     <strong>Not:</strong> Gelir, tedarikçi ödemeleri hariç tüm ödemelerin toplamıdır. Tahsis durumuna bakılmaksızın hesaplanır.
-                @elseif($expenseRelation === 'unassigned')
-                    Gelir, Daire Sakini veya Kat Maliki Borcuna bağlanmamış tutarları; gider, ilişkisi henüz belirlenmemiş kayıtları gösterir.
-                @else
-                    Gelir, seçilen türdeki borçlara bağlanan ödeme tutarlarını gösterir. Gider, seçilen gider türüne ait kayıtları gösterir. Borca bağlanmamış gelirler dahil değildir.
-                @endif
-            </p>
+                </p>
+            @endif
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
@@ -130,7 +134,7 @@
     <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 class="text-sm font-semibold text-slate-700">Gelir Kırılımı</h2>
         <div class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-            <div><span class="text-slate-500">Daire Sakini Borcu:</span> <strong>{{ number_format($aidatIncome, 2, ',', '.') }} ₺</strong></div>
+            <div><span class="text-slate-500">Aidat ve Kullanım Borcu:</span> <strong>{{ number_format($aidatIncome, 2, ',', '.') }} ₺</strong></div>
             <div><span class="text-slate-500">Kat Maliki Borcu:</span> <strong>{{ number_format($ownerShareIncome, 2, ',', '.') }} ₺</strong></div>
             <div><span class="text-slate-500">Borca bağlanmamış / diğer:</span> <strong>{{ number_format($otherIncome, 2, ',', '.') }} ₺</strong></div>
         </div>

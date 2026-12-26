@@ -10,7 +10,7 @@
     <p class="note">Gider Türü: {{ $expenseRelationLabel }}</p>
     <div class="meta">{{ $rangeLabel }} — {{ now()->format('d.m.Y') }} tarihli çıktı</div>
     <p class="note">{{ $expenseRelation === 'all' ? 'Gelir, tedarikçi ödemeleri hariç tüm ödemelerin toplamıdır.' : ($expenseRelation === 'unassigned' ? 'Gelir: borç türü belirlenmemiş tutarlar. Gider: türü henüz belirlenmemiş kayıtlar.' : 'Gelir: seçilen borç türüne bağlanan tutarlar. Gider: seçilen türe ait kayıtlar.') }}</p>
-    <p class="note">Devir {{ number_format($openingBalance, 2, ',', '.') }} ₺ · Dönem sonu {{ number_format($closingBalance, 2, ',', '.') }} ₺ · Daire Sakini Borcu {{ number_format($aidatIncome, 2, ',', '.') }} ₺ · Kat Maliki Borcu {{ number_format($ownerShareIncome, 2, ',', '.') }} ₺ · Diğer {{ number_format($otherIncome, 2, ',', '.') }} ₺</p>
+    <p class="note">Devir {{ number_format($openingBalance, 2, ',', '.') }} ₺ · Dönem sonu {{ number_format($closingBalance, 2, ',', '.') }} ₺ · Aidat ve Kullanım Borcu {{ number_format($aidatIncome, 2, ',', '.') }} ₺ · Kat Maliki Borcu {{ number_format($ownerShareIncome, 2, ',', '.') }} ₺ · Diğer {{ number_format($otherIncome, 2, ',', '.') }} ₺</p>
 
     <table>
         <thead>

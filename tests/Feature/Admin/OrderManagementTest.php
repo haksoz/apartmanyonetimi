@@ -45,11 +45,11 @@ class OrderManagementTest extends TestCase
             ->get(route('admin.orders.index'))
             ->assertOk()
             ->assertSee('Siparişler')
-            ->assertSee('Bu ticari işlem ne durumda?')
+            ->assertSee('Üye, hizmet kapsamı, ödeme ve fatura takibini tek yerden yönetin.')
             ->assertSee(route('admin.orders.index'), false)
             ->assertSee('Abonelikler')
-            ->assertSeeInOrder(['SIP-26-309232', 'AidatCep Aylık Abonelik - ABN-26-000111 - SIP-26-309232'])
-            ->assertDontSee('Bagli Odeyen')
+            ->assertSeeInOrder(['SIP-26-309232', 'AidatCep Apartman Yazılım Aboneliği · Aylık · ABN-26-000111'])
+            ->assertSee('Bagli Odeyen')
             ->assertDontSee('>Ödeyen</th>', false)
             ->assertDontSee('>Apartman</th>', false)
             ->assertDontSee('>Fatura alıcısı</th>', false)
@@ -82,7 +82,7 @@ class OrderManagementTest extends TestCase
             ->get(route('admin.orders.index'))
             ->assertOk()
             ->assertSee('SIP-26-COKLU')
-            ->assertDontSee('Coklu Odeyen')
+            ->assertSee('Coklu Odeyen')
             ->assertSee('ABN-26-100001')
             ->assertDontSee('ABN-26-100002');
     }
@@ -104,7 +104,7 @@ class OrderManagementTest extends TestCase
             ->get(route('admin.orders.index'))
             ->assertOk()
             ->assertSee('SIP-26-ESKI')
-            ->assertDontSee('Eski Odeyen')
+            ->assertSee('Eski Odeyen')
             ->assertDontSee('ABN-');
 
         $this->actingAs($admin)
@@ -453,6 +453,7 @@ class OrderManagementTest extends TestCase
         $cancelled = UserSubscription::factory()->create([
             'user_id' => $other->id,
             'order_number' => 'SIP-26-IPTAL',
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
             'status' => UserSubscription::STATUS_CANCELLED,
             'is_active' => false,
         ]);
@@ -482,6 +483,9 @@ class OrderManagementTest extends TestCase
             ->assertOk()->assertSee('SIP-26-ARAMA')->assertDontSee('SIP-26-GIZLI');
 
         $this->actingAs($admin)->get(route('admin.orders.index', ['payment' => 'unpaid']))
+            ->assertOk()->assertSee('SIP-26-IPTAL')->assertDontSee('SIP-26-ARAMA')->assertDontSee('SIP-26-GIZLI');
+
+        $this->actingAs($admin)->get(route('admin.orders.index', ['product' => UserSubscription::PRODUCT_MULTI_APARTMENT]))
             ->assertOk()->assertSee('SIP-26-IPTAL')->assertDontSee('SIP-26-ARAMA')->assertDontSee('SIP-26-GIZLI');
 
         foreach (range(1, 21) as $number) {
@@ -574,6 +578,51 @@ class OrderManagementTest extends TestCase
             ->get(route('admin.orders.index'))
             ->assertOk()
             ->assertSee('Sipariş yok');
+    }
+
+    public function test_account_product_without_apartments_is_explained_in_list_and_detail(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $buyer = User::factory()->create(['name' => 'Hesap Urunu Alicisi']);
+        $order = UserSubscription::factory()->create([
+            'user_id' => $buyer->id,
+            'product_code' => UserSubscription::PRODUCT_MULTI_APARTMENT,
+            'subscription_id' => null,
+            'status' => UserSubscription::STATUS_PENDING,
+            'payment_method' => 'havale',
+            'receipt_reference' => 'BANKA-TEST',
+            'billing_legal_name' => 'Fatura Alicisi Test',
+        ]);
+        foreach (['admin.orders.index', 'admin.orders.show'] as $route) {
+            $response = $this->actingAs($admin)->get(route($route, $route === 'admin.orders.show' ? $order : []));
+            $response->assertOk()->assertSee('Hesap Urunu Alicisi')->assertSee('AidatCep Çoklu Apartman Yönetimi Aboneliği')
+                ->assertDontSee('Apartman bilgisi bulunamadı');
+            if ($route === 'admin.orders.show') {
+                $response->assertSee('Dekont kontrolü gerekli')->assertSee('Fatura Alicisi Test')->assertSee('5 apartmana kadar yönetim');
+            } else {
+                $response->assertDontSee('Fatura Alicisi Test')->assertDontSee('Ürün / kapsam')->assertDontSee('Apartmanların ücretli özelliklerini içermez.');
+            }
+        }
+        $this->assertDatabaseCount('apartments', 0);
+        $this->assertDatabaseCount('subscription_payments', 0);
+        $this->assertSame(UserSubscription::STATUS_PENDING, $order->fresh()->status);
+    }
+
+    public function test_review_on_an_older_attempt_remains_visible_in_list_and_detail(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = UserSubscription::factory()->create(['status' => UserSubscription::STATUS_PENDING, 'payment_method' => 'kredi_kartı']);
+        foreach ([true, false] as $index => $review) {
+            $order->paymentAttempts()->create([
+                'provider' => 'paytr', 'merchant_oid' => 'REVIEW-ORDER-'.$index,
+                'amount_minor' => 15000, 'currency' => 'TRY', 'is_test' => true,
+                'status' => 'failed', 'review_required' => $review,
+            ]);
+        }
+        $this->actingAs($admin)->get(route('admin.orders.index'))->assertOk()->assertSee('Ödeme incelemesi gerekli');
+        $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('Ödeme incelemesi gerekli')
+            ->assertDontSee('Siparişi onayla');
+        $this->assertDatabaseCount('subscription_payments', 0);
     }
 
     private function subscription(Apartment $apartment, string $number, string $startedAt = '2026-10-04 09:00:00'): Subscription

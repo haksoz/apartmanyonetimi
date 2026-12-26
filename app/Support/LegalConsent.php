@@ -2,12 +2,16 @@
 
 namespace App\Support;
 
-use App\Models\Apartment;
 use App\Models\LegalAcceptance;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
 use App\Models\UserSubscription;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class LegalConsent
 {
@@ -20,6 +24,8 @@ class LegalConsent
     public const RESIDENT_DATA = 'resident_data';
 
     public const PRIVACY = 'privacy';
+
+    public const MEMBERSHIP_DOCUMENTS = [self::MEMBERSHIP, self::PRIVACY];
 
     public const VERSIONS = [
         self::MEMBERSHIP => '1',
@@ -72,68 +78,119 @@ class LegalConsent
         ];
     }
 
-    public function residentDataRules(): array
-    {
-        return [
-            'accept_resident_data' => ['accepted'],
-            'accept_privacy' => ['accepted'],
-        ];
-    }
-
-    public function residentDataMessages(): array
-    {
-        return [
-            'accept_resident_data.accepted' => 'Apartman açmak için kat maliki ve kiracı verileri bildirimini kabul edin.',
-            'accept_privacy.accepted' => 'Apartman açmak için gizlilik ve KVKK aydınlatmasını kabul edin.',
-        ];
-    }
-
-    public function requireForApartment(Request $request, bool $sale): void
-    {
-        $rules = $this->residentDataRules();
-        $messages = $this->residentDataMessages();
-
-        if ($sale) {
-            $rules = array_merge($rules, $this->saleRules());
-            $messages = array_merge($messages, $this->saleMessages());
-        }
-
-        $request->validate($rules, $messages);
-    }
-
     public function accepted(User $user, string $key): bool
     {
         return LegalAcceptance::query()
             ->where('user_id', $user->id)
             ->where('document_key', $key)
-            ->exists();
-    }
-
-    public function needsResidentData(User $user, Apartment $apartment): bool
-    {
-        return ! LegalAcceptance::query()
-            ->where('user_id', $user->id)
-            ->where('apartment_id', $apartment->id)
-            ->where('document_key', self::RESIDENT_DATA)
+            ->whereNull('user_subscription_id')
+            ->whereNull('apartment_id')
             ->exists();
     }
 
     public function needsPrivacy(User $user): bool
     {
-        if ($user->isAdminPanelUser()) {
-            return false;
-        }
-
-        return ! $this->accepted($user, self::PRIVACY);
+        return ! $user->isAdminPanelUser() && ! $this->accepted($user, self::PRIVACY);
     }
 
     public function needsMembership(User $user): bool
     {
-        if ($user->isAdminPanelUser() || $user->isSubscriber() || ! $user->managesBuilding()) {
-            return false;
+        return ! $user->isAdminPanelUser() && ! $this->accepted($user, self::MEMBERSHIP);
+    }
+
+    public function missingMembershipDocuments(?User $user): array
+    {
+        if ($user?->isAdminPanelUser()) {
+            return [];
         }
 
-        return ! $this->accepted($user, self::MEMBERSHIP);
+        return array_values(array_filter(self::MEMBERSHIP_DOCUMENTS,
+            fn (string $key) => ! $user || ! $this->accepted($user, $key)));
+    }
+
+    /** Capture once, and use the same version for both the displayed text and token. */
+    public function membershipDocuments(Request $request, ?User $user = null): array
+    {
+        $context = $request->session()->get('membership_document_context');
+        if (! is_string($context)) {
+            $context = Str::random(40);
+            $request->session()->put('membership_document_context', $context);
+        }
+        $documents = [];
+        foreach ($this->missingMembershipDocuments($user) as $key) {
+            $version = LegalDocumentVersion::current($key);
+            $documents[$key] = [
+                'version' => $version,
+                'token' => Crypt::encryptString(json_encode([
+                    'key' => $key, 'id' => $version?->id, 'hash' => $version?->content_sha256,
+                    'context' => $context, 'user' => $user?->id,
+                ], JSON_THROW_ON_ERROR)),
+            ];
+        }
+
+        return $documents;
+    }
+
+    /** Validate only missing documents. Privacy records acknowledge information, not consent. */
+    public function validateMembershipDocuments(Request $request, ?User $user = null): array
+    {
+        $missing = $this->missingMembershipDocuments($user);
+        $rules = ['membership_documents' => ['sometimes', 'array']];
+        foreach ($missing as $key) {
+            $rules['accept_'.$key] = ['accepted'];
+            $rules['membership_documents.'.$key] = ['nullable', 'string', 'max:10000'];
+        }
+        $request->validate($rules, [
+            'accept_membership.accepted' => 'Devam etmek için üyelik sözleşmesini kabul edin.',
+            'accept_privacy.accepted' => 'Devam etmek için Gizlilik ve KVKK Aydınlatma Metnini okuduğunuzu doğrulayın.',
+        ]);
+        $documents = [];
+        foreach ($missing as $key) {
+            $token = $request->input('membership_documents.'.$key);
+            $invalid = fn () => ValidationException::withMessages([
+                'membership_documents.'.$key => 'Belge doğrulanamadı. Sayfayı yenileyip metni tekrar inceleyin.',
+            ]);
+            if (! $token) {
+                // Preserve the unpublished placeholder flow; never silently accept a published version.
+                if (LegalDocumentVersion::current($key)) {
+                    throw $invalid();
+                }
+                $documents[$key] = null;
+
+                continue;
+            }
+            try {
+                $snapshot = json_decode(Crypt::decryptString($token), true, flags: JSON_THROW_ON_ERROR);
+            } catch (DecryptException|\JsonException $e) {
+                throw $invalid();
+            }
+            if (! is_array($snapshot) || ($snapshot['key'] ?? null) !== $key
+                || ($snapshot['user'] ?? null) !== $user?->id
+                || ! is_string($snapshot['context'] ?? null)
+                || ! hash_equals((string) $request->session()->get('membership_document_context'), $snapshot['context'])) {
+                throw $invalid();
+            }
+            $version = isset($snapshot['id'])
+                ? LegalDocumentVersion::query()->where('document_key', $key)->find($snapshot['id']) : null;
+            if (isset($snapshot['id']) ? (! $version || $version->content_sha256 !== ($snapshot['hash'] ?? null)) : LegalDocumentVersion::current($key) !== null) {
+                throw $invalid();
+            }
+            $documents[$key] = $version;
+        }
+
+        return $documents;
+    }
+
+    public function recordMembershipDocuments(User $user, Request $request, array $documents): void
+    {
+        DB::transaction(function () use ($user, $request, $documents) {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            foreach ($documents as $key => $version) {
+                if (in_array($key, self::MEMBERSHIP_DOCUMENTS, true) && ! $this->accepted($user, $key)) {
+                    $this->record($user, $key, null, null, $request, document: $version, useDocument: true);
+                }
+            }
+        });
     }
 
     public function recordMembership(User $user, Request $request): void
@@ -146,21 +203,15 @@ class LegalConsent
         $this->record($user, self::PRIVACY, null, null, $request);
     }
 
-    public function recordResidentData(User $user, Apartment $apartment, Request $request): void
-    {
-        $this->record($user, self::RESIDENT_DATA, null, $apartment->id, $request);
-        $this->record($user, self::PRIVACY, null, $apartment->id, $request);
-    }
-
     public function recordSale(User $user, UserSubscription $order, Request $request): void
     {
         $this->record($user, self::DISTANCE_SALES, $order->id, null, $request, $order);
         $this->record($user, self::PRE_INFORMATION, $order->id, null, $request, $order);
     }
 
-    private function record(User $user, string $key, ?int $orderId, ?int $apartmentId, Request $request, ?UserSubscription $order = null): void
+    private function record(User $user, string $key, ?int $orderId, ?int $apartmentId, Request $request, ?UserSubscription $order = null, ?LegalDocumentVersion $document = null, bool $useDocument = false): void
     {
-        $published = LegalDocumentVersion::current($key);
+        $published = $useDocument ? $document : LegalDocumentVersion::current($key);
         $acceptedContent = null;
 
         if ($published) {

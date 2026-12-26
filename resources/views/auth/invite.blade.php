@@ -18,7 +18,7 @@
                 $inviteEmail = $invitation->email ?? $invitation->user?->email;
                 $inviteName = $invitation->account?->name ?? $invitation->user?->name;
             @endphp
-            <h1 class="text-xl font-bold leading-snug tracking-tight text-[#336633] sm:text-2xl">{{ $apartment ? 'Apartman hesabınız için davet' : 'AidatCep’e davetlisiniz' }}</h1>
+            <h1 class="text-xl font-bold leading-snug tracking-tight text-[#336633] sm:text-2xl">AidatCep’e davetlisiniz</h1>
             @if ($inviteName)
                 <p class="mt-3 text-sm font-medium text-slate-900">Merhaba {{ $inviteName }},</p>
             @endif
@@ -30,8 +30,8 @@
                         @else
                             <strong class="font-semibold text-slate-950">{{ $apartment->name }}</strong> yönetimi sizi AidatCep’e davet etti.
                         @endif
+                        Aidat, ödeme ve borç durumunuzu buradan takip edebilirsiniz.
                     </p>
-                    <p>Aidatlarınızı, ödemelerinizi ve güncel borç veya alacak durumunuzu AidatCep’ten takip edebilirsiniz.</p>
                 </div>
                 <p class="mt-3 rounded-lg border-l-2 border-amber-400 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-950">Daveti kabul etmek için ödeme yapmanız gerekmez. Bu daveti beklemiyorsanız apartman yöneticinize danışabilirsiniz.</p>
             @else
@@ -40,11 +40,11 @@
 
             <section class="mt-5 border-t border-slate-200 pt-4" aria-labelledby="invite-account-title">
                 <h2 id="invite-account-title" class="text-lg font-semibold text-slate-950">
-                    {{ ! $requiresLogin ? 'Hesabınızı açın' : ($canAccept ? 'Apartman hesabınızı bağlayın' : 'AidatCep hesabınıza giriş yapın') }}
+                    {{ ! $requiresLogin ? 'AidatCep üyeliğinizi oluşturun' : ($canAccept ? 'Daveti kabul edin' : 'AidatCep hesabınıza giriş yapın') }}
                 </h2>
                 <p class="mt-2 break-words text-sm leading-relaxed text-slate-600">
                     @if (! $requiresLogin)
-                        <strong class="font-semibold text-[#336633]">{{ $inviteEmail }}</strong> kullanıcısı için bir parola belirleyin. Sonraki girişlerinizde bu e-posta adresini kullanın.
+                        Daveti kabul ettiğinizde <strong class="font-semibold text-[#336633]">{{ $inviteEmail }}</strong> adresiyle AidatCep üyeliğiniz oluşturulur. Devam etmek için bir parola belirleyin.
                     @elseif ($canAccept)
                         Daveti kabul ettiğinizde apartman hesabınız <strong class="font-semibold text-[#336633]">{{ $inviteEmail }}</strong> adresine bağlı AidatCep üyeliğinize eklenir.
                     @else
@@ -82,10 +82,20 @@
                         </div>
                     @endif
 
-                    @include('auth._consents', ['includeMembership' => ! $requiresLogin])
+                    @include('auth._consents')
 
-                    <button type="submit" class="w-full rounded-lg bg-[#336633] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#285128] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#336633]">{{ $requiresLogin ? 'Daveti kabul et' : 'Hesabı aç ve daveti kabul et' }}</button>
+                    <button type="submit" data-invite-submit disabled class="w-full rounded-lg bg-[#336633] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#285128] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#336633] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">{{ $requiresLogin ? 'Daveti kabul et' : 'Üye ol ve daveti kabul et' }}</button>
                 </form>
+                <script>
+                    (() => {
+                        const submit = document.querySelector('[data-invite-submit]');
+                        const form = submit.closest('form');
+                        const checks = form.querySelectorAll('[data-membership-consents] input[type="checkbox"]');
+                        const update = () => { submit.disabled = !Array.from(checks).every(check => check.checked); };
+                        form.addEventListener('consents-updated', update);
+                        update();
+                    })();
+                </script>
             @endif
         @endif
     </div>

@@ -39,10 +39,6 @@
             <p class="mt-1 text-xs text-slate-500">Tüm apartmanlarda temel kullanım ücretsizdir. 101+ için ücretli abonelik daire başına hesaplanır.</p>
         </div>
 
-        <div id="resident-consent">
-            @include('partials.accept-resident-data')
-        </div>
-
         <div class="space-y-3 pt-2">
             <label class="text-sm font-medium text-slate-700">Bu apartmanı hangi sıfatla yönetiyorsunuz?</label>
 
