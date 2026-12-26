@@ -107,6 +107,8 @@ class DebtListReportTest extends TestCase
     public function test_inactive_toggle_preserves_soft_deleted_debtors_without_extra_account_filters(): void
     {
         $hidden = $this->get(route('reports.debt-list'))->assertOk();
+        $hidden->assertSee('id="debt-list-filter-form"', false)->assertSeeText('Görüntüle')
+            ->assertDontSee('id="filter-modal"', false)->assertSeeText('Ortak alanlarda ilan etmeyin.');
         $hidden->assertDontSee('>Hesap Adı</th>', false)->assertDontSee('>Gizli</td>', false)
             ->assertDontSee('Güncel Kiracı')->assertDontSee('Aktif Malik');
         $this->assertCount(3, $hidden->viewData('groups'));
@@ -136,6 +138,7 @@ class DebtListReportTest extends TestCase
             'hideAccountNames' => $screen->viewData('hideAccountNames'),
         ])->render();
         $this->assertStringContainsString('400,00 ₺', $pdf);
+        $this->assertStringContainsString('Ortak alanlarda ilan etmeyin.', $pdf);
         $this->assertStringNotContainsString('1.000,00 ₺', $pdf);
         $this->assertStringNotContainsString('Hesap Adı', $pdf);
         $this->assertStringNotContainsString('Gizli', $pdf);
@@ -166,6 +169,7 @@ class DebtListReportTest extends TestCase
             $book = IOFactory::load($path);
             $sheet = $book->getActiveSheet();
             $this->assertSame('C', $sheet->getHighestColumn());
+            $this->assertStringContainsString('Ortak alanlarda ilan etmeyin.', $sheet->getCell('A2')->getValue());
             $this->assertSame('Detaylar', $sheet->getCell('B3')->getValue());
             $this->assertStringContainsString('400,00 ₺', $sheet->getCell('B4')->getValue());
             $this->assertStringNotContainsString('1.000,00 ₺', $sheet->getCell('B4')->getValue());

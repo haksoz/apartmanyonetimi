@@ -1181,6 +1181,7 @@ class ReportController extends Controller
             $headers = [...$headers, 'Gecikme Tazminatı (TL)', 'Toplam Ödenecek (TL)'];
             $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
         }
+        $sheet->mergeCells('A2:'.$lastColumn.'2')->setCellValue('A2', 'Listeyi yalnızca yetkili kişilerle paylaşın. Ortak alanlarda ilan etmeyin.');
         $sheet->fromArray($headers, null, 'A3');
         $this->applyHeaderStyle($sheet, 'A3:'.$lastColumn.'3');
 
