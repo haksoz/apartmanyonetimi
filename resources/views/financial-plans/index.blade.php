@@ -3,20 +3,38 @@
 @section('content_width', 'max-w-none')
 
 @section('content')
+    @php($canCreatePlan = $canAidat || $canExpense || $canAssessment)
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold text-slate-900">Aidat ve Gider Planla</h1>
             <p class="mt-1 text-sm text-slate-500">Aidat, gider ve taksitli borç planlarınızı oluşturun ve takip edin.</p>
         </div>
-        @if ($canAidat || $canExpense || $canAssessment)
+        @if ($canCreatePlan)
         <a id="open-plan-type-picker" href="{{ route('financial-plans.create') }}" aria-haspopup="dialog"
-           class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+           class="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
             Yeni Plan Oluştur
         </a>
-        @else
-            <p class="text-sm text-slate-600">Plan oluşturma ve üretim işlemleri için AidatCep Apartman Plus gerekir. Mevcut planlarınızı inceleyebilirsiniz.</p>
         @endif
     </div>
+
+    @unless ($canCreatePlan)
+        <section aria-labelledby="planning-plus-title" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 sm:px-5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0 flex-1">
+                    <h2 id="planning-plus-title" class="flex items-center gap-2 text-base font-bold text-emerald-800">
+                        @include('partials.apartment-plus-icon')
+                        AidatCep Apartman Plus
+                    </h2>
+                    <p class="mt-1 text-sm text-emerald-950">Apartman Plus ile düzenli aidat ve giderleri planlayın, ek borçları taksitlere bölün.</p>
+                    @include('partials.paid-usage-benefits', [
+                        'benefitKeys' => ['auto_dues', 'expense_plans', 'assessment_plans'],
+                        'benefitsClass' => 'mt-2 flex list-inside list-disc flex-wrap gap-x-5 gap-y-1 text-xs leading-relaxed text-emerald-950',
+                    ])
+                </div>
+                <a href="{{ route('subscriber.apartments.show', $apartment) }}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Plus’ı incele ve satın al</a>
+            </div>
+        </section>
+    @endunless
 
     @if (session('status'))
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 mb-6">{{ session('status') }}</div>
@@ -24,7 +42,7 @@
 
     <div class="md:rounded-2xl md:bg-white md:shadow-sm md:overflow-x-auto">
         @if ($plans->isEmpty())
-            <div class="p-8 text-center text-sm text-slate-500">Henüz plan yok. Yeni plan oluşturarak başlayın.</div>
+            <div class="p-8 text-center text-sm text-slate-500">Henüz plan yok.@if ($canCreatePlan) Yeni plan oluşturarak başlayın.@endif</div>
         @else
             <div class="space-y-4 md:hidden">
                 @foreach ($plans as $row)
@@ -68,7 +86,7 @@
                                 <dd class="break-all font-semibold tabular-nums text-slate-900">{{ number_format((float) $row['amount'], 2, ',', '.') }} ₺</dd>
                             </div>
                         </dl>
-                        <a href="{{ $row['url'] }}" aria-label="{{ $row['name'] }} planını görüntüle" class="mt-4 flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Planı Görüntüle</a>
+                        <a href="{{ $row['url'] }}" aria-label="{{ $row['name'] }} planını görüntüle" class="mt-4 flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Planı Görüntüle</a>
                     </article>
                 @endforeach
             </div>

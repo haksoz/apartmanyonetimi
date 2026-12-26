@@ -6,8 +6,8 @@
 
 @include('microsite.partials.header', ['largeBrand' => true])
 
-<section class="pt-28 pb-16 px-4 sm:px-6 bg-slate-50">
-    <div class="max-w-6xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
+<section class="pt-24 pb-12 px-4 sm:px-6 sm:pt-28 sm:pb-16 bg-slate-50">
+    <div class="max-w-6xl mx-auto grid lg:grid-cols-2 gap-8 sm:gap-12 items-center">
         <div>
             <p class="text-sm font-semibold tracking-wide uppercase" style="color:#336633">Apartman yönetimi yazılımı</p>
             <h1 class="mt-3 text-4xl sm:text-5xl font-extrabold text-slate-950 leading-tight">
@@ -16,7 +16,7 @@
             <p class="mt-5 text-lg text-slate-600 leading-relaxed">
                 Aidat, tahsilat, gider, kasa ve hesap takibini apartman yöneticisi olarak tek ekrandan yürütün.
             </p>
-            <div class="mt-8 flex flex-col sm:flex-row gap-3">
+            <div class="mt-6 flex flex-col sm:mt-8 sm:flex-row gap-3">
                 @if (\App\Models\SystemSetting::registrationEnabled())
                 <a href="{{ route('register') }}" class="inline-flex justify-center rounded-xl bg-emerald-700 px-6 py-3.5 text-base font-bold text-white hover:bg-emerald-800">Ücretsiz Başla</a>
                 @endif

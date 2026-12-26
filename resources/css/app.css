@@ -9,3 +9,74 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+@media (width < 40rem) {
+    .report-filter :is(button, select, input[type='date'], a),
+    .report-filter label:has(input[type='checkbox']),
+    .report-period-picker :is(button, select) {
+        min-height: 44px;
+    }
+
+    .report-filter a {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .report-filter :is(select, input[type='date']) {
+        max-width: 100%;
+        font-size: 1rem;
+    }
+
+    .report-filter #board-account-scope {
+        font-size: 0.875rem;
+    }
+
+    .report-filter :is(button[type='submit'], #board-period-open) {
+        width: 100%;
+    }
+
+    .report-filter #board-period-open {
+        text-align: left;
+    }
+}
+
+@media (width < 48rem) {
+    .report-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+    }
+
+    .report-header-copy {
+        display: contents;
+    }
+
+    .report-header-copy > :is(div, p) {
+        grid-column: 1 / -1;
+    }
+
+    .report-header-copy > h1 {
+        grid-area: 2 / 1;
+        font-size: 1.125rem;
+        line-height: 1.35;
+    }
+
+    .report-header-actions {
+        grid-area: 2 / 2;
+        flex-wrap: nowrap;
+        gap: 0.25rem;
+    }
+}
+
+@media (width < 40rem) {
+    .apartment-policy-form button,
+    .apartment-policy-form :is(input[type='number'], input[type='date']) {
+        min-height: 44px;
+    }
+
+    .apartment-policy-form :is(input[type='number'], input[type='date']) {
+        min-width: 0;
+        font-size: 1rem;
+    }
+}

@@ -69,16 +69,16 @@
             @endif
             <input type="text" name="search" value="{{ $filters['filterSearch'] ?? '' }}"
                 placeholder="Ad, daire no veya açıklama..."
-                class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
-            <button type="submit" class="h-9 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
+                class="min-h-11 md:min-h-0 min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+            <button type="submit" class="h-11 md:h-9 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Ara</button>
             @if ($filters['filterSearch'] ?? '')
                 <a href="{{ route('dues.index', [...request()->except(['search', 'page']), 'search' => '']) }}"
-                   class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">✕</a>
+                   aria-label="Aramayı temizle" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-300 px-2 py-2 md:min-h-0 md:min-w-0 md:px-3 text-sm font-semibold text-slate-500 hover:bg-slate-50">✕</a>
             @endif
         </form>
 
-        <button type="button" onclick="openFilterModal()"
-            class="h-9 ml-auto flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 shrink-0">
+        <button type="button" id="list-filter-toggle" onclick="openFilterModal()" aria-label="Filtrele" aria-controls="filter-modal" aria-expanded="false"
+            class="h-11 md:h-9 ml-auto flex items-center gap-1 rounded-xl bg-slate-950 px-3 md:gap-2 md:px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.238 2.022l-3.158 1.579A2.25 2.25 0 018.25 20.05v-5.83a2.25 2.25 0 00-.659-1.591L2.659 7.197A2.25 2.25 0 012 5.606V4.562c0-.54.384-1.006.917-1.096A49.32 49.32 0 0112 3z"/>
             </svg>
@@ -372,7 +372,7 @@
                     @if ($due->computed_status !== 'paid')
                         <button type="button"
                                 @include('dues._payment_modal_trigger')
-                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
+                                class="min-h-11 min-w-11 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                             Tahsil Et
                         </button>
                     @endif
@@ -462,10 +462,14 @@
 
         function openFilterModal() {
             document.getElementById('filter-modal').classList.remove('hidden');
+            document.getElementById('filter-modal').setAttribute('aria-hidden', 'false');
+            document.getElementById('list-filter-toggle').setAttribute('aria-expanded', 'true');
         }
 
         function closeFilterModal() {
             document.getElementById('filter-modal').classList.add('hidden');
+            document.getElementById('filter-modal').setAttribute('aria-hidden', 'true');
+            document.getElementById('list-filter-toggle').setAttribute('aria-expanded', 'false');
         }
 
         function resetFilters() {

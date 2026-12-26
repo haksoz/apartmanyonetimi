@@ -1,4 +1,4 @@
-<dialog id="board-period-dialog" aria-labelledby="board-period-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border-0 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/50">
+<dialog id="board-period-dialog" aria-labelledby="board-period-title" class="report-period-picker m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border-0 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/50">
     <div class="mb-5 flex items-center justify-between gap-3">
         <h2 id="board-period-title" class="text-base font-semibold">Dönem Seç</h2>
         <button type="button" id="board-period-close" aria-label="Kapat" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100">✕</button>

@@ -13,12 +13,15 @@
         #apartment-setup-title:focus { outline: none; }
         @media (max-width: 640px) {
             #apartment-setup-dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); border-radius: 1rem; }
+            .apartment-setup-wizard main :is(input:not([type="hidden"], [type="radio"], [type="checkbox"]), select, textarea) { min-height: 44px; font-size: 1rem; }
+            .apartment-setup-wizard :is(#apartment-setup-close, main button[type="submit"]) { min-height: 44px; }
+            .apartment-setup-wizard #apartment-setup-close { display: inline-flex; align-items: center; }
         }
     </style>
     @stack('setup_styles')
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-900">
-    <dialog id="apartment-setup-dialog" aria-labelledby="apartment-setup-title" aria-describedby="apartment-setup-description" class="rounded-2xl bg-slate-50 shadow-xl">
+    <dialog id="apartment-setup-dialog" aria-labelledby="apartment-setup-title" aria-describedby="apartment-setup-description" class="rounded-2xl bg-slate-50 shadow-xl @hasSection('wizard_steps') apartment-setup-wizard @endif">
         <header class="sticky top-0 z-10 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 bg-white p-4 sm:px-6">
             <div class="min-w-0">
                 <div class="mb-2 flex items-center gap-2">

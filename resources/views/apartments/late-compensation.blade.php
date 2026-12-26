@@ -4,7 +4,7 @@
     @include('apartments._header')
     @include('apartments._settings-navigation')
 
-    <form method="POST" action="{{ route('apartments.late-compensation.update', $apartment) }}" class="mb-8 space-y-3">
+    <form method="POST" action="{{ route('apartments.late-compensation.update', $apartment) }}" class="apartment-policy-form mb-8 space-y-3">
         @csrf
         @method('PUT')
         @include('late-compensation._settings')

@@ -16,24 +16,6 @@
         </div>
     </div>
 
-    @if ($dashboardSubscription['state'] === 'free' && ! $dashboardSubscription['pending'])
-        <section aria-labelledby="dashboard-plus-title" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 sm:px-5">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="min-w-0 flex-1">
-                    <h2 id="dashboard-plus-title" class="flex items-center gap-2 text-base font-bold text-emerald-800">
-                        @include('partials.apartment-plus-icon')
-                        AidatCep Apartman Plus
-                    </h2>
-                    @include('partials.paid-usage-benefits', [
-                        'benefitKeys' => ['auto_dues', 'expense_distribution', 'report_pdf'],
-                        'benefitsClass' => 'mt-1 flex list-inside list-disc flex-wrap gap-x-5 gap-y-1 text-xs leading-relaxed text-emerald-950',
-                    ])
-                </div>
-                <a href="{{ $dashboardSubscription['details_url'] }}" class="inline-flex min-h-10 shrink-0 items-center justify-center self-start rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto">Plus’ı incele ve satın al</a>
-            </div>
-        </section>
-    @endif
-
     {{-- Hızlı Erişim Butonları --}}
     @php
         $quickActions = collect([
@@ -43,15 +25,14 @@
             ['label' => 'Kasa', 'route' => route('cash.index'), 'show' => $navIsOwner],
         ])->where('show', true)->values();
     @endphp
-    <div class="grid gap-0 mb-6 {{ $quickActions->count() === 2 ? 'grid-cols-2' : 'grid-cols-3 sm:grid-cols-4' }}">
+    <div class="grid gap-0 mb-6 {{ $quickActions->count() === 2 ? 'grid-cols-2' : 'grid-cols-4' }}">
         @foreach ($quickActions as $i => $action)
             <a href="{{ $action['route'] }}"
-               class="relative items-center justify-center min-h-[3.5rem] w-full bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition-colors border border-slate-300 px-2 sm:px-3 truncate
+               class="relative items-center justify-center min-h-[3.5rem] w-full bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition-colors border border-slate-300 px-1 text-center sm:px-3
                       {{ $i > 0 ? 'border-l-0' : '' }}
                       {{ $loop->first ? 'rounded-l-2xl' : '' }}
                       {{ $loop->last ? 'rounded-r-2xl' : '' }}
-                      {{ $action['label'] === 'Kasa' ? 'hidden sm:flex' : 'flex' }}
-                      {{ $action['label'] === 'Hesaplar' ? 'rounded-r-2xl sm:rounded-r-none' : '' }}">
+                      flex">
                 {{ $action['label'] }}
             </a>
         @endforeach
@@ -78,23 +59,41 @@
 
     {{-- Mobil: Birleşik minimal kart --}}
     <div class="rounded-2xl bg-white shadow-sm sm:hidden mb-6">
-        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 last:border-0">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Kasa Bakiyesi</span>
+        <div class="flex items-center justify-between gap-2 px-4 py-4 border-b border-slate-100 last:border-0">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Kasa Bakiyesi</span>
             <span class="text-lg font-bold {{ $cashBalance >= 0 ? 'text-emerald-600' : 'text-red-600' }}">
                 {{ number_format($cashBalance, 2, ',', '.') }} TL
             </span>
         </div>
-        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 last:border-0">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Ödenmemiş Gider</span>
+        <div class="flex items-center justify-between gap-2 px-4 py-4 border-b border-slate-100 last:border-0">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Ödenmemiş Gider</span>
             <span class="text-lg font-bold text-red-600">{{ number_format($expenseUnpaid, 2, ',', '.') }} TL</span>
         </div>
-        <div class="flex items-start justify-between gap-2 px-5 py-4">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tahsil Edilmemiş Aidat</span>
+        <div class="flex items-start justify-between gap-2 px-4 py-4">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Tahsil Edilmemiş Aidat</span>
             <div class="shrink-0 text-right">
                 @include('partials.dashboard-uncollected-dues', ['amountClass' => 'text-lg'])
             </div>
         </div>
     </div>
+
+    @if ($dashboardSubscription['state'] === 'free' && ! $dashboardSubscription['pending'])
+        <section aria-labelledby="dashboard-plus-title" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 sm:px-5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0 flex-1">
+                    <h2 id="dashboard-plus-title" class="flex items-center gap-2 text-base font-bold text-emerald-800">
+                        @include('partials.apartment-plus-icon')
+                        AidatCep Apartman Plus
+                    </h2>
+                    @include('partials.paid-usage-benefits', [
+                        'benefitKeys' => ['auto_dues', 'expense_distribution', 'report_pdf'],
+                        'benefitsClass' => 'mt-1 flex list-inside list-disc flex-wrap gap-x-5 gap-y-1 text-xs leading-relaxed text-emerald-950',
+                    ])
+                </div>
+                <a href="{{ $dashboardSubscription['details_url'] }}" class="inline-flex min-h-10 shrink-0 items-center justify-center self-start rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto">Plus’ı incele ve satın al</a>
+            </div>
+        </section>
+    @endif
 
     {{-- Grafikler - Üst Satır --}}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
@@ -106,12 +105,12 @@
             {{-- Tür filtre butonları --}}
             <div class="flex flex-wrap gap-1 mb-4">
                 <button onclick="selectDueType('all')" id="due-btn-all"
-                    class="due-type-btn rounded-lg px-2.5 py-1 text-xs font-semibold bg-slate-950 text-white">
+                    class="due-type-btn min-h-11 rounded-lg sm:min-h-0 px-2.5 py-1 text-xs font-semibold bg-slate-950 text-white">
                     Tümü
                 </button>
                 @foreach ($dueByType as $typeValue => $type)
                     <button onclick="selectDueType('{{ $typeValue }}')" id="due-btn-{{ $typeValue }}"
-                        class="due-type-btn rounded-lg px-2.5 py-1 text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">
+                        class="due-type-btn min-h-11 rounded-lg sm:min-h-0 px-2.5 py-1 text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">
                         {{ $type['name'] }}
                     </button>
                 @endforeach

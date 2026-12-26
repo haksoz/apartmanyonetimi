@@ -28,24 +28,24 @@
     <div class="grid w-full max-w-sm grid-cols-2 gap-2 sm:w-fit sm:gap-3">
         <label class="min-w-0 text-xs font-medium text-slate-700">
             Başlangıç tarihi
-            <input type="date" id="reading-start-date" name="start_date" @if($minimumStart) min="{{ $minimumStart }}" @endif required value="{{ $startDate }}" aria-describedby="reading-period-hint" class="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-sm sm:w-40">
+            <input type="date" id="reading-start-date" name="start_date" @if($minimumStart) min="{{ $minimumStart }}" @endif required value="{{ $startDate }}" aria-describedby="reading-period-hint" class="mt-1 block w-full min-h-11 min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-base sm:min-h-0 sm:w-40 sm:text-sm">
         </label>
         <label class="min-w-0 text-xs font-medium text-slate-700">
             Bitiş tarihi
-            <input type="date" name="end_date" required value="{{ old('end_date', now()->format('Y-m-d')) }}" class="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-sm sm:w-40">
+            <input type="date" name="end_date" required value="{{ old('end_date', now()->format('Y-m-d')) }}" class="mt-1 block w-full min-h-11 min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-base sm:min-h-0 sm:w-40 sm:text-sm">
         </label>
         <p id="reading-period-hint" class="col-span-2 text-xs text-slate-600">Başlangıç, son okuma döneminin bitişinden önce olamaz.</p>
     </div>
 </div>
-<div class="max-h-[65vh] overflow-auto rounded-2xl border border-slate-200 bg-white">
-<table class="w-full min-w-[480px] text-left text-sm">
-<thead class="sticky top-0 z-10 bg-slate-50 text-slate-600"><tr>
-<th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">Daire</th>
+<div class="rounded-2xl sm:max-h-[65vh] sm:overflow-auto border border-slate-200 bg-white">
+<table class="w-full table-fixed text-left text-xs sm:min-w-[480px] sm:table-auto sm:text-sm">
+<thead class="bg-slate-50 sm:sticky sm:top-0 sm:z-10 text-slate-600"><tr>
+<th scope="col" class="break-words px-1.5 py-3 font-semibold sm:whitespace-nowrap sm:px-3">Daire</th>
 @if($setting->method === 'index')
-<th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">Önceki Okuma</th>
-<th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">Yeni Okuma</th>
+<th scope="col" class="break-words px-1.5 py-3 font-semibold sm:whitespace-nowrap sm:px-3">Önceki Okuma</th>
+<th scope="col" class="break-words px-1.5 py-3 font-semibold sm:whitespace-nowrap sm:px-3">Yeni Okuma</th>
 @endif
-<th scope="col" class="whitespace-nowrap px-3 py-3 font-semibold">{{ $isAmount ? 'Gider Paylaşım Tutarı' : ($setting->method === 'index' ? 'Endeks Farkı' : 'Dönemsel Tüketim') }} ({{ $setting->measurement_unit }})</th>
+<th scope="col" class="break-words px-1.5 py-3 font-semibold sm:whitespace-nowrap sm:px-3">{{ $isAmount ? 'Gider Paylaşım Tutarı' : ($setting->method === 'index' ? 'Endeks Farkı' : 'Dönemsel Tüketim') }} ({{ $setting->measurement_unit }})</th>
 </tr></thead>
 <tbody class="divide-y divide-slate-100">
 @forelse($units as $unit)
@@ -56,15 +56,15 @@ $previous = \App\Services\MeterReadingService::previous($prior, $setting);
 $priorReadings = $unitRecords->map(fn ($r) => ['end' => $r->readingPeriod->end_date->format('Y-m-d'), 'method' => $r->method, 'unit' => $r->measurement_unit, 'value' => $r->value])->values();
 @endphp
 <tr class="hover:bg-slate-50" data-reading-row data-method="{{ $setting->method }}" data-unit="{{ $setting->measurement_unit }}">
-<th scope="row" class="whitespace-nowrap px-3 py-2 font-medium text-slate-800">Daire {{ $unit->unit_no }}@if($unit->block)<span class="ml-2 text-xs font-normal text-slate-500">Blok {{ $unit->block }}</span>@endif</th>
+<th scope="row" class="break-words px-1.5 py-2 font-medium sm:whitespace-nowrap sm:px-3 text-slate-800">Daire {{ $unit->unit_no }}@if($unit->block)<span class="block text-xs font-normal sm:ml-2 sm:inline text-slate-500">Blok {{ $unit->block }}</span>@endif</th>
 @if($setting->method === 'index')
-<td class="px-3 py-2">
-<input type="number" name="initials[{{ $unit->id }}]" value="{{ $previous ?? old('initials.'.$unit->id) }}" @readonly($previous !== null) min="0" max="999999999999.9999" step="0.0001" placeholder="İlk okuma" aria-label="Daire {{ $unit->unit_no }} önceki okuma" class="block min-h-11 w-full min-w-28 rounded-lg border border-slate-300 px-3 py-2 tabular-nums read-only:bg-slate-100" data-previous-input data-auto="{{ $previous !== null ? '1' : '0' }}">
+<td class="px-1 py-2 sm:px-3">
+<input type="number" inputmode="decimal" name="initials[{{ $unit->id }}]" value="{{ $previous ?? old('initials.'.$unit->id) }}" @readonly($previous !== null) min="0" max="999999999999.9999" step="0.0001" placeholder="İlk okuma" aria-label="Daire {{ $unit->unit_no }} önceki okuma" class="block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-1.5 py-2 text-base tabular-nums sm:min-w-28 sm:px-3 sm:text-sm read-only:bg-slate-100" data-previous-input data-auto="{{ $previous !== null ? '1' : '0' }}">
 <script type="application/json" data-prior-readings>@json($priorReadings)</script>
 </td>
 @endif
-<td class="px-3 py-2"><input aria-label="Daire {{ $unit->unit_no }} {{ $setting->method === 'index' ? 'yeni okuma' : ($isAmount ? 'gider paylaşım tutarı' : 'tüketim') }}" type="number" step="{{ $isAmount ? '0.01' : '0.0001' }}" min="0" max="{{ $isAmount ? '9999999999.99' : '999999999999.9999' }}" name="values[{{ $unit->id }}]" value="{{ old('values.'.$unit->id) }}" class="block min-h-11 w-full min-w-28 rounded-lg border border-slate-300 px-3 py-2 tabular-nums" data-reading-input></td>
-@if($setting->method === 'index')<td class="whitespace-nowrap px-3 py-2 font-semibold tabular-nums" aria-live="polite"><span data-consumption>—</span></td>@endif
+<td class="px-1 py-2 sm:px-3"><input aria-label="Daire {{ $unit->unit_no }} {{ $setting->method === 'index' ? 'yeni okuma' : ($isAmount ? 'gider paylaşım tutarı' : 'tüketim') }}" type="number" inputmode="decimal" step="{{ $isAmount ? '0.01' : '0.0001' }}" min="0" max="{{ $isAmount ? '9999999999.99' : '999999999999.9999' }}" name="values[{{ $unit->id }}]" value="{{ old('values.'.$unit->id) }}" class="block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-1.5 py-2 text-base tabular-nums sm:min-w-28 sm:px-3 sm:text-sm" data-reading-input></td>
+@if($setting->method === 'index')<td class="break-words px-1.5 py-2 font-semibold tabular-nums sm:whitespace-nowrap sm:px-3" aria-live="polite"><span data-consumption>—</span></td>@endif
 </tr>
 @empty<tr><td colspan="{{ $setting->method === 'index' ? 4 : 2 }}" class="p-6 text-center text-slate-500">Bu apartmanda daire bulunmuyor. Mevcut Daireler ekranından daire ekleyebilirsiniz.</td></tr>@endforelse
 </tbody></table>

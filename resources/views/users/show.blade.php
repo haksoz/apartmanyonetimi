@@ -10,7 +10,7 @@
             @if ($user->id !== auth()->id() && $apartment->members()->whereKey($user->id)->wherePivot('role', 'member')->wherePivot('is_active', true)->exists())
                 <button type="button" onclick="openManagementTransfer(@js(route('users.role', $user)), {{ $user->id }}, @js($user->name))" class="rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">Yöneticiliği devret</button>
             @endif
-            <a href="{{ route('users.index') }}" class="flex-1 md:flex-none rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 text-center hover:bg-slate-50">Kullanıcılara Dön</a>
+            <a href="{{ route('users.index') }}" class="inline-flex min-h-11 flex-1 items-center justify-center md:min-h-0 md:flex-none rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 text-center hover:bg-slate-50">Kullanıcılara Dön</a>
         </div>
     </div>
 
@@ -49,19 +49,19 @@
                         <div>
                             <label class="block text-sm font-medium text-slate-600 mb-2">Ad Soyad</label>
                             <input type="text" name="name" value="{{ old('name', $user->name) }}" required
-                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base sm:text-sm focus:border-slate-950 focus:outline-none">
                             @error('name')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-slate-600 mb-2">E-posta</label>
                             <input type="email" name="email" value="{{ old('email', $user->email) }}" required
-                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base sm:text-sm focus:border-slate-950 focus:outline-none">
                             @error('email')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-slate-600 mb-2">Telefon</label>
                             <input type="text" name="phone" value="{{ old('phone', $user->phone) }}"
-                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-slate-950 focus:outline-none">
+                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base sm:text-sm focus:border-slate-950 focus:outline-none">
                             @error('phone')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                         </div>
                     </div>
@@ -102,7 +102,7 @@
                             @if ($identityDiffers)
                                 <form method="POST" action="{{ route('accounts.user.identity', $account) }}">
                                     @csrf
-                                    <button type="submit" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                    <button type="submit" class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-1.5 md:min-h-0 text-xs font-semibold text-slate-700 hover:bg-slate-100">
                                         AidatCep adını ve telefonunu yaz
                                     </button>
                                 </form>

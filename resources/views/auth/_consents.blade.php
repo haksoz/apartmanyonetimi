@@ -13,8 +13,8 @@
     @endphp
     <input type="hidden" name="membership_documents[{{ $document }}]" value="{{ $snapshot['token'] }}">
     <div data-consent-document="{{ $dialogId }}">
-    <label class="flex cursor-pointer items-start gap-2 text-sm leading-snug text-slate-600">
-        <input type="checkbox" name="{{ $field }}" value="1" class="mt-0.5" aria-controls="{{ $dialogId }}" aria-haspopup="dialog" required>
+    <label class="flex min-h-11 cursor-pointer items-center gap-2 sm:min-h-0 sm:items-start text-sm leading-snug text-slate-600">
+        <input type="checkbox" name="{{ $field }}" value="1" class="size-5 shrink-0 sm:mt-0.5 sm:size-auto" aria-controls="{{ $dialogId }}" aria-haspopup="dialog" required>
         <span>{{ $label }}</span>
     </label>
     </div>
@@ -27,8 +27,8 @@
             @include('legal.content.'.$document, ['legalDocumentSnapshot' => $snapshot])
         </div>
         <div class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4">
-            <button type="button" data-consent-close class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Kapat</button>
-            <button type="button" data-consent-accept class="rounded-lg bg-slate-950 px-3 py-2 text-sm font-semibold text-white">{{ $privacy ? 'Okudum' : 'Okudum, kabul ediyorum' }}</button>
+            <button type="button" data-consent-close class="min-h-11 rounded-lg border border-slate-300 sm:min-h-0 px-3 py-2 text-sm font-semibold text-slate-700">Kapat</button>
+            <button type="button" data-consent-accept class="min-h-11 rounded-lg bg-slate-950 sm:min-h-0 px-3 py-2 text-sm font-semibold text-white">{{ $privacy ? 'Okudum' : 'Okudum, kabul ediyorum' }}</button>
         </div>
       </div>
     </dialog>

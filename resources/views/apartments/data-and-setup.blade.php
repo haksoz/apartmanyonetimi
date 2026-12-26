@@ -12,7 +12,7 @@
             <p class="mt-0.5 text-sm text-slate-500">Toplu hesap hareketlerini Excel ile içe aktarın veya mevcut içe aktarımları yönetin.</p>
         </div>
         <div class="px-6 py-4 space-y-4">
-            <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
                 <div>
                     <p class="text-sm font-medium text-slate-700">Genel Hesap İçe Aktar</p>
                     @if ($importBlockReasons === [])
@@ -20,9 +20,9 @@
                     @endif
                 </div>
                 @if ($importBlockReasons !== [])
-                    <button type="button" disabled class="shrink-0 cursor-not-allowed rounded-xl bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">İçe Aktar</button>
+                    <button type="button" disabled class="min-h-11 shrink-0 cursor-not-allowed sm:min-h-0 rounded-xl bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">İçe Aktar</button>
                 @else
-                    <a href="{{ route('accounts.bulk-import') }}" class="shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">İçe Aktar</a>
+                    <a href="{{ route('accounts.bulk-import') }}" class="inline-flex min-h-11 shrink-0 items-center rounded-xl sm:min-h-0 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">İçe Aktar</a>
                 @endif
             </div>
 
@@ -40,7 +40,7 @@
             @endif
 
             @if($hasImported)
-            <div class="flex items-start justify-between gap-4 border-t border-slate-100 pt-4">
+            <div class="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4 border-t border-slate-100 pt-4">
                 <div>
                     <p class="text-sm font-medium text-slate-700">İçe Aktarılanları Sil</p>
                     @if ($importDeleteReason)
@@ -50,11 +50,11 @@
                     @endif
                 </div>
                 @if ($importDeleteReason)
-                    <button type="button" disabled class="shrink-0 cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-400">Sil</button>
+                    <button type="button" disabled class="min-h-11 shrink-0 cursor-not-allowed sm:min-h-0 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-400">Sil</button>
                 @else
                     <form method="POST" action="{{ route('accounts.imported.destroy-all') }}" onsubmit="return confirm('Tüm içe aktarılmış cari hareketler ve bağlı kayıtlar silinecek. Bu işlem geri alınamaz. Emin misiniz?')">
                         @csrf
-                        <button type="submit" class="shrink-0 rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">Sil</button>
+                        <button type="submit" class="inline-flex min-h-11 shrink-0 items-center rounded-xl sm:min-h-0 border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">Sil</button>
                     </form>
                 @endif
             </div>
@@ -67,12 +67,12 @@
             <h3 class="text-base font-semibold text-slate-900">Sıfırlama ve Kurulumu Yenileme</h3>
         </div>
         <div class="px-6 py-4 space-y-4">
-            <div class="flex items-center justify-between gap-4">
+            <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div>
                     <p class="text-sm font-medium text-slate-700">İşlem verisini sil</p>
                     <p class="text-xs text-slate-500">Aidat, gider, tahsilat, kasa hareketi ve sayaç/payölçer geçmişi silinir. Apartman, hesaplar, abonelik ve ölçüm ayarları korunur.</p>
                 </div>
-                <button type="button" onclick="document.getElementById('destroy-all-modal').classList.remove('hidden')" class="rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">İşlem verisini sil</button>
+                <button type="button" onclick="document.getElementById('destroy-all-modal').classList.remove('hidden')" class="min-h-11 rounded-xl border border-red-300 sm:min-h-0 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">İşlem verisini sil</button>
             </div>
 
             <div class="flex items-center justify-between border-t border-slate-100 pt-4">
@@ -80,7 +80,7 @@
                     <p class="text-sm font-medium text-slate-700">Verileri sil ve kurulumu yenile</p>
                     <p class="text-xs text-slate-500">Aynı apartmanda kurulumu baştan açar. Daire sayısı kuralı aboneliğe göre uygulanır.</p>
                 </div>
-                <a href="{{ route('apartments.renew-setup.create', $apartment) }}" class="rounded-xl border border-orange-300 bg-white px-4 py-2 text-sm font-semibold text-orange-600 hover:bg-orange-50">Kurulumu yenile</a>
+                <a href="{{ route('apartments.renew-setup.create', $apartment) }}" class="inline-flex min-h-11 items-center rounded-xl border border-orange-300 sm:min-h-0 bg-white px-4 py-2 text-sm font-semibold text-orange-600 hover:bg-orange-50">Kurulumu yenile</a>
             </div>
         </div>
     </section>
@@ -109,11 +109,11 @@
             </div>
             <label class="mb-3 block text-sm font-medium text-slate-700">
                 Şifreniz
-                <input type="password" name="current_password" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required>
+                <input type="password" name="current_password" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm" required>
             </label>
             <label class="mb-4 block text-sm font-medium text-slate-700">
                 Onay metni
-                <input type="text" name="confirmation" value="{{ old('confirmation') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="tüm verilerin silinmesini kabul ediyorum">
+                <input type="text" name="confirmation" value="{{ old('confirmation') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm" placeholder="tüm verilerin silinmesini kabul ediyorum">
                 <span class="mt-1 block text-xs font-normal text-slate-500">"tüm verilerin silinmesini kabul ediyorum" yazın.</span>
             </label>
             @error('skip_archive_check') <p class="mb-3 text-sm text-red-600">{{ $message }}</p> @enderror

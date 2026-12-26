@@ -67,7 +67,11 @@ class FeatureAccessCatalogTest extends TestCase
         $plan = DuePlan::create(['apartment_id' => $apartment->id, 'category_id' => $apartment->default_aidat_category_id,
             'name' => 'Geçmiş Aidat Planı', 'plan_year' => now()->year, 'amount_type' => 'monthly', 'monthly_amount' => 100,
             'distribution_type' => 'equal', 'due_day' => 20, 'generate_day' => 1, 'is_active' => true]);
-        $this->get(route('financial-plans.index'))->assertOk()->assertSee($plan->name)->assertDontSee('id="open-plan-type-picker"', false);
+        $this->get(route('financial-plans.index'))->assertOk()
+            ->assertSee($plan->name)
+            ->assertSee('Plus’ı incele ve satın al')
+            ->assertSee(route('subscriber.apartments.show', $apartment), false)
+            ->assertDontSee('id="open-plan-type-picker"', false);
         $this->get(route('due-plans.index', $plan->pageParameters()))->assertOk()->assertSee('Görüntüleme modu')->assertDontSee('>Düzenle</a>', false);
         $this->post(route('due-plans.generate-month', $plan), ['period' => now()->format('Y-m')])->assertForbidden();
         $this->get(route('financial-plans.create'))->assertForbidden();

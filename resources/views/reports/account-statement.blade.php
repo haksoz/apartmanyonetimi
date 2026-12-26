@@ -5,8 +5,8 @@
     <p class="mb-3 text-sm">Tahsil edilen Gecikme Tazminatı {{ number_format($statementCompensation, 2, ',', '.') }} TL</p>
 @endif
     @if(!isset($pdfMode))
-    <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
+    <div class="report-header mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="report-header-copy">
             <div class="flex items-center gap-2 text-sm text-slate-400 mb-1">
                 @if ($ownStatement)
                     <a href="{{ route('residence.home') }}" class="hover:text-slate-600">Dairem</a>
@@ -19,28 +19,22 @@
             <h1 class="text-2xl font-bold text-slate-950">Cari Ekstreler</h1>
             <p class="mt-1 text-sm text-slate-500">{{ $apartment->name }}</p>
         </div>
-        <div class="flex flex-wrap justify-end gap-2">
+        <div class="report-header-actions flex flex-wrap justify-end gap-2">
             @if($accountId)
-            <a href="{{ route('reports.account-statement.export', array_merge(['type'=>'excel'], request()->query())) }}"
-               class="flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                Excel
-            </a>
-            <a href="{{ route('reports.account-statement.export', array_merge(['type'=>'pdf'], request()->query())) }}"
-               class="flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                PDF
-            </a>
+            @include('reports._export-buttons', [
+                'excelUrl' => route('reports.account-statement.export', array_merge(['type'=>'excel'], request()->query())),
+                'pdfUrl' => route('reports.account-statement.export', array_merge(['type'=>'pdf'], request()->query())),
+            ])
             @endif
             @include('reports._back-button', ['backUrl' => $ownStatement ? route('residence.home') : route('reports.index')])
         </div>
     </div>
 
     {{-- Filtreler --}}
-    <form method="GET" action="{{ route('reports.account-statement') }}" class="mb-5 bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3 items-end">
-        <div class="flex-1 min-w-48">
-            <label class="block text-xs text-slate-500 mb-1">Hesap</label>
-            <select name="account_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+    <form method="GET" action="{{ route('reports.account-statement') }}" class="report-filter mb-5 bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3 items-end">
+        <div class="w-full min-w-0 sm:w-auto sm:min-w-48 sm:flex-1">
+            <label class="block text-xs text-slate-500 mb-1" for="statement-account_id">Hesap</label>
+            <select id="statement-account_id" name="account_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
                 <option value="">— Hesap Seçin —</option>
                 @foreach($accounts as $acc)
                     <option value="{{ $acc->id }}" @selected($accountId == $acc->id)>
@@ -50,12 +44,12 @@
             </select>
         </div>
         <div>
-            <label class="block text-xs text-slate-500 mb-1">Başlangıç</label>
-            <input type="date" name="date_from" value="{{ $dateFrom }}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+            <label class="block text-xs text-slate-500 mb-1" for="statement-date_from">Başlangıç</label>
+            <input type="date" id="statement-date_from" name="date_from" value="{{ $dateFrom }}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
         </div>
         <div>
-            <label class="block text-xs text-slate-500 mb-1">Bitiş</label>
-            <input type="date" name="date_to" value="{{ $dateTo }}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+            <label class="block text-xs text-slate-500 mb-1" for="statement-date_to">Bitiş</label>
+            <input type="date" id="statement-date_to" name="date_to" value="{{ $dateTo }}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
         </div>
         <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Görüntüle</button>
     </form>
