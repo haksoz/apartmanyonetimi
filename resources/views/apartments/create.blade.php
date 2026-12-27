@@ -24,10 +24,10 @@
                 </div>
                 <div class="col-span-2 min-w-0">
                     <label for="unit-count" class="block text-sm font-medium text-slate-700">Daire sayısı</label>
-                    <input type="number" id="unit-count" name="unit_count" value="{{ old('unit_count') }}" min="1" aria-describedby="unit-count-help" class="mt-1 block w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm" required>
+                    <input type="number" inputmode="numeric" id="unit-count" name="unit_count" value="{{ old('unit_count') }}" min="1" aria-describedby="unit-count-help" class="mt-1 block w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm" required>
                     @error('unit_count') <div class="mt-1 text-sm text-red-600">{{ $message }}</div> @enderror
                 </div>
-                <p id="unit-count-help" class="col-span-full text-xs leading-relaxed text-slate-600">Daireler ve hesapları otomatik oluşturulur. Tek apartmanda Temel kullanım ücretsizdir. Eklenen apartmanlar Plus kapsamındadır; kullanılmamış 1 aylık deneme hakkı oluşturma tamamlandığında başlar. 101 ve üzeri daireli apartmanlarda ücretli abonelik daire başına hesaplanır.</p>
+                <p id="unit-count-help" class="col-span-full text-xs leading-relaxed text-slate-600">Daireler ve hesapları otomatik açılır. Birden fazla apartman için Plus gerekir. Yeni apartmanın kullanılmamış 1 aylık denemesi apartman oluşturulduğunda başlar. 101 ve üzeri dairede ücret daire başına hesaplanır.</p>
                 @php
                     $provinces = explode(',', 'Adana,Adıyaman,Afyonkarahisar,Ağrı,Amasya,Ankara,Antalya,Artvin,Aydın,Balıkesir,'
                         . 'Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,'
@@ -66,7 +66,7 @@
                 </div>
             </div>
             <div class="mt-4 flex justify-end gap-3">
-                <a href="{{ request()->routeIs('subscriber.*') ? route('subscriber.dashboard') : route('apartments.index') }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold">Vazgeç</a>
+                <a href="{{ request()->routeIs('subscriber.*') ? route('subscriber.dashboard') : route('apartments.index') }}" class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold">Vazgeç</a>
                 <button id="create-apartment-submit" type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Oluştur</button>
             </div>
         </form>

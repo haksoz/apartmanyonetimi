@@ -305,6 +305,10 @@ class ApartmentController extends Controller
             })
             ->findOrFail($id);
 
+        if (request()->routeIs('subscriber.apartments.edit')) {
+            return redirect()->route('subscriber.apartments.show', ['apartment' => $apartment, 'edit' => 1]);
+        }
+
         $apartment->load(['user', 'managerUnit']);
 
         return view('apartments.edit', compact('apartment'));

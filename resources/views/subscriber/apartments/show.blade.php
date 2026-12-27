@@ -44,18 +44,14 @@
             <div class="min-w-0">
                 <h1 class="break-words text-xl font-bold text-slate-950 sm:text-2xl">{{ $apartment->name }}</h1>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('subscriber.dashboard') }}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7 7-7m-7 7h18"/></svg>
-                    Abone paneline dön
-                </a>
+            <div class="flex w-full gap-2 sm:w-auto">
+                <a href="{{ route('subscriber.dashboard') }}" class="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl border border-slate-300 px-2 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none sm:px-4">Abone Paneli</a>
                 @if ($canManage)
-                    <form method="POST" action="{{ route('subscriber.apartment.update') }}">
+                    <form method="POST" action="{{ route('subscriber.apartment.update') }}" class="flex min-w-0 flex-1 sm:flex-none">
                         @csrf
                         <input type="hidden" name="apartment_id" value="{{ $apartment->id }}">
-                        <button type="submit" class="rounded-xl bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800">{{ $nextStep ? 'Kuruluma Devam Et' : 'Apartmanı Yönet' }}</button>
+                        <button type="submit" class="min-h-11 w-full rounded-xl bg-zinc-700 px-2 py-2 text-sm font-semibold text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700 sm:px-4">{{ $nextStep ? 'Kuruluma Devam Et' : 'Apartmanı Yönet' }}</button>
                     </form>
-                    <a href="{{ route('subscriber.apartments.edit', $apartment) }}" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Bilgileri Düzenle</a>
                 @endif
             </div>
         </div>
@@ -65,26 +61,6 @@
     </header>
 
     <div class="grid gap-5 xl:grid-cols-2">
-        <section class="min-w-0 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="apartment-details-title">
-            <h2 id="apartment-details-title" class="border-b border-slate-100 px-4 py-4 text-lg font-bold text-slate-950 md:px-6">Apartman bilgileri</h2>
-            <dl class="divide-y divide-slate-100 px-4 text-sm md:px-6">
-                @if ($fullAddress !== '')
-                    <div class="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
-                        <dt class="text-slate-500">Adres</dt>
-                        <dd class="break-words font-semibold text-slate-900 sm:text-right">{{ $fullAddress }}</dd>
-                    </div>
-                @endif
-                @foreach ($rows as $label => $value)
-                    @if (filled($value))
-                        <div class="flex items-baseline justify-between gap-4 py-3">
-                            <dt class="text-slate-500">{{ $label }}</dt>
-                            <dd class="min-w-0 break-words text-right font-semibold text-slate-900">{{ $value }}</dd>
-                        </div>
-                    @endif
-                @endforeach
-            </dl>
-        </section>
-
         <section class="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="apartment-usage-title">
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 px-4 py-4 md:px-6">
                 <h2 id="apartment-usage-title" class="text-lg font-bold text-slate-950">Abonelik ve kullanım</h2>
@@ -102,7 +78,7 @@
                         @if ($apartment->commercial_next)
                             <p class="mt-1">Satın aldığınız dönem, deneme bitince başlar.</p>
                         @elseif ($canBuy)
-                            <p class="mt-1">Plus kullanımına kesintisiz devam etmek için aylık veya yıllık abonelik satın alabilirsiniz. Yeni dönem deneme bitince başlar.</p>
+                            <p class="mt-1">Plus kullanımınızı aylık veya yıllık abonelikle uzatabilirsiniz. Yeni dönem deneme süreniz bitince başlar.</p>
                         @endif
                     </div>
                 @endif
@@ -146,22 +122,51 @@
                     <p class="mb-4 mt-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Plus kullanım süresi sona erdi. Apartmanınızı ücretsiz Temel kapsamında yönetmeye devam edebilirsiniz.</p>
                 @endif
             </div>
+            @if ($canBuy)
+                <div class="border-t border-slate-100 px-4 py-4 md:px-6">
+                    @include('subscriber.partials.apartment-plus-prices', ['priceClass' => ''])
+                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 sm:w-auto px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
+                        {{ $active ? 'Aboneliği uzat' : ($expired ? 'Aboneliği yeniden başlat' : 'Plus satın al') }}
+                    </a>
+                </div>
+            @endif
             @if ($apartment->can_purchase)
                 <div class="border-t border-slate-100 px-4 py-4 md:px-6">
                     <h3 class="text-sm font-bold text-slate-950">Apartman Plus özellikleri</h3>
                     @include('partials.paid-usage-benefits', ['benefitsClass' => 'mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700'])
                 </div>
             @endif
-            @if ($canBuy)
-                <div class="mt-auto border-t border-slate-100 px-4 py-4 md:px-6">
-                    @include('subscriber.partials.apartment-plus-prices', ['priceClass' => ''])
-                    <a href="{{ route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]) }}" class="mt-4 inline-flex min-h-10 items-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
-                        {{ $isTrial ? 'Plus aboneliği başlat' : ($active ? 'Aboneliği uzat' : ($expired ? 'Aboneliği yeniden başlat' : 'Plus satın al')) }}
-                    </a>
-                </div>
-            @endif
         </section>
+        <section class="min-w-0 overflow-hidden xl:order-first rounded-2xl bg-white shadow-sm" aria-labelledby="apartment-details-title">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4 md:px-6">
+                <h2 id="apartment-details-title" class="text-lg font-bold text-slate-950">Apartman bilgileri</h2>
+                @if ($canManage)
+                    <button type="button" aria-haspopup="dialog" aria-controls="edit-apartment-dialog" onclick="document.getElementById('edit-apartment-dialog').showModal()" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">Bilgileri Düzenle</button>
+                @endif
+            </div>
+            <dl class="divide-y divide-slate-100 px-4 text-sm md:px-6">
+                @if ($fullAddress !== '')
+                    <div class="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
+                        <dt class="text-slate-500">Adres</dt>
+                        <dd class="break-words font-semibold text-slate-900 sm:text-right">{{ $fullAddress }}</dd>
+                    </div>
+                @endif
+                @foreach ($rows as $label => $value)
+                    @if (filled($value))
+                        <div class="flex items-baseline justify-between gap-4 py-3">
+                            <dt class="text-slate-500">{{ $label }}</dt>
+                            <dd class="min-w-0 break-words text-right font-semibold text-slate-900">{{ $value }}</dd>
+                        </div>
+                    @endif
+                @endforeach
+            </dl>
+        </section>
+
     </div>
+
+    @if ($canManage)
+        @include('subscriber.apartments._edit-dialog')
+    @endif
 
     @if ($apartment->can_purchase || auth()->user()->isAdmin())
         <section class="mt-5 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="apartment-periods-title">

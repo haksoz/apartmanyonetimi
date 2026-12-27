@@ -13,6 +13,12 @@
         #apartment-setup-title:focus { outline: none; }
         @media (max-width: 640px) {
             #apartment-setup-dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); border-radius: 1rem; }
+            .apartment-setup-wizard > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; }
+            .apartment-setup-wizard .setup-header-copy { display: contents; }
+            .apartment-setup-wizard .setup-header-brand { grid-area: 1 / 1; margin-bottom: 0; }
+            .apartment-setup-wizard .setup-header-actions { grid-area: 1 / 2; }
+            .apartment-setup-wizard #apartment-setup-title { grid-area: 2 / 1 / 3 / -1; }
+            .apartment-setup-wizard #apartment-setup-description { grid-area: 3 / 1 / 4 / -1; margin-top: 0; overflow-wrap: anywhere; }
             .apartment-setup-wizard main :is(input:not([type="hidden"], [type="radio"], [type="checkbox"]), select, textarea) { min-height: 44px; font-size: 1rem; }
             .apartment-setup-wizard :is(#apartment-setup-close, main button[type="submit"]) { min-height: 44px; }
             .apartment-setup-wizard #apartment-setup-close { display: inline-flex; align-items: center; }
@@ -23,15 +29,15 @@
 <body class="min-h-screen bg-slate-100 text-slate-900">
     <dialog id="apartment-setup-dialog" aria-labelledby="apartment-setup-title" aria-describedby="apartment-setup-description" class="rounded-2xl bg-slate-50 shadow-xl @hasSection('wizard_steps') apartment-setup-wizard @endif">
         <header class="sticky top-0 z-10 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 bg-white p-4 sm:px-6">
-            <div class="min-w-0">
-                <div class="mb-2 flex items-center gap-2">
+            <div class="setup-header-copy min-w-0">
+                <div class="setup-header-brand mb-2 flex items-center gap-2">
                     <img src="{{ asset('images/logo.png') }}" alt="" class="h-8 w-auto">
                     <span class="text-xl font-bold"><span style="color:#336633">Aidat</span><span class="text-slate-400">Cep</span></span>
                 </div>
                 <h1 id="apartment-setup-title" tabindex="-1" class="text-lg font-bold text-slate-950">@yield('setup_title', 'Apartman Kurulumu')</h1>
                 <p id="apartment-setup-description" class="mt-1 text-xs text-slate-500">@hasSection('setup_description') @yield('setup_description') @else {{ $apartment->name ?? 'Yeni apartman' }} · Kaydettiğiniz adımlara daha sonra devam edebilirsiniz. @endif</p>
             </div>
-            <div class="ml-auto flex shrink-0 items-center gap-2">
+            <div class="setup-header-actions ml-auto flex shrink-0 items-center gap-2">
                 @yield('setup_actions')
                 <a id="apartment-setup-close" href="@yield('setup_close_url', route('subscriber.dashboard'))" aria-label="Pencereyi kapat" class="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Kapat</a>
             </div>

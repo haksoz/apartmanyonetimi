@@ -39,7 +39,10 @@ class LateCompensationSetupTest extends TestCase
         [$apartment, $account] = $this->setupApartment();
         $this->post(route('dues.store'), $this->individualPayload($account))->assertSessionHasNoErrors();
         $due = Due::sole();
-        $this->get(route('subscriber.apartments.edit', $apartment))->assertOk()->assertDontSee('Aylık oran (%)');
+        $this->get(route('subscriber.apartments.edit', $apartment))
+            ->assertRedirect(route('subscriber.apartments.show', ['apartment' => $apartment, 'edit' => 1]));
+        $this->get(route('subscriber.apartments.show', ['apartment' => $apartment, 'edit' => 1]))
+            ->assertOk()->assertSee('id="edit-apartment-dialog"', false)->assertDontSee('Aylık oran (%)');
         $this->get(route('apartments.index'))->assertOk()
             ->assertSee(route('apartments.late-compensation'), false)
             ->assertDontSee('Aylık oran (%)');

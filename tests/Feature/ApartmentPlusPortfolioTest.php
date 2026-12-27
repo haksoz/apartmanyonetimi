@@ -97,12 +97,15 @@ class ApartmentPlusPortfolioTest extends TestCase
             ->assertSeeText('Plus denemenin bitmesine 5 gün kaldı')
             ->assertSeeText('Plus deneme bitiyor');
         $this->get(route('subscriber.apartments.show', $apartment))->assertOk()
+            ->assertSee('id="edit-apartment-dialog"', false)
             ->assertSeeText('Plus denemenin bitmesine 5 gün kaldı')
             ->assertSeeText('Deneme bitişi')
             ->assertSeeText('Aylık abonelik')
             ->assertSeeText('Yıllık abonelik')
-            ->assertSeeText('Plus aboneliği başlat')
+            ->assertSeeText('Aboneliği uzat')
             ->assertSee(route('subscriber.subscriptions.create', ['apartment_id' => $apartment->id]), false);
+        $this->get(route('subscriber.apartments.edit', $apartment))
+            ->assertRedirect(route('subscriber.apartments.show', ['apartment' => $apartment, 'edit' => 1]));
         $this->travelTo($grant->expires_at->copy()->subHour());
         $this->get(route('subscriber.dashboard'))->assertOk()
             ->assertSeeText('Plus deneme bugün bitiyor');

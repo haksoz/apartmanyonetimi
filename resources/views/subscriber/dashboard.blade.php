@@ -24,10 +24,10 @@
                 <h2 id="managed-apartments-title" class="text-lg font-bold text-slate-950">Yönettiğin Apartmanlar</h2>
                 @if ($canCreateApartment && ! $hasPendingLegalConsent)
                     @if ($apartmentCount === 1 && ! auth()->user()->isAdminPanelUser() && ! $apartments->first()->commercial_active)
-                        <button type="button" id="open-multi-apartment-intro" aria-haspopup="dialog" aria-controls="multi-apartment-intro" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">+ Apartman Ekle</button>
+                        <button type="button" id="open-multi-apartment-intro" aria-haspopup="dialog" aria-controls="multi-apartment-intro" class="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">+ Apartman Ekle</button>
                         @include('subscriber.partials.multi-apartment-intro', ['existingApartment' => $apartments->first()])
                     @else
-                    <a href="{{ $apartmentCreateUrl }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">+ Apartman Ekle</a>
+                    <a href="{{ $apartmentCreateUrl }}" class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">+ Apartman Ekle</a>
                     @endif
                 @endif
             </div>
